@@ -20,6 +20,7 @@ import { SplitTitle } from './ui/SplitTitle.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
+import { fitAspect, readWidePref, STAGE_ASPECT, writeWidePref } from './ui/ScreenFit.ts';
 
 export class GameShell {
   public readonly stageCanvas: HTMLCanvasElement;
@@ -32,6 +33,7 @@ export class GameShell {
   private loading = false;
   private hdHud = true;
   private hdGraphics = readGraphicsPref();
+  private widescreen = readWidePref();
 
   private readonly statusEl: HTMLElement;
   private readonly frameEl: HTMLElement;
@@ -71,6 +73,7 @@ export class GameShell {
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
+            <button id="gs-wide" type="button" title="A schermo intero: allarga il gioco fino al 16:9 o tieni la forma originale con le bande nere">Schermo: 16:9</button>
             <button id="gs-home" type="button" title="Torna alla schermata iniziale per scegliere il gioco">Cambia gioco</button>
             <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
             <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
@@ -159,6 +162,7 @@ export class GameShell {
     this.updateGraphicsButton();
 
     this.bindUI(root);
+    this.applyScreenFit();
     if (initialGame) void this.switchGame(initialGame);
     else void this.showTitle();
   }
@@ -229,6 +233,23 @@ export class GameShell {
       if (this.hdHud) {
         this.applyHudMode();
       }
+      this.applyScreenFit();
+    });
+    window.addEventListener('resize', () => this.applyScreenFit());
+
+    const wideBtn = root.querySelector<HTMLButtonElement>('#gs-wide')!;
+    const showWide = () => {
+      wideBtn.textContent = `Schermo: ${this.widescreen ? '16:9' : 'Originale'}`;
+      wideBtn.setAttribute('aria-pressed', String(this.widescreen));
+    };
+    showWide();
+    wideBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wideBtn.blur(); // keep Space/Enter going to the game, not to this button
+      this.widescreen = !this.widescreen;
+      writeWidePref(this.widescreen);
+      showWide();
+      this.applyScreenFit();
     });
 
     this.muteBtn.addEventListener('click', () => {
@@ -277,6 +298,18 @@ export class GameShell {
         .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
         .catch(() => undefined);
     }
+  }
+
+  /**
+   * Full screen (and the phone layout, which always fills the screen) widens the picture
+   * to the screen's shape, up to 16:9, when "Schermo: 16:9" is on. The windowed game keeps 512x330.
+   */
+  private applyScreenFit(): void {
+    const fs = document.fullscreenElement === this.stageCanvas || document.fullscreenElement === this.stageWrap;
+    const fills = fs || this.touchControls !== null;
+    const aspect = fills ? fitAspect(window.innerWidth, window.innerHeight, this.widescreen) : STAGE_ASPECT;
+    this.renderer.setStretchX(aspect / STAGE_ASPECT);
+    document.documentElement.style.setProperty('--stage-aspect', String(aspect));
   }
 
   private async switchGame(gameId: GameId): Promise<void> {

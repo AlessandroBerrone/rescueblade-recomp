@@ -99,6 +99,8 @@ export class WebGL2StageRenderer {
   public readonly stageWidth: number;
   public readonly stageHeight: number;
   private renderScale: number;
+  /** Horizontal widening of the picture (1 = original shape), e.g. to fill a 16:9 screen. */
+  private stretchX = 1;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly program: WebGLProgram;
@@ -240,7 +242,23 @@ export class WebGL2StageRenderer {
     const next = Math.max(1, Math.min(8, scale));
     if (next === this.renderScale) return;
     this.renderScale = next;
-    this.canvas.width = Math.round(this.stageWidth * this.renderScale);
+    this.resizeBuffer();
+  }
+
+  /** Widens the drawing buffer by `factor`; the stage is drawn stretched across it. */
+  public setStretchX(factor: number): void {
+    const next = Math.max(1, Math.min(2, factor));
+    if (Math.abs(next - this.stretchX) < 1e-4) return;
+    this.stretchX = next;
+    this.resizeBuffer();
+  }
+
+  public getStretchX(): number {
+    return this.stretchX;
+  }
+
+  private resizeBuffer(): void {
+    this.canvas.width = Math.round(this.stageWidth * this.renderScale * this.stretchX);
     this.canvas.height = Math.round(this.stageHeight * this.renderScale);
   }
 

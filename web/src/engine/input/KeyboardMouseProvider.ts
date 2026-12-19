@@ -1,4 +1,5 @@
 import type { ActionId, InputProvider, ProviderFrameInput } from './types.ts';
+import { canvasContentRect } from '../../ui/ScreenFit.ts';
 
 export interface KeyboardMouseOptions {
   targetWindow?: Window;
@@ -98,15 +99,16 @@ export class KeyboardMouseProvider implements InputProvider {
 
   private updatePointerCoords(e: PointerEvent): void {
     if (!this.stageEl) return;
-    const rect = this.stageEl.getBoundingClientRect();
+    // Full screen draws the picture inside the screen-sized element, with bars around it.
+    const rect = canvasContentRect(this.stageEl);
     if (rect.width <= 0 || rect.height <= 0) return;
     this.pointerX = ((e.clientX - rect.left) / rect.width) * this.stageWidth;
     this.pointerY = ((e.clientY - rect.top) / rect.height) * this.stageHeight;
     this.pointerInside =
       e.clientX >= rect.left &&
-      e.clientX <= rect.right &&
+      e.clientX <= rect.left + rect.width &&
       e.clientY >= rect.top &&
-      e.clientY <= rect.bottom;
+      e.clientY <= rect.top + rect.height;
   }
 
 

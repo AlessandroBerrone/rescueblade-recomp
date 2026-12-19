@@ -1,4 +1,5 @@
 import type { ActionId, VirtualTouchProvider } from '../engine/InputManager.ts';
+import { canvasContentRect } from './ScreenFit.ts';
 
 export interface TouchControlsOptions {
   /** Element that holds the canvas; the controls overlay is appended to it. */
@@ -165,7 +166,7 @@ export class TouchControls {
   private bindStage(): void {
     const canvas = this.opts.canvas;
     const toStage = (e: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
+      const rect = canvasContentRect(canvas);
       return stageCoords(e.clientX, e.clientY, rect, this.opts.stageWidth, this.opts.stageHeight);
     };
     canvas.addEventListener('pointerdown', (e) => {
