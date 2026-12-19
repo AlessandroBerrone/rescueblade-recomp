@@ -12,8 +12,8 @@ scale of each file. Large images (backgrounds) are stored at 2x so that no side 
 over 1024 px; the stage is 512x330, so 2x is already more than a 1080p screen shows.
 
 The player helicopter (members 3:1-42) is not upscaled in the end: run
-scripts/render_copter_3d.py after this script, which replaces those frames with renders
-of a 3D model.
+scripts/render_copter_model.py after this script, which replaces those frames with renders
+of a textured HH-65 model.
 
 Not run in CI. Needs: pip install numpy pillow onnx onnxruntime
 Run from the repository root:  python scripts/upscale_hd_assets.py [--only rescueblade|bermuda]

@@ -1,0 +1,221 @@
+"""Renders the player helicopter's 42 HD frames (21 headings x 2 rotor poses) from a
+textured 3D model of the HH-65 Dolphin, for the "Grafica: HD" set.
+
+The original frames are 128x32 pre-renders: member 1 faces left, member 11 faces the
+camera, member 21 faces right (9 degrees a step), and members 22-42 repeat them with
+the rotor turned. This script frames the model with an orthographic camera so that its
+body fills the same box as in the originals (nose to fin x 41..125, y 0..31 in frame 1,
+registration point (64, 16)), and writes 4x frames (512x128) to
+extracted/<game>/assets/bitmaps_hd/ with hd.json entries.
+
+The model is not in the repository: "SA365 Dolphin USCG" from CadNav
+(https://www.cadnav.com/3d-models/model-35917.html, non-commercial licence), converted
+from 3ds Max to .blend with the io_scene_max importer, with its texture
+SA365-Dolphin-USCG.BMP next to it. The model's textured rotor disc is replaced by thin,
+semi-transparent blades, which read like the spinning blades of the original frames.
+
+Needs: pip install bpy pillow
+Run from the repository root:  python scripts/render_copter_model.py path/to/hh65.blend [--preview DIR]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+import bpy  # noqa: E402  (bpy must load before bmesh)
+import bmesh  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+GAMES = ("rescueblade", "bermuda")
+SCALE = 4
+FRAME_W, FRAME_H = 128, 32
+REG = (64, 16)
+HEADINGS = 21
+STEP_DEG = 9.0
+CAM_ELEVATION_DEG = 8.0
+SAMPLES = 64
+# Body box of frame 1 (nose left) in the original 128x32 frames.
+ORIG_NOSE_X, ORIG_TAIL_X = 41, 125
+ORIG_TOP_Y, ORIG_BOTTOM_Y = 0, 31
+
+
+def remove_rotor_disc(ob) -> None:
+    """Deletes the loose parts that make up the flat textured rotor disc."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    seen: set[int] = set()
+    doomed = []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, comp = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop()
+            comp.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        stack.append(h)
+        xs = [v.co.x for g in comp for v in g.verts]
+        ys = [v.co.y for g in comp for v in g.verts]
+        zs = [v.co.z for g in comp for v in g.verts]
+        span = max(max(xs) - min(xs), max(ys) - min(ys))
+        # the disc and its rim pieces: wide, flat, up at rotor height
+        if span > 0.5 and max(zs) - min(zs) < 0.08 and min(zs) > 0.33:
+            doomed.extend(comp)
+    bmesh.ops.delete(bm, geom=doomed, context="FACES")
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def fix_materials(ob, blend_dir: Path) -> None:
+    for m in ob.data.materials:
+        if not m:
+            continue
+        nodes = m.node_tree.nodes
+        p = nodes.get("Principled BSDF")
+        tex = next((n for n in nodes if n.type == "TEX_IMAGE"), None)
+        if tex and tex.image:
+            tex.image.filepath = str(blend_dir / Path(tex.image.filepath.replace("//", "")).name)
+            tex.interpolation = "Cubic"
+            # The photo texture is a cooler red than the original frames' orange: warm it a little.
+            hs = nodes.new("ShaderNodeHueSaturation")
+            hs.inputs["Hue"].default_value = 0.515
+            hs.inputs["Saturation"].default_value = 1.1
+            hs.inputs["Value"].default_value = 0.95
+            m.node_tree.links.new(tex.outputs["Color"], hs.inputs["Color"])
+            m.node_tree.links.new(hs.outputs["Color"], p.inputs["Base Color"])
+            p.inputs["Roughness"].default_value = 0.42
+        else:
+            # untextured parts: dark glass, tyres and the rotor head
+            p.inputs["Roughness"].default_value = 0.2
+        if "Coat Weight" in p.inputs:
+            p.inputs["Coat Weight"].default_value = 0.25
+
+
+def add_blades(z: float, radius: float):
+    m = bpy.data.materials.new("blade")
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (0.08, 0.08, 0.09, 1)
+    p.inputs["Alpha"].default_value = 0.3
+    rotor = bpy.data.objects.new("rotor", None)
+    bpy.context.collection.objects.link(rotor)
+    for k in range(4):
+        a = k * math.pi / 2
+        bpy.ops.mesh.primitive_cube_add(location=(math.cos(a) * radius / 2, math.sin(a) * radius / 2, z),
+                                        rotation=(0, 0, a))
+        b = bpy.context.active_object
+        b.scale = (radius / 2, 0.018, 0.003)
+        b.data.materials.append(m)
+        b.parent = rotor
+    return rotor
+
+
+def main() -> None:
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("blend", help="the converted HH-65 model (.blend) with its texture beside it")
+    ap.add_argument("--preview", help="write frames here instead of the asset folders")
+    ap.add_argument("--frames", nargs="*", type=int, help="only these members (1-42)")
+    args = ap.parse_args(argv)
+
+    blend = Path(args.blend).resolve()
+    bpy.ops.wm.open_mainfile(filepath=str(blend))
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    for ob in meshes:
+        remove_rotor_disc(ob)
+        fix_materials(ob, blend.parent)
+
+    # Model axes: nose towards -y, z up, main rotor mast on the z axis.
+    pts = [ob.matrix_world @ v.co for ob in meshes for v in ob.data.vertices]
+    nose_y, tail_y = min(p.y for p in pts), max(p.y for p in pts)
+    bottom_z, top_z = min(p.z for p in pts), max(p.z for p in pts)
+    rotor = add_blades(z=top_z - 0.07, radius=1.18)
+
+    # Scale from the original body length; pivot where the original body box puts the reg point.
+    units_per_px = (tail_y - nose_y) / (ORIG_TAIL_X - ORIG_NOSE_X)
+    pivot_y = nose_y + (REG[0] - ORIG_NOSE_X) * units_per_px
+    pivot_z = top_z - (REG[1] - ORIG_TOP_Y) * (top_z - bottom_z) / (ORIG_BOTTOM_Y - ORIG_TOP_Y)
+
+    heli = bpy.data.objects.new("heli", None)
+    bpy.context.collection.objects.link(heli)
+    for ob in list(bpy.context.collection.objects):
+        if ob is not heli and ob.parent is None and ob.type in {"MESH", "EMPTY"}:
+            ob.parent = heli
+            ob.location.y -= pivot_y
+            ob.location.z -= pivot_z
+
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = SAMPLES
+    sc.cycles.use_denoising = True
+    sc.render.film_transparent = True
+    sc.render.resolution_x = FRAME_W * SCALE
+    sc.render.resolution_y = FRAME_H * SCALE
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "Standard"
+    world = bpy.data.worlds.new("sky")
+    sc.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = (0.75, 0.82, 0.95, 1)
+    bg.inputs["Strength"].default_value = 0.7
+    sun_ob = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    bpy.context.collection.objects.link(sun_ob)
+    sun_ob.data.energy = 2.5
+    sun_ob.data.angle = math.radians(10)
+    sun_ob.rotation_euler = (math.radians(40), 0, math.radians(-25))
+
+    cam = bpy.data.cameras.new("cam")
+    cam.type = "ORTHO"
+    cam.ortho_scale = FRAME_W * units_per_px
+    cam.shift_x = -(REG[0] - FRAME_W / 2) / FRAME_W
+    cam.shift_y = (REG[1] - FRAME_H / 2) / FRAME_W
+    cam_ob = bpy.data.objects.new("cam", cam)
+    bpy.context.collection.objects.link(cam_ob)
+    el = math.radians(CAM_ELEVATION_DEG)
+    sc.camera = cam_ob
+
+    members = args.frames or list(range(1, 2 * HEADINGS + 1))
+    outs = []
+    for member in members:
+        heading = (member - 1) % HEADINGS
+        pose = (member - 1) // HEADINGS
+        # Turn the camera around the model: member 1 sees the left side with the nose to the
+        # left of the screen, member 11 looks at the nose, member 21 sees the right side.
+        az = math.radians(-heading * STEP_DEG)
+        cam_ob.location = (40 * math.cos(el) * math.cos(az), 40 * math.cos(el) * math.sin(az), 40 * math.sin(el))
+        cam_ob.rotation_euler = (math.pi / 2 - el, 0, az + math.pi / 2)
+        sun_ob.rotation_euler = (math.radians(40), 0, az + math.pi / 2 - math.radians(25))
+        rotor.rotation_euler = (0, 0, math.radians(20 + pose * 45))
+        name = next((ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps").glob(f"3_{member:03d}__*.png")).stem
+        out = Path(args.preview) / f"{name}.png" if args.preview else Path("/tmp") / f"copter_{name}.png"
+        sc.render.filepath = str(out)
+        bpy.ops.render.render(write_still=True)
+        outs.append((name, out))
+    if args.preview:
+        return
+
+    from PIL import Image
+    for game in GAMES:
+        assets = ROOT / "extracted" / game / "assets"
+        index = json.loads((assets / "hd.json").read_text())
+        for name, out in outs:
+            dst = assets / "bitmaps_hd" / f"{name}.webp"
+            Image.open(out).save(dst, "WEBP", quality=92, method=6, alpha_quality=100)
+            index[f"bitmaps/{name}.png"] = {"file": f"bitmaps_hd/{dst.name}", "scale": SCALE}
+        (assets / "hd.json").write_text(json.dumps(index, indent=1, sort_keys=True) + "\n")
+        print(f"{game}: {len(outs)} helicopter frames")
+
+
+if __name__ == "__main__":
+    main()
