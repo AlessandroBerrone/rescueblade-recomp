@@ -3,6 +3,7 @@ import { GameShell } from './GameShell.ts';
 import { InputManager } from './engine/InputManager.ts';
 import type { GameId } from './engine/assets/AssetLoader.ts';
 import { parseGameParam } from './ui/GamePicker.ts';
+import { startUpdateCheck } from './ui/UpdateCheck.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 // No ?game= in the link: open on the split title screen and let the player pick there.
@@ -17,6 +18,7 @@ function registerServiceWorker(): void {
       console.warn('Service worker registration failed', err);
     });
   });
+  startUpdateCheck(__BUILD_ID__, import.meta.env.BASE_URL);
 }
 
 function startGame(gameId: GameId | null): void {
