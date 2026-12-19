@@ -13,7 +13,7 @@ import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
-import { gameUrl } from './ui/LaunchScreen.ts';
+import { gamePickerHtml, gameUrl, rememberGame } from './ui/GamePicker.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 
 export class GameShell {
@@ -36,6 +36,7 @@ export class GameShell {
   private readonly muteBtn: HTMLButtonElement;
   private readonly hudBtn: HTMLButtonElement;
   private gfxBtn!: HTMLButtonElement;
+  private pickButtons: HTMLButtonElement[] = [];
   private readonly actionEls = new Map<ActionId, HTMLElement>();
   private readonly axisEls: Record<'moveX' | 'moveY' | 'throttle', { val: HTMLElement; fill: HTMLElement }>;
   private readonly stageWrap: HTMLElement;
@@ -43,26 +44,26 @@ export class GameShell {
   private lastDevice = '';
 
   constructor(root: HTMLElement, private readonly input: InputManager, initialGame: GameId = 'rescueblade') {
+    const touch = wantsTouchControls();
+    // Desktop: the game switch sits right above the stage. Touch: it heads the options sheet.
+    const picker = gamePickerHtml(import.meta.env.BASE_URL);
     root.innerHTML = `
       <div class="layout">
         <div class="panel stage-wrap">
           <div class="row">
-            <h1>RescueBlade Recomp (WebGL2 + WebAudio)</h1>
+            <h1>RescueBlade Recomp</h1>
             <span id="gs-status" class="badge">Caricamento...</span>
           </div>
+          ${touch ? '' : picker}
           <div class="stage-box"><canvas id="stage-canvas" width="512" height="330"></canvas></div>
           <div id="gs-options" class="row options-row" style="margin-top:10px;flex-wrap:wrap">
-            <select id="gs-game">
-              <option value="rescueblade">RescueBlade (9 Livelli)</option>
-              <option value="bermuda">RescueBlade: Bermuda Triangle (4 Livelli)</option>
-            </select>
+            ${touch ? picker : ''}
             <button id="gs-controls" type="button">Controlli: Simplified</button>
             <button id="gs-menu" type="button">Menu</button>
             <button id="gs-gfx" type="button" title="Grafica originale o ridisegnata in alta risoluzione (tasto G)">Grafica: HD</button>
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
-            <button id="gs-home" type="button">Cambia gioco</button>
             <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
             <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
           </div>
@@ -121,7 +122,7 @@ export class GameShell {
     }
 
     this.stageWrap = root.querySelector<HTMLElement>('.stage-wrap')!;
-    if (wantsTouchControls()) {
+    if (touch) {
       document.body.classList.add('touch-mode');
       this.touchControls = new TouchControls({
         host: root.querySelector<HTMLElement>('.stage-box')!,
@@ -141,7 +142,7 @@ export class GameShell {
     this.gfxBtn = root.querySelector<HTMLButtonElement>('#gs-gfx')!;
     this.updateGraphicsButton();
 
-    root.querySelector<HTMLSelectElement>('#gs-game')!.value = initialGame;
+    this.pickButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.game-pick'));
     this.bindUI(root);
     void this.switchGame(initialGame);
   }
@@ -153,17 +154,16 @@ export class GameShell {
     window.addEventListener('touchend', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio, { passive: true });
 
-    const gameSel = root.querySelector<HTMLSelectElement>('#gs-game')!;
-    gameSel.addEventListener('change', () => {
-      const gameId = gameSel.value as GameId;
-      history.replaceState(null, '', gameUrl(gameId, window.location));
-      void this.switchGame(gameId);
-    });
-
-    root.querySelector<HTMLButtonElement>('#gs-home')!.addEventListener('click', () => {
-      this.sound.stopAll();
-      window.location.href = gameUrl(null, window.location);
-    });
+    for (const btn of this.pickButtons) {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        btn.blur(); // keep Space/Enter going to the game, not to this button
+        const gameId = btn.dataset.game as GameId;
+        if (gameId === this.activeGame && this.runtime) return;
+        history.replaceState(null, '', gameUrl(gameId, window.location));
+        void this.switchGame(gameId);
+      });
+    }
 
     root.querySelector<HTMLButtonElement>('#gs-export')!.addEventListener('click', () => downloadSave());
     root.querySelector<HTMLButtonElement>('#gs-import')!.addEventListener('click', () => pickAndImportSave());
@@ -244,6 +244,10 @@ export class GameShell {
 
   private async switchGame(gameId: GameId): Promise<void> {
     this.activeGame = gameId;
+    rememberGame(gameId);
+    for (const btn of this.pickButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.game === gameId));
+    }
     this.loading = true;
     this.sound.stopAll();
     this.statusEl.textContent = `Carico ${gameId}...`;

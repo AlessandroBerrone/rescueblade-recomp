@@ -2,12 +2,18 @@ import './style.css';
 import { GameShell } from './GameShell.ts';
 import { InputManager } from './engine/InputManager.ts';
 import type { GameId } from './engine/assets/AssetLoader.ts';
-import { parseGameParam, showLaunchScreen } from './ui/LaunchScreen.ts';
+import { initialGame } from './ui/GamePicker.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
-const game = parseGameParam(window.location.search);
-if (game) startGame(game);
-else showLaunchScreen(root);
+startGame(initialGame(window.location.search, safeStorage()));
+
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 function startGame(gameId: GameId): void {
   const input = new InputManager({ deadzone: 0.15, stageWidth: 512, stageHeight: 330 });
