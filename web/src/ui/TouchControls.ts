@@ -11,6 +11,8 @@ export interface TouchControlsOptions {
   onToggleOptions: () => void;
   onToggleFullscreen: () => void;
   fullscreenSupported: boolean;
+  /** iPhone Safari: tell the player that the Home Screen app runs full screen. */
+  homeScreenHint?: boolean;
 }
 
 /** Stick travel in CSS px from the centre to full deflection. */
@@ -64,6 +66,7 @@ export class TouchControls {
       <div class="tc-buttons">
         ${BUTTONS.map((b) => `<button type="button" id="${b.id}" class="${b.className}">${b.label}</button>`).join('')}
       </div>
+      ${opts.homeScreenHint ? '<button type="button" class="tc-home-hint">Per lo schermo intero: Condividi → «Aggiungi alla schermata Home», poi apri il gioco da lì. <b>OK</b></button>' : ''}
       <div class="tc-rotate-hint">Ruota il telefono in orizzontale per uno schermo più grande</div>
     `;
     opts.host.appendChild(this.root);
@@ -77,6 +80,7 @@ export class TouchControls {
     this.bindStage();
 
     this.root.querySelector('#tc-options')!.addEventListener('click', () => opts.onToggleOptions());
+    this.root.querySelector('.tc-home-hint')?.addEventListener('click', (e) => (e.currentTarget as HTMLElement).remove());
     this.root.querySelector('#tc-fs')?.addEventListener('click', () => opts.onToggleFullscreen());
   }
 

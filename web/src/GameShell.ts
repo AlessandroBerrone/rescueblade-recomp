@@ -49,6 +49,9 @@ export class GameShell {
   private readonly touchControls: TouchControls | null = null;
   private readonly resizer: StageResizer | null = null;
   private lastDevice = '';
+  /** Phones and tablets go full screen on the first tap, until the player leaves it with ⛶. */
+  private autoFullscreen = true;
+  private fullscreenPending = false;
 
   /** Both games' start screens side by side, while the player is choosing. */
   private title: SplitTitle | null = null;
@@ -144,6 +147,7 @@ export class GameShell {
         onToggleOptions: () => this.stageWrap.classList.toggle('show-options'),
         onToggleFullscreen: () => this.toggleFullscreen(),
         fullscreenSupported: Boolean(document.fullscreenEnabled),
+        homeScreenHint: wantsHomeScreenHint(),
       });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) this.touchControls?.releaseAll();
@@ -173,6 +177,8 @@ export class GameShell {
     // iOS Safari only lets audio start from touchend/click, not pointerdown.
     window.addEventListener('touchend', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio, { passive: true });
+
+    if (this.touchControls) this.bindAutoFullscreen();
 
     const homeBtn = root.querySelector<HTMLButtonElement>('#gs-home')!;
     homeBtn.addEventListener('click', (e) => {
@@ -288,16 +294,47 @@ export class GameShell {
    */
   private toggleFullscreen(): void {
     if (document.fullscreenElement) {
+      // The player chose the window: stop going back to full screen by itself.
+      this.autoFullscreen = false;
       void document.exitFullscreen?.();
       return;
     }
+    this.autoFullscreen = true;
+    this.enterFullscreen();
+  }
+
+  /**
+   * Touch devices start in full screen. Browsers only allow it from a tap, so the first
+   * touch anywhere enters it (and the next one after the system dropped it, e.g. when
+   * switching apps). An installed app already runs full screen and is left alone.
+   */
+  private bindAutoFullscreen(): void {
+    const standalone = () =>
+      window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const onTap = () => {
+      if (!this.autoFullscreen || document.fullscreenElement || !document.fullscreenEnabled || standalone()) return;
+      this.enterFullscreen();
+    };
+    // touchend/click carry the user activation that requestFullscreen needs; pointerdown from a finger does not.
+    window.addEventListener('touchend', onTap, { passive: true, capture: true });
+    window.addEventListener('click', onTap, { capture: true });
+  }
+
+  private enterFullscreen(): void {
+    if (this.fullscreenPending) return; // one tap fires both touchend and click
     const target = this.touchControls ? this.stageWrap : this.stageCanvas;
     const req = target.requestFullscreen?.({ navigationUI: 'hide' });
-    if (this.touchControls && req) {
-      void req
-        .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
-        .catch(() => undefined);
-    }
+    if (!req) return;
+    this.fullscreenPending = true;
+    void req
+      .then(() => {
+        if (this.touchControls) {
+          return (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => { this.fullscreenPending = false; });
   }
 
   /**
@@ -539,4 +576,24 @@ function writeGraphicsPref(hd: boolean): void {
   } catch {
     // Private mode or blocked storage: the choice just isn't remembered.
   }
+}
+
+const HOME_HINT_KEY = 'rc_home_hint_seen';
+
+/**
+ * iPhone Safari has no full screen for pages: only the app added to the Home Screen
+ * runs full screen. Say so once, outside the installed app.
+ */
+function wantsHomeScreenHint(): boolean {
+  if (document.fullscreenEnabled) return false;
+  if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return false;
+  if (window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return false;
+  if (!/iPhone|iPod/.test(navigator.userAgent)) return false;
+  try {
+    if (localStorage.getItem(HOME_HINT_KEY)) return false;
+    localStorage.setItem(HOME_HINT_KEY, '1');
+  } catch {
+    /* private mode: show it every time */
+  }
+  return true;
 }

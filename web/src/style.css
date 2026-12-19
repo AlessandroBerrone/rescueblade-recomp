@@ -419,6 +419,23 @@ body.touch-mode.touch-hidden .tc-buttons {
   display: none;
 }
 
+.tc-home-hint {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(86%, 420px);
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  font: 13px/1.35 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: auto;
+  z-index: 5;
+}
+
 /* Portrait: game on top, controls in the free space below. */
 @media (orientation: portrait) {
   body.touch-mode .stage-box {
