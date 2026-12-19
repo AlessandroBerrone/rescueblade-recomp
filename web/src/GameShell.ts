@@ -16,6 +16,7 @@ import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
+import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 
 export class GameShell {
@@ -42,6 +43,7 @@ export class GameShell {
   private readonly axisEls: Record<'moveX' | 'moveY' | 'throttle', { val: HTMLElement; fill: HTMLElement }>;
   private readonly stageWrap: HTMLElement;
   private readonly touchControls: TouchControls | null = null;
+  private readonly resizer: StageResizer | null = null;
   private lastDevice = '';
 
   /** Both games' start screens side by side, while the player is choosing. */
@@ -70,7 +72,7 @@ export class GameShell {
             <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
           </div>
           <div class="row hints-row" style="font-size:12px;color:#94a3b8;margin-top:4px">
-            <span>Frecce/WASD o Stick: Volo &bull; Spazio/A: Verricello / Acqua / Foto &bull; P/Start: Pausa &bull; G: Grafica HD/originale &bull; R+I+X: Sblocca livelli</span>
+            <span>Frecce/WASD o Stick: Volo &bull; Spazio/A: Verricello / Acqua / Foto &bull; P/Start: Pausa &bull; G: Grafica HD/originale &bull; Angolo del gioco: ridimensiona &bull; R+I+X: Sblocca livelli</span>
             <span id="gs-frame">F1</span>
           </div>
         </div>
@@ -139,6 +141,14 @@ export class GameShell {
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) this.touchControls?.releaseAll();
       });
+    } else {
+      // Desktop: the corner grip resizes the game window; the render resolution follows.
+      this.resizer = new StageResizer(
+        root.querySelector<HTMLElement>('.stage-box')!,
+        root.querySelector<HTMLElement>('.layout')!,
+        () => { if (this.hdHud) this.applyHudMode(); },
+      );
+      if (this.hdHud) this.applyHudMode();
     }
 
     this.gfxBtn = root.querySelector<HTMLButtonElement>('#gs-gfx')!;
@@ -340,7 +350,11 @@ export class GameShell {
     const isFs =
       typeof document !== 'undefined' &&
       (document.fullscreenElement === this.stageCanvas || document.fullscreenElement === this.stageWrap);
-    return isFs ? 4 : Math.max(3, Math.min(4, Math.ceil(dpr * 2)));
+    if (isFs) return 4;
+    // A window enlarged past 512px gets a matching resolution, so it stays sharp (up to 6x).
+    const zoom = Math.max(1, (this.resizer?.getWidth() ?? STAGE_W) / STAGE_W);
+    const base = Math.max(3, Math.min(4, Math.ceil(dpr * 2)));
+    return Math.max(base, Math.min(6, Math.ceil(dpr * zoom * 1.5)));
   }
 
   private applyHudMode(): void {
