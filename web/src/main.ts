@@ -7,6 +7,17 @@ import { parseGameParam } from './ui/GamePicker.ts';
 const root = document.querySelector<HTMLElement>('#app')!;
 // No ?game= in the link: open on the split title screen and let the player pick there.
 startGame(parseGameParam(window.location.search));
+registerServiceWorker();
+
+/** Lets the app installed on a phone's home screen open offline (see public/sw.js). */
+function registerServiceWorker(): void {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((err) => {
+      console.warn('Service worker registration failed', err);
+    });
+  });
+}
 
 function startGame(gameId: GameId | null): void {
   const input = new InputManager({ deadzone: 0.15, stageWidth: 512, stageHeight: 330 });
