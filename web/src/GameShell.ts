@@ -20,7 +20,7 @@ import { SplitTitle } from './ui/SplitTitle.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
-import { readLevelMusic, readMusicVolume, writeLevelMusic, writeMusicVolume } from './ui/MusicPrefs.ts';
+import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPrefs.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
@@ -544,9 +544,12 @@ export class GameShell {
     return this.music.levelMusic && isLevelSection(section);
   }
 
+  /** Last saved music settings, to tell which one the pause menu just changed. */
+  private savedMusic: PauseSettings = { ...this.music };
+
   private applyMusicSettings(s: PauseSettings): void {
-    writeLevelMusic(s.levelMusic);
-    writeMusicVolume(s.musicVolume);
+    saveMusicSettings(this.savedMusic, s);
+    this.savedMusic = { ...s };
     this.sound.setMusicVolume(s.musicVolume / 100);
   }
 
