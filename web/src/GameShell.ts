@@ -16,6 +16,7 @@ import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
+import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 
 export class GameShell {
@@ -46,6 +47,7 @@ export class GameShell {
 
   /** Both games' start screens side by side, while the player is choosing. */
   private title: SplitTitle | null = null;
+  private menuBack: MenuBackButton | null = null;
 
   /** `initialGame` null: open on the split title screen. */
   constructor(root: HTMLElement, private readonly input: InputManager, initialGame: GameId | null = null) {
@@ -396,8 +398,16 @@ export class GameShell {
       this.frameEl.textContent = `Titolo: ${this.title.selection}`;
       if (picked) void this.startFromTitle(picked);
     } else if (this.runtime && !this.loading) {
+      const onMenu = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame) === 'MenuScreen';
+      this.menuBack ??= new MenuBackButton(this.textCache);
+      if (onMenu && this.menuBack.pressed(state)) {
+        void this.showTitle();
+        return;
+      }
       this.runtime.updateFixedTimestep(dtSec, state);
-      this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, this.runtime.toRenderSprites());
+      const sprites = this.runtime.toRenderSprites();
+      if (onMenu) sprites.push(...this.menuBack.sprites(state));
+      this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, sprites);
       const lbl = this.runtime.bundle.manifest.frameLabels.find((l) => l.frame === this.runtime!.currentFrame)?.label;
       this.frameEl.textContent = lbl ? `F${this.runtime.currentFrame} (${lbl})` : `F${this.runtime.currentFrame}`;
     } else {
