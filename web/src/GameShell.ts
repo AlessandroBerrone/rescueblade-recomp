@@ -19,6 +19,8 @@ import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
+import { PauseMenu, isLevelSection, type PauseChoice } from './ui/PauseMenu.ts';
+import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 import { fitAspect, readWidePref, STAGE_ASPECT, writeWidePref } from './ui/ScreenFit.ts';
@@ -57,6 +59,8 @@ export class GameShell {
   /** Both games' start screens side by side, while the player is choosing. */
   private title: SplitTitle | null = null;
   private menuBack: MenuBackButton | null = null;
+  private pauseMenu: PauseMenu | null = null;
+  private wasPaused = false;
 
   /** `initialGame` null: open on the split title screen. */
   constructor(root: HTMLElement, private readonly input: InputManager, initialGame: GameId | null = null) {
@@ -502,6 +506,23 @@ export class GameShell {
     }
   }
 
+  /** Acts on the pause menu's choice. True when the game was left for the start screen. */
+  private leavePause(choice: PauseChoice): boolean {
+    const rt = this.runtime!;
+    rt.globals.gPaused = 0;
+    if (choice === 'resume') {
+      for (let ch = 1; ch <= 4; ch++) rt.soundControl(ch, 'play');
+      return false;
+    }
+    if (choice === 'menu') {
+      this.sound.stopAll();
+      rt.go('MenuScreen');
+      return false;
+    }
+    void this.showTitle();
+    return true;
+  }
+
   public tick(dtSec: number, state: InputState): void {
     if (this.title && !this.loading) {
       const picked = this.title.update(dtSec, state);
@@ -509,16 +530,36 @@ export class GameShell {
       this.frameEl.textContent = `Titolo: ${this.title.selection}`;
       if (picked) void this.startFromTitle(picked);
     } else if (this.runtime && !this.loading) {
-      const onMenu = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame) === 'MenuScreen';
+      const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
+      const onMenu = section === 'MenuScreen';
       this.menuBack ??= new MenuBackButton(this.textCache);
       const backFocused = onMenu && this.runtime.globals.gMenuFocus === MENU_FOCUS_BACK;
       if (onMenu && this.menuBack.pressed(state, backFocused)) {
         void this.showTitle();
         return;
       }
-      this.runtime.updateFixedTimestep(dtSec, state);
+      const paused = isLevelSection(section) && this.runtime.globals.gPaused !== 0;
+      let gameInput = state;
+      if (paused && this.wasPaused && this.pauseMenu) {
+        const choice = this.pauseMenu.update(state);
+        if (choice) {
+          if (this.leavePause(choice)) return;
+          // The key or tap that picked the item must not also reach the helicopter.
+          gameInput = withoutInputEdges(state);
+        }
+      }
+      this.runtime.updateFixedTimestep(dtSec, gameInput);
       const sprites = this.runtime.toRenderSprites();
       if (onMenu) sprites.push(...this.menuBack.sprites(state, backFocused));
+      const nowPaused =
+        isLevelSection(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) &&
+        this.runtime.globals.gPaused !== 0;
+      if (nowPaused) {
+        this.pauseMenu ??= new PauseMenu(this.textCache, this.titleTextures().shade);
+        if (!this.wasPaused) this.pauseMenu.reset();
+        sprites.push(...this.pauseMenu.sprites());
+      }
+      this.wasPaused = nowPaused;
       this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, sprites);
       const lbl = this.runtime.bundle.manifest.frameLabels.find((l) => l.frame === this.runtime!.currentFrame)?.label;
       this.frameEl.textContent = lbl ? `F${this.runtime.currentFrame} (${lbl})` : `F${this.runtime.currentFrame}`;
