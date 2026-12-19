@@ -2,6 +2,8 @@
 
 **[▶ Play in your browser](https://alessandroberrone.github.io/rescueblade-recomp/)**
 
+On a phone you can install it like an app: on Android open the link in Chrome and choose **Install app** (or **Add to Home screen**) from the ⋮ menu; on iPhone open it in Safari, tap Share and then **Add to Home Screen**. Once installed it opens full screen, and anything you have already played once also works offline.
+
 ![Version](https://img.shields.io/badge/version-0.1.0-blue)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6.2-646CFF?logo=vite&logoColor=white)
