@@ -10,6 +10,7 @@
 
   <p align="center">
     <a href="https://alessandroberrone.github.io/rescueblade-recomp/"><img src="https://img.shields.io/badge/▶_Play_now-in_your_browser-F97316?style=for-the-badge" alt="Play now in your browser" /></a>
+    <a href="https://github.com/lcp97/rescueblade-3d"><img src="https://img.shields.io/badge/🧊_RescueBlade_3D-remake_in_development-0EA5E9?style=for-the-badge&logo=github&logoColor=white" alt="RescueBlade 3D remake in development" /></a>
   </p>
 
   <p align="center">
@@ -54,6 +55,7 @@ The result runs on desktop and phone, can be installed as an app, works offline 
 - [About the Project](#-about-the-project)
 - [Screenshots](#-screenshots)
 - [Play It](#-play-it)
+- [RescueBlade 3D](#-rescueblade-3d)
 - [Features](#-features)
 - [Architecture](#-architecture)
 - [Tech Stack](#-tech-stack)
@@ -112,6 +114,18 @@ The result runs on desktop and phone, can be installed as an app, works offline 
 The link opens the split start screen: click (or tap) a half to choose the game. Add `?game=rescueblade` or `?game=bermuda` to the URL to jump straight into one.
 
 > 📱 **Install it like an app.** On Android open the link in Chrome and choose **Install app** (or **Add to Home screen**) from the ⋮ menu. On iPhone open it in Safari, tap **Share** and then **Add to Home Screen**. Once installed it opens full screen, and anything you have already played once also works offline.
+
+---
+
+## 🧊 RescueBlade 3D
+
+<div align="center">
+
+### **[lcp97/rescueblade-3d](https://github.com/lcp97/rescueblade-3d)**
+
+</div>
+
+**RescueBlade 3D** is a 3D remake of RescueBlade, currently in development and built on top of `rescueblade-recomp`. Follow the project on GitHub to see how it is coming along.
 
 ---
 
@@ -372,6 +386,7 @@ rescueblade-recomp/
 - [x] Installable PWA with offline play.
 - [x] Resizable desktop window and 16:9 widescreen view.
 - [x] CI with automatic GitHub Pages deploy.
+- [ ] 3D remake: [RescueBlade 3D](https://github.com/lcp97/rescueblade-3d), in development.
 
 </details>
 
