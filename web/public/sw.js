@@ -2,7 +2,7 @@
 // Network first, so an online player always gets the latest deploy; every same-origin
 // GET that succeeds is copied into the cache, and the cache answers when the network fails.
 // So offline you can play whatever was loaded at least once while online.
-const CACHE = 'rescueblade-v2';
+const CACHE = 'rescueblade-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 
