@@ -293,6 +293,7 @@ export class GameShell {
         bermuda: new MovieRuntime(bermuda, this.input, this.sound, this.textCache, createBehaviorRegistry('bermuda')),
       },
       this.titleTextures(),
+      this.textCache,
       this.activeGame,
     );
     this.statusEl.textContent = 'Scegli il gioco';
