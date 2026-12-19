@@ -1,8 +1,6 @@
 <div align="center">
 
-  <img src="web/public/icons/icon-192.png" alt="RescueBlade Recomp logo" width="128" />
-
-  <h1>🚁 RescueBlade Recomp</h1>
+  <img src="docs/branding/banner.jpg" alt="RescueBlade Recomp" width="100%" />
 
   <p align="center">
     <strong>A static recompilation and browser-native runtime for the classic Shockwave Director helicopter rescue games <em>RescueBlade</em> and <em>RescueBlade: Bermuda Triangle</em>. No plugin, no emulator: just TypeScript, WebGL2 and WebAudio.</strong>
