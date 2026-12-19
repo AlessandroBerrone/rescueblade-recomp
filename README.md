@@ -1,126 +1,186 @@
-# RescueBlade Recomp
+<div align="center">
 
-**[▶ Play in your browser](https://alessandroberrone.github.io/rescueblade-recomp/)**
+  <img src="web/public/icons/icon-192.png" alt="RescueBlade Recomp logo" width="128" />
 
-On a phone you can install it like an app: on Android open the link in Chrome and choose **Install app** (or **Add to Home screen**) from the ⋮ menu; on iPhone open it in Safari, tap Share and then **Add to Home Screen**. Once installed it opens full screen, and anything you have already played once also works offline.
+  <h1>🚁 RescueBlade Recomp</h1>
 
-![Version](https://img.shields.io/badge/version-0.1.0-blue)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-6.2-646CFF?logo=vite&logoColor=white)
-![Renderer](https://img.shields.io/badge/WebGL2-WebAudio-orange)
+  <p align="center">
+    <strong>A static recompilation and browser-native runtime for the classic Shockwave Director helicopter rescue games <em>RescueBlade</em> and <em>RescueBlade: Bermuda Triangle</em>. No plugin, no emulator: just TypeScript, WebGL2 and WebAudio.</strong>
+  </p>
 
-A static recompilation and browser-native runtime for the classic Adobe/Macromedia Shockwave Director helicopter rescue games **RescueBlade** (9 levels) and **RescueBlade: Bermuda Triangle** (4 levels), built with TypeScript, WebGL2, and WebAudio.
+  <p align="center">
+    <a href="https://alessandroberrone.github.io/rescueblade-recomp/"><img src="https://img.shields.io/badge/▶_Play_now-in_your_browser-F97316?style=for-the-badge" alt="Play now in your browser" /></a>
+  </p>
 
----
+  <p align="center">
+    <a href="https://github.com/AlessandroBerrone/rescueblade-recomp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AlessandroBerrone/rescueblade-recomp/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI status" /></a>
+    <img src="https://img.shields.io/badge/version-0.1.0-2563EB?style=for-the-badge" alt="Version 0.1.0" />
+    <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
+    <img src="https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 6" />
+    <img src="https://img.shields.io/badge/WebGL2-WebAudio-990000?style=for-the-badge&logo=webgl&logoColor=white" alt="WebGL2 + WebAudio" />
+    <img src="https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white" alt="Installable PWA" />
+    <a href="#-licensing"><img src="https://img.shields.io/badge/project-Unofficial%20Fan%20Recomp-DB2777?style=for-the-badge" alt="Unofficial fan recompilation" /></a>
+  </p>
 
-## What the Project Does
+  <p align="center">
+    <a href="#-features">Features</a> •
+    <a href="#-architecture">Architecture</a> •
+    <a href="#-tech-stack">Tech Stack</a> •
+    <a href="#-getting-started">Getting Started</a> •
+    <a href="#-controls">Controls</a> •
+    <a href="#-roadmap">Roadmap</a> •
+    <a href="#-contributing">Contributing</a>
+  </p>
 
-`rescueblade-recomp` replaces the legacy Shockwave Player runtime with a custom TypeScript engine ([`MovieRuntime`](web/src/engine/runtime/MovieRuntime.ts)) that executes Director Score timelines, sprite properties, and recompiled Lingo behaviors natively in modern browsers.
-
-The repository includes:
-
-- **Original & Decompiled Director Sources**: Shockwave `.dcr` / `.dir` files in [`dcr/`](dcr) and [`dir/`](dir), plus decompiled Lingo script dumps (`.ls` / `.lasm`) produced with [`projectorrays-0.2.0.exe`](tools/projectorrays-0.2.0.exe).
-- **Asset Extraction Pipeline**: [`scripts/extract_dir_assets.py`](scripts/extract_dir_assets.py) parses RIFX `.dir` containers into PNG bitmaps, WAV audio, PFR1 fonts, level map texts, `manifest.json`, and `score.json` under [`extracted/`](extracted).
-- **WebGL2 + WebAudio Game Engine**: Located in [`web/`](web), featuring a 512×330 Director stage renderer, multi-channel sound engine, unified keyboard/mouse/gamepad/touch input, and complete TypeScript behavior implementations for both games.
-
----
-
-## Why the Project Is Useful
-
-- **No Legacy Plugins Required**: Runs natively in any modern browser with WebGL2 and WebAudio support—no Shockwave plugin, VM, or emulator needed.
-- **Two Complete Playable Campaigns**:
-  - **RescueBlade** (`rescueblade`) — 9 levels of search-and-rescue missions.
-  - **RescueBlade: Bermuda Triangle** (`bermuda`) — 4 levels featuring triangle-specific hazards, submarines, and boss encounters.
-- **100% Behavior Registry Coverage**: Every `frameScript` and sprite behavior referenced in `score.json` for both games is implemented and verified by [`registry.test.ts`](web/src/games/__tests__/registry.test.ts).
-- **Faithful WebGL2 Rendering + Optional HD HUD**:
-  - Supports Director ink modes (`COPY`, `MATTE`, `MASK`, `ADD_PIN`, `ADD`, `BG_TRANSPARENT`, `TRANSPARENT`), `locZ` sorting, registration-point transforms, and projective 2.5D quad warping ([`quadMath.ts`](web/src/engine/render/quadMath.ts)).
-  - Procedurally renders crisp high-DPI HUD elements and text ([`HdHudTextures.ts`](web/src/engine/render/HdHudTextures.ts)) with a live toggle between **HD** and **Original** modes.
-- **Styled Director Text**: text members keep their authored character and paragraph styles, decoded from the XMED data by the extractor (size, colour, alignment including justify, fixed line spacing, tabs, word wrap). Agency FB is drawn with the bundled Saira Extra Condensed ([SIL OFL 1.1](web/src/assets/fonts/OFL-SairaExtraCondensed.txt)), squeezed to Agency FB's width.
-- **Optional HD Graphics**: every bitmap also ships upscaled 4x (2x for full-screen backgrounds) with Real-ESRGAN's compact general model, built offline by [`scripts/upscale_hd_assets.py`](scripts/upscale_hd_assets.py) into `extracted/<game>/assets/bitmaps_hd/`. The **Grafica: HD / Originale** option button (or the G key) switches live; sprite sizes, reg points and collisions stay those of the original members. `?gfx=orig` forces the original art.
-- **Unified Multi-Device Input**: [`InputManager`](web/src/engine/InputManager.ts) blends keyboard/mouse, standard gamepads (with configurable radial deadzone), and virtual touch inputs, supporting both **Simplified** and **Pro** helicopter flight models.
-- **Pre-Extracted Assets Included**: Ready to run immediately after `npm install` without needing to re-run asset extraction.
+</div>
 
 ---
 
-## How Users Can Get Started
+## 📖 About the Project
 
-### Prerequisites
+**RescueBlade Recomp** brings two Shockwave-era helicopter games back to life in any modern browser:
 
-- **Node.js** (v20+ recommended; tested with v24) and **npm**
-- A modern browser with **WebGL2** and **WebAudio** enabled
-- *(Optional, only if re-extracting assets from `.dir` files)* **Python 3** with **Pillow** (`pip install pillow`)
+- 🚁 **RescueBlade** (`rescueblade`): 9 search-and-rescue missions across *Training*, *Coastal* and *Fire & Ice* scenarios.
+- 🛸 **RescueBlade: Bermuda Triangle** (`bermuda`): 4 days of tornadoes, alien abductions, monster-movie mayhem and submarines.
 
-### Installation & Running Locally
+Instead of emulating the Shockwave Player, the original Director movies were decompiled, their assets extracted, and every Lingo behavior was rewritten in TypeScript. A custom engine ([`MovieRuntime`](web/src/engine/runtime/MovieRuntime.ts)) then plays the Director Score timeline, sprite channels and behaviors natively, drawing with **WebGL2** and playing sound through **WebAudio**.
 
-1. Clone the repository and enter the web workspace:
+The result runs on desktop and phone, can be installed as an app, works offline once loaded, and stays faithful to the original while offering optional HD graphics and a widescreen view.
 
-   ```bash
-   git clone https://github.com/AlessandroBerrone/rescueblade-recomp.git
-   cd rescueblade-recomp/web
-   ```
+---
 
-2. Install dependencies:
+## 📑 Table of Contents
 
-   ```bash
-   npm install
-   ```
+- [About the Project](#-about-the-project)
+- [Screenshots](#-screenshots)
+- [Play It](#-play-it)
+- [Features](#-features)
+- [Architecture](#-architecture)
+- [Tech Stack](#-tech-stack)
+- [Getting Started](#-getting-started)
+- [Scripts](#-scripts)
+- [Controls](#-controls)
+- [Project Structure](#-project-structure)
+- [Roadmap](#-roadmap)
+- [Tests and Code Quality](#-tests-and-code-quality)
+- [Contributing](#-contributing)
+- [Licensing](#-licensing)
+- [Maintainers and Contributors](#-maintainers-and-contributors)
+- [Acknowledgements](#-acknowledgements)
 
-3. Start the Vite development server:
+---
 
-   ```bash
-   npm run dev
-   ```
+## 📸 Screenshots
 
-4. Open the local URL shown in your terminal (default `http://localhost:5173`) in your browser.
+<div align="center">
 
-> **Note:** [`vite.config.ts`](web/vite.config.ts) includes a custom middleware plugin (`serveExtractedAssets`) that maps `/assets/rescueblade/*` and `/assets/bermuda/*` directly to [`extracted/`](extracted) during both `npm run dev` and `npm run preview`.
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/split-title.png" alt="Split start screen with RescueBlade on the left and Bermuda Triangle on the right" />
+      <br /><sub><strong>Split start screen</strong>: pick a game right inside the player</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/level-menu.png" alt="RescueBlade level menu with the Cambia gioco button" />
+      <br /><sub><strong>Level menu</strong>: navigable with mouse, keys or gamepad</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/phone.png" alt="Phone layout with virtual joystick and A/B buttons" />
+      <br /><sub><strong>Phone layout</strong>: virtual stick, A/B and pause buttons</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/widescreen.jpg" alt="Full screen 16:9 view of the RescueBlade title" />
+      <br /><sub><strong>Full screen 16:9</strong> with HD graphics</sub>
+    </td>
+  </tr>
+</table>
 
-### Production Build & Tests
+</div>
 
-Run from the [`web/`](web) directory:
+---
 
-```bash
-# Type-check with TypeScript
-npm run typecheck
+## 🎮 Play It
 
-# Run the Vitest test suite (unit + headless gameplay smoke tests)
-npm test
+<div align="center">
 
-# Type-check and build the production bundle into web/dist/
-npm run build
+### **[▶ alessandroberrone.github.io/rescueblade-recomp](https://alessandroberrone.github.io/rescueblade-recomp/)**
 
-# Preview the production build locally (serves extracted assets)
-npm run preview
+</div>
+
+The link opens the split start screen: click (or tap) a half to choose the game. Add `?game=rescueblade` or `?game=bermuda` to the URL to jump straight into one.
+
+> 📱 **Install it like an app.** On Android open the link in Chrome and choose **Install app** (or **Add to Home screen**) from the ⋮ menu. On iPhone open it in Safari, tap **Share** and then **Add to Home Screen**. Once installed it opens full screen, and anything you have already played once also works offline.
+
+---
+
+## ✨ Features
+
+### 🕹️ 1. Two Complete, Playable Campaigns
+- ✅ **13 levels in total**: all 9 RescueBlade missions and all 4 Bermuda Triangle days, including bosses, submarines and triangle-specific hazards.
+- 🎯 **100% behavior coverage**: every `frameScript` and sprite behavior referenced in `score.json` for both games is implemented and verified by [`registry.test.ts`](web/src/games/__tests__/registry.test.ts).
+- 💾 **Save games**: progress and high scores are saved in the browser, with export and import of save files.
+- 🔓 **Level unlock toggle**: the **Livelli: Progressi / Tutti sbloccati** option (or the classic `R` + `I` + `X` cheat) opens every level without touching your saves.
+
+### 🖥️ 2. In-Player Game Switching
+- 🔀 **Split start screen** ([`SplitTitle.ts`](web/src/ui/SplitTitle.ts)): RescueBlade on the left, Bermuda Triangle on the right, both title screens running live underneath.
+- ◀️ **Cambia gioco**: a button drawn on both level menus ([`MenuBackButton.ts`](web/src/ui/MenuBackButton.ts)), plus `Esc` / gamepad `B`, takes you back to the split screen.
+- 🎮 **Gamepad-friendly menus**: the level menu can be driven with the D-pad, stick or arrow keys.
+
+### 🎨 3. Faithful Rendering, Optional HD
+- 🖼️ **Director ink modes**: `COPY`, `MATTE`, `MASK`, `ADD_PIN`, `ADD`, `BG_TRANSPARENT` and `TRANSPARENT`, with `locZ` sorting, registration-point transforms and projective 2.5D quad warping ([`quadMath.ts`](web/src/engine/render/quadMath.ts)).
+- ✨ **HD graphics**: every bitmap also ships upscaled 4x (2x for full-screen backgrounds) with Real-ESRGAN's compact general model. **Grafica: HD / Originale** (or the `G` key) switches live, while sprite sizes, reg points and collisions stay those of the original. `?gfx=orig` forces the original art.
+- 🔠 **HD HUD**: crisp high-DPI HUD elements and text drawn procedurally ([`HdHudTextures.ts`](web/src/engine/render/HdHudTextures.ts)), toggled with **HUD: HD / Originale**.
+- 📝 **Styled Director text**: text members keep their authored character and paragraph styles decoded from XMED data (size, colour, alignment including justify, line spacing, tabs, word wrap). Agency FB is drawn with the bundled Saira Extra Condensed ([SIL OFL 1.1](web/src/assets/fonts/OFL-SairaExtraCondensed.txt)), squeezed to Agency FB's width.
+- 📐 **Widescreen and resizable window**: in full screen and on phones the picture can stretch up to 16:9 (**Schermo: 16:9 / Originale**), and on desktop the game window can be resized from its corner (double-click resets it).
+
+### 🎛️ 4. Unified Multi-Device Input
+- ⌨️ **Keyboard, mouse, gamepad and touch** blended by [`InputManager`](web/src/engine/InputManager.ts), with a configurable radial gamepad deadzone.
+- 📱 **Virtual touch controls** on phones: an analog stick, **A** and **B** buttons and pause.
+- 🚁 **Two flight models**: **Simplified** and **Pro** helicopter controls.
+
+### 📦 5. Self-Contained Static Site and PWA
+- 🌐 **No server needed**: `npm run build` produces `web/dist`, a fully static site deployed to GitHub Pages by CI.
+- 📲 **Installable PWA** with a network-first service worker ([`sw.js`](web/public/sw.js)) for offline play.
+- 🧰 **Pre-extracted assets included**: ready to run right after `npm install`, no extraction step required.
+
+---
+
+## 🏗️ Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                               BUILD PIPELINE                                 │
+└──────────────────────────────────────┬───────────────────────────────────────┘
+                                       │
+        ┌──────────────────────────────┼──────────────────────────────┐
+        ▼                              ▼                              ▼
+┌────────────────────────┐   ┌────────────────────────┐   ┌────────────────────────┐
+│   ORIGINAL SOURCES     │   │   ASSET EXTRACTION     │   │   BROWSER RUNTIME      │
+│ Shockwave .dcr / .dir  │──►│ extract_dir_assets.py  │──►│ MovieRuntime (Score,   │
+│ Lingo dumps (.ls/.lasm)│   │ PNG · WAV · PFR1 fonts │   │ sprites, behaviors)    │
+│ via ProjectorRays      │   │ manifest · score.json  │   │ WebGL2 renderer        │
+│                        │   │ upscale_hd_assets.py   │   │ WebAudio SoundEngine   │
+│                        │   │ (Real-ESRGAN HD art)   │   │ InputManager · PWA     │
+└────────────────────────┘   └────────────────────────┘   └────────────────────────┘
 ```
 
-`npm run build` copies `extracted/*/assets` into `web/dist/assets/`, so `web/dist` is a self-contained static site. To host it under a sub-path (as GitHub Pages does), set `BASE_PATH`, e.g. `BASE_PATH=/rescueblade-recomp/ npm run build`.
+| Component | Technology | Role |
+| :--- | :--- | :--- |
+| **Decompilation** | [ProjectorRays](tools/projectorrays-0.2.0.exe) | Turns compressed `.dcr` movies into `.dir` sources and readable Lingo dumps |
+| **Asset extractor** | Python 3 + Pillow ([`extract_dir_assets.py`](scripts/extract_dir_assets.py)) | Parses RIFX `.dir` containers into bitmaps, sounds, fonts, texts, `manifest.json` and `score.json` |
+| **HD upscaler** | Real-ESRGAN ([`upscale_hd_assets.py`](scripts/upscale_hd_assets.py)) | Builds `bitmaps_hd/` offline for the optional HD graphics |
+| **Movie runtime** | TypeScript ([`MovieRuntime.ts`](web/src/engine/runtime/MovieRuntime.ts)) | Steps the Director Score at 30 Hz, manages sprite channels, globals and saves |
+| **Game behaviors** | TypeScript ([`web/src/games/`](web/src/games)) | Recompiled Lingo for copter, ocean, hazards, bosses and Bermuda-specific logic |
+| **Renderer** | WebGL2 ([`WebGL2StageRenderer.ts`](web/src/engine/render/WebGL2StageRenderer.ts)) | 512×330 Director stage with ink modes, quad warping, HD textures and widescreen stretch |
+| **Audio & input** | WebAudio, Gamepad API, Pointer/Touch events | Multi-channel sound engine and unified input providers |
+| **Shell & UI** | [`GameShell.ts`](web/src/GameShell.ts), [`web/src/ui/`](web/src/ui) | Split title, option buttons, touch controls, resizer and screen fit |
 
-Asset extractor tests (needs Pillow), from the repository root:
+<details>
+<summary>🔍 <strong>Deep dive: headless runtime</strong></summary>
 
-```bash
-python -m unittest discover -s scripts
-```
-
-### Continuous Integration & GitHub Pages
-
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs typecheck, tests (Vitest + extractor tests) and the build on every push and pull request. On pushes to `main` it also deploys `web/dist` to GitHub Pages. To enable it once: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-
-### Controls & Gameplay
-
-The browser UI ([`GameShell.ts`](web/src/GameShell.ts)) provides a game switcher (`rescueblade` / `bermuda`), **Simplified / Pro** control mode toggle, **HD / Originale** HUD toggle, audio mute/volume controls, fullscreen mode, gamepad deadzone slider, and a live input monitor.
-
-| Action | Keyboard | Gamepad |
-| --- | --- | --- |
-| **Fly / Pitch & Throttle** | `Arrow Keys` or `W A S D` | Left Stick or D-Pad |
-| **Action** *(Winch / Water / Photo)* | `Space` | `A` / `X` / `RT` |
-| **Confirm** *(Menus & Briefings)* | `Enter` or `Space` | `A` |
-| **Pause** | `P` or `Esc` | `Start` |
-| **Cancel / Back** | `Backspace` or `Esc` | `B` |
-| **Unlock All Levels** *(MenuScreen)* | Hold `R` + `I` + `X` | Hold `LB` + `RB` + `Select` |
-
-### Programmatic / Headless Runtime Example
-
-You can also drive `MovieRuntime` headlessly in Node.js (as demonstrated in [`gameplaySmoke.test.ts`](web/src/games/__tests__/gameplaySmoke.test.ts)):
+`MovieRuntime` has no DOM dependency, so it can be driven headlessly in Node.js, as the smoke tests in [`gameplaySmoke.test.ts`](web/src/games/__tests__/gameplaySmoke.test.ts) do:
 
 ```ts
 import { InputManager } from './engine/InputManager.ts';
@@ -144,9 +204,75 @@ runtime.stepTick(input.update());
 const spritesToDraw = runtime.toRenderSprites();
 ```
 
+</details>
+
+<details>
+<summary>🔍 <strong>Deep dive: how assets are served</strong></summary>
+
+- During `npm run dev` and `npm run preview`, a custom plugin in [`vite.config.ts`](web/vite.config.ts) (`serveExtractedAssets`) maps `/assets/rescueblade/*` and `/assets/bermuda/*` straight to [`extracted/`](extracted).
+- `npm run build` copies `extracted/*/assets` into `web/dist/assets/`, so `web/dist` is self-contained.
+- To host under a sub-path (as GitHub Pages does), set `BASE_PATH`, e.g. `BASE_PATH=/rescueblade-recomp/ npm run build`.
+
+</details>
+
+---
+
+## 🛠️ Tech Stack
+
+<div align="center">
+
+### Runtime & UI
+<p align="center">
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript_5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.8" /></a>
+  <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite_6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 6" /></a>
+  <a href="https://registry.khronos.org/webgl/specs/latest/2.0/"><img src="https://img.shields.io/badge/WebGL2-990000?style=for-the-badge&logo=webgl&logoColor=white" alt="WebGL2" /></a>
+  <a href="https://developer.mozilla.org/docs/Web/API/Web_Audio_API"><img src="https://img.shields.io/badge/WebAudio-FF6F00?style=for-the-badge&logo=audiomack&logoColor=white" alt="WebAudio" /></a>
+  <a href="https://web.dev/explore/progressive-web-apps"><img src="https://img.shields.io/badge/PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA" /></a>
+</p>
+
+### Tooling, Testing & Deploy
+<p align="center">
+  <a href="https://vitest.dev/"><img src="https://img.shields.io/badge/Vitest_3-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 3" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js_20+-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js 20+" /></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python_3-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3" /></a>
+  <a href="https://python-pillow.org/"><img src="https://img.shields.io/badge/Pillow-306998?style=for-the-badge&logo=python&logoColor=white" alt="Pillow" /></a>
+  <a href="https://github.com/features/actions"><img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" /></a>
+  <a href="https://pages.github.com/"><img src="https://img.shields.io/badge/GitHub_Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white" alt="GitHub Pages" /></a>
+</p>
+
+</div>
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- **Node.js** v20+ (tested with v24) and **npm**
+- A modern browser with **WebGL2** and **WebAudio**
+- *(Optional, only to re-extract assets)* **Python 3** with **Pillow** (`pip install pillow`)
+
+### Step by Step
+
+1. **Clone the repository** and enter the web workspace:
+   ```bash
+   git clone https://github.com/AlessandroBerrone/rescueblade-recomp.git
+   cd rescueblade-recomp/web
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+
+3. **Start the dev server**:
+   ```bash
+   npm run dev
+   ```
+   Then open the URL shown in the terminal (default `http://localhost:5173`).
+
 ### Re-Extracting Assets (Optional)
 
-Pre-extracted assets already live in [`extracted/`](extracted). To regenerate `manifest.json`, `score.json`, bitmaps, sounds, and texts from the `.dir` sources in [`dir/`](dir):
+Pre-extracted assets already live in [`extracted/`](extracted). To regenerate them from the `.dir` sources in [`dir/`](dir):
 
 ```bash
 pip install pillow
@@ -155,81 +281,165 @@ python scripts/extract_dir_assets.py
 
 ---
 
-## Project Structure
+## 💻 Scripts
+
+Run from the [`web/`](web) directory:
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Starts the Vite dev server, serving `../extracted/*/assets` on the fly. |
+| `npm run typecheck` | Full TypeScript type-check (`tsc --noEmit`). |
+| `npm test` | Runs the Vitest suite: unit tests plus headless gameplay smoke tests. |
+| `npm run build` | Type-checks and builds the static site into `web/dist/`, assets included. |
+| `npm run preview` | Serves the production build locally. |
+
+### Continuous Integration & GitHub Pages
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs typecheck, tests (Vitest + extractor tests) and the build on every push and pull request. On pushes to `main` it also deploys `web/dist` to GitHub Pages. To enable it once: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+---
+
+## 🎮 Controls
+
+| Action | ⌨️ Keyboard | 🎮 Gamepad | 📱 Touch |
+| :--- | :--- | :--- | :--- |
+| **Fly** *(pitch & throttle)* | `Arrow keys` or `W A S D` | Left stick or D-pad | Virtual stick |
+| **Action** *(winch / water / photo)* | `Space` | `A` / `X` / `RT` | **A** |
+| **Confirm** *(menus & briefings)* | `Enter` or `Space` | `A` | Tap / **A** |
+| **Pause** | `P` or `Esc` | `Start` | ⏸ |
+| **Cancel / Back** | `Backspace` or `Esc` | `B` | **B** |
+| **Toggle HD graphics** | `G` | | |
+| **Unlock all levels** *(level menu)* | Hold `R` + `I` + `X` | Hold `LB` + `RB` + `Select` | |
+
+The option bar under the game ([`GameShell.ts`](web/src/GameShell.ts)) also offers **Controlli: Simplified / Pro**, **Grafica** and **HUD: HD / Originale**, **Schermo: 16:9 / Originale**, **Livelli**, audio and volume, full screen, gamepad deadzone and a live input monitor.
+
+---
+
+## 📁 Project Structure
 
 ```text
 rescueblade-recomp/
-├── .github/workflows/ci.yml   # CI (typecheck, tests, build) + GitHub Pages deploy
-├── dcr/                       # Original compressed Shockwave (.dcr) movies
-├── dir/                       # Uncompressed Director (.dir) movie sources
-├── extracted/                 # Extracted PNGs, WAVs, texts, manifests, scores, and Lingo dumps
+├── .github/workflows/ci.yml       # CI (typecheck, tests, build) + GitHub Pages deploy
+├── dcr/                           # Original compressed Shockwave (.dcr) movies
+├── dir/                           # Uncompressed Director (.dir) movie sources
+├── docs/screenshots/              # Images used in this README
+├── extracted/                     # Extracted PNGs, WAVs, texts, manifests, scores, Lingo dumps
 │   ├── rescueblade/
 │   └── bermuda/
 ├── scripts/
-│   ├── extract_dir_assets.py  # RIFX/.dir asset & score extractor (Python + Pillow)
-│   └── test_extract_dir_assets.py
+│   ├── extract_dir_assets.py      # RIFX/.dir asset & score extractor (Python + Pillow)
+│   ├── test_extract_dir_assets.py # Extractor tests
+│   └── upscale_hd_assets.py       # Offline Real-ESRGAN upscaler for HD bitmaps
 ├── tools/
-│   └── projectorrays-0.2.0.exe  # Shockwave/Director decompiler used for script dumps
-└── web/                       # TypeScript + Vite + WebGL2 + WebAudio application
+│   └── projectorrays-0.2.0.exe    # Shockwave/Director decompiler used for script dumps
+└── web/                           # TypeScript + Vite + WebGL2 + WebAudio application
     ├── index.html
-    ├── package.json
-    ├── vite.config.ts         # Serves ../extracted/*/assets during dev & preview
+    ├── vite.config.ts             # Serves ../extracted/*/assets during dev & preview
+    ├── public/                    # PWA manifest, service worker and app icons
     └── src/
-        ├── main.ts            # Browser entry point and animation loop
-        ├── GameShell.ts       # UI shell, game switcher, HUD/audio/input controls
-        ├── debug/             # Input & 2.5D quad stage inspection views
+        ├── main.ts                # Browser entry point and animation loop
+        ├── GameShell.ts           # Option bar, game loading and HUD/audio/input controls
+        ├── ui/                    # Split title, Cambia gioco button, touch controls, resizer, screen fit
+        ├── debug/                 # Input & 2.5D quad stage inspection views
         ├── engine/
-        │   ├── InputManager.ts  # Unified Keyboard/Mouse, Gamepad, VirtualTouch input
-        │   ├── assets/        # Manifest, score, map, and texture loader
-        │   ├── audio/         # Multi-channel WebAudio SoundEngine
-        │   ├── input/         # Device-specific input providers
-        │   ├── render/        # WebGL2 renderer, projective quad math, HD HUD & text cache
-        │   └── runtime/       # Director MovieRuntime, globals, and behavior interfaces
+        │   ├── InputManager.ts    # Unified keyboard/mouse, gamepad and virtual touch input
+        │   ├── assets/            # Manifest, score, map and texture loader
+        │   ├── audio/             # Multi-channel WebAudio SoundEngine
+        │   ├── input/             # Device-specific input providers
+        │   ├── render/            # WebGL2 renderer, quad math, HD HUD and text layout
+        │   └── runtime/           # MovieRuntime, globals, saves and level unlock
         └── games/
-            ├── registry.ts    # Behavior registry wiring for both games
-            ├── shared/        # Shared RescueBlade behaviors (copter, ocean, hazards, bosses)
-            └── bermuda/       # Bermuda Triangle-specific behaviors and bosses
+            ├── registry.ts        # Behavior registry wiring for both games
+            ├── shared/            # Shared behaviors (copter, ocean, hazards, bosses)
+            └── bermuda/           # Bermuda Triangle-specific behaviors and bosses
 ```
 
 ---
 
-## Where Users Can Get Help
+## 🗺️ Roadmap
 
-- **Code & Architecture References**:
-  - Engine runtime & Director types: [`DirectorTypes.ts`](web/src/engine/runtime/DirectorTypes.ts) and [`MovieRuntime.ts`](web/src/engine/runtime/MovieRuntime.ts)
-  - Headless test suites: [`web/src/games/__tests__/`](web/src/games/__tests__) and [`web/src/engine/__tests__/`](web/src/engine/__tests__)
-  - Standalone debug views: [`InputDebugView.ts`](web/src/debug/InputDebugView.ts) and [`StageQuadDemoView.ts`](web/src/debug/StageQuadDemoView.ts)
-- **Bug Reports & Questions**: Open an issue in the GitHub repository (`AlessandroBerrone/rescueblade-recomp`) with your browser, Node.js version, selected game (`rescueblade` or `bermuda`), and steps to reproduce.
+<details>
+<summary><strong>Click to see the roadmap</strong></summary>
+
+- [x] Both campaigns fully playable, with 100% behavior registry coverage.
+- [x] Faithful WebGL2 renderer with Director ink modes and 2.5D quad warping.
+- [x] HD HUD and Real-ESRGAN HD graphics, switchable live.
+- [x] Styled Director text decoded from XMED data.
+- [x] Keyboard, mouse, gamepad and touch input with Simplified and Pro flight models.
+- [x] Save games with export/import and a level unlock toggle.
+- [x] Split start screen and in-player game switching.
+- [x] Gamepad-navigable level menus.
+- [x] Installable PWA with offline play.
+- [x] Resizable desktop window and 16:9 widescreen view.
+- [x] CI with automatic GitHub Pages deploy.
+
+</details>
 
 ---
 
-## Who Maintains and Contributes
+## 🧪 Tests and Code Quality
 
-### Maintainer
+Every push and pull request runs the same checks as CI:
 
-- **Alessandro Berrone** (`@AlessandroBerrone`)
+```bash
+cd web
+npm run typecheck   # 1. Strict TypeScript type-check
+npm test            # 2. Vitest: unit tests + headless smoke tests across all levels
+npm run build       # 3. Production build
 
-### Contributors
+# 4. Asset extractor tests (from the repository root, needs Pillow)
+python -m unittest discover -s scripts
+```
 
-- [**@lcp97**](https://github.com/lcp97): HD HUD cleanup and animated sea, mobile support (touch controls and phone layout), launch page with level select, save games with export/import, gray horizon block fix, fidelity fixes against the original Lingo, styled Director text, CI and the GitHub Pages build.
+---
 
-### Contributing
+## 🤝 Contributing
 
-Contributions are welcome! To contribute:
+Bug reports, fidelity fixes and code contributions are welcome! To propose a change:
 
-1. Fork the repository and create a branch from `main`.
-2. Make your changes in [`web/src/`](web/src) (or [`scripts/`](scripts) if updating the asset extractor).
-3. Verify typechecking, tests, and production build before opening a pull request:
-
+1. Fork the repository and create a branch from `main`:
    ```bash
-   cd web
-   npm run typecheck
-   npm test
-   npm run build
+   git checkout -b fix/my-change
    ```
+2. Make your changes in [`web/src/`](web/src) (or [`scripts/`](scripts) for the asset extractor).
+3. Check that typecheck, tests and build pass:
+   ```bash
+   cd web && npm run typecheck && npm test && npm run build
+   ```
+4. If you touch game behaviors, make sure [`registry.test.ts`](web/src/games/__tests__/registry.test.ts) and [`gameplaySmoke.test.ts`](web/src/games/__tests__/gameplaySmoke.test.ts) pass for every level of both games.
+5. Open a **Pull Request** describing the context and what changed.
 
-4. If adding or updating game behaviors, confirm that [`registry.test.ts`](web/src/games/__tests__/registry.test.ts) and [`gameplaySmoke.test.ts`](web/src/games/__tests__/gameplaySmoke.test.ts) pass across all levels of both games.
+🐞 **Found a bug?** [Open an issue](https://github.com/AlessandroBerrone/rescueblade-recomp/issues) with your browser, device, the game (`rescueblade` or `bermuda`), the level and the steps to reproduce.
 
-### Licensing Note
+---
 
-No `LICENSE` file is currently included at the repository root. Original Shockwave game binaries and assets under [`dcr/`](dcr), [`dir/`](dir), and [`extracted/`](extracted) remain the intellectual property of their respective copyright holders.
+## 📄 Licensing
+
+No `LICENSE` file is currently included at the repository root. **RescueBlade Recomp** is an **unofficial** fan project. The original Shockwave game binaries and assets under [`dcr/`](dcr), [`dir/`](dir) and [`extracted/`](extracted) remain the intellectual property of their respective copyright holders. The bundled Saira Extra Condensed font is licensed under the [SIL OFL 1.1](web/src/assets/fonts/OFL-SairaExtraCondensed.txt).
+
+---
+
+## 👥 Maintainers and Contributors
+
+- **Maintainer**: Alessandro Berrone ([@AlessandroBerrone](https://github.com/AlessandroBerrone))
+- **Contributor**: [@lcp97](https://github.com/lcp97): HD HUD cleanup and animated sea, mobile support (touch controls and phone layout), launch page with level select, save games with export/import, gray horizon block fix, fidelity fixes against the original Lingo, styled Director text, CI and the GitHub Pages build.
+
+### Where to Find Things
+- Engine runtime & Director types: [`DirectorTypes.ts`](web/src/engine/runtime/DirectorTypes.ts) and [`MovieRuntime.ts`](web/src/engine/runtime/MovieRuntime.ts)
+- Headless test suites: [`web/src/games/__tests__/`](web/src/games/__tests__) and [`web/src/engine/__tests__/`](web/src/engine/__tests__)
+- Debug views: [`InputDebugView.ts`](web/src/debug/InputDebugView.ts) and [`StageQuadDemoView.ts`](web/src/debug/StageQuadDemoView.ts)
+
+---
+
+## 🙏 Acknowledgements
+
+- To the original creators of **RescueBlade** and **RescueBlade: Bermuda Triangle**.
+- To the [**ProjectorRays**](https://github.com/ProjectorRays/ProjectorRays) project, which made decompiling the Director movies possible.
+- To [**Real-ESRGAN**](https://github.com/xinntao/Real-ESRGAN) for the HD upscaling model, and to the **Saira** font authors.
+- To the open-source tools the project is built on: **TypeScript**, **Vite**, **Vitest** and **Pillow**.
+
+---
+
+<div align="center">
+  <sub>Made with ❤️ by <a href="https://github.com/AlessandroBerrone">Alessandro Berrone</a> to keep a little piece of Shockwave history flying 🚁</sub>
+</div>
