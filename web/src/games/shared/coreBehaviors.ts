@@ -123,24 +123,47 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     },
   }));
 
-  map.set('MissionBriefingScript', () => ({
-    name: 'MissionBriefingScript',
-    spriteNum: 0,
-    exitFrame(ctx) {
-      const inp = ctx.getInput();
-      if (inp.actions.confirm.justPressed || inp.actions.action.justPressed) {
-        ctx.puppetSound(2, 12);
-        ctx.go(ctx.currentFrame + 1);
-        return;
-      }
-      if (inp.actions.cancel.justPressed) {
-        ctx.puppetSound(2, 12);
-        ctx.go('MenuScreen');
-        return;
-      }
-      ctx.go(ctx.currentFrame);
-    },
-  }));
+  map.set('MissionBriefingScript', () => {
+    // Which on-screen button the gamepad / arrow-key cursor is on (a fresh instance per frame).
+    let focus: 'takeOff' | 'back' | null = null;
+    const findButton = (ctx: MovieRuntimeContext, behavior: string): number => {
+      const sp = ctx.getActiveSprites().find((s) => s.behaviors.some((b) => b.name === behavior));
+      return sp?.spriteNum ?? 0;
+    };
+    return {
+      name: 'MissionBriefingScript',
+      spriteNum: 0,
+      exitFrame(ctx) {
+        const inp = ctx.getInput();
+        const takeOffSprite = findButton(ctx, 'TakeOffButton');
+        const backSprite = findButton(ctx, 'BackButton');
+        if (takeOffSprite !== 0 && backSprite !== 0) {
+          const arrow =
+            inp.actions.up.justPressed || inp.actions.down.justPressed ||
+            inp.actions.left.justPressed || inp.actions.right.justPressed;
+          if (focus === null && (arrow || inp.lastActiveDevice === 'gamepad')) {
+            focus = 'takeOff';
+          } else if (focus !== null && arrow) {
+            // Two buttons: any direction moves to the other one.
+            focus = focus === 'takeOff' ? 'back' : 'takeOff';
+            ctx.puppetSound(2, 12);
+          }
+        }
+        ctx.globals.gButtonFocus = focus === 'takeOff' ? takeOffSprite : focus === 'back' ? backSprite : 0;
+        if (inp.actions.confirm.justPressed || inp.actions.action.justPressed) {
+          ctx.puppetSound(2, 12);
+          ctx.go(focus === 'back' ? 'MenuScreen' : ctx.currentFrame + 1);
+          return;
+        }
+        if (inp.actions.cancel.justPressed) {
+          ctx.puppetSound(2, 12);
+          ctx.go('MenuScreen');
+          return;
+        }
+        ctx.go(ctx.currentFrame);
+      },
+    };
+  });
 
   map.set('ControlScreenScript', () => ({
     name: 'ControlScreenScript',
@@ -199,7 +222,8 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
       sp.blend = 50;
     },
     exitFrame(ctx, sp) {
-      sp.blend = ctx.getRollover() === sp.spriteNum ? 100 : 50;
+      const focused = ctx.globals.gButtonFocus !== 0 && ctx.globals.gButtonFocus === sp.spriteNum;
+      sp.blend = focused || ctx.getRollover() === sp.spriteNum ? 100 : 50;
     },
   }));
 

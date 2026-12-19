@@ -42,6 +42,7 @@ export function createInitialGlobals(gameName: string): MovieGlobals {
     gCoconuts: 0,
     gCoconutList: [],
     gMenuFocus: 0,
+    gButtonFocus: 0,
     gAbducteeList: [],
     yDonk: 0,
   };

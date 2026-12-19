@@ -222,6 +222,57 @@ describe('level menu without a mouse', () => {
   }
 });
 
+describe('mission briefing without a mouse', () => {
+  for (const gameId of ['rescueblade', 'bermuda'] as const) {
+    it(`moves between TAKE OFF and BACK with the D-pad and presses them with A (${gameId})`, () => {
+      const pad: PadState = { axes: [0, 0, 0, 0], buttons: [] };
+      const { rt, input } = createHeadlessRuntime(gameId, () => [mockPad(pad)]);
+      const tick = (n = 1) => {
+        for (let i = 0; i < n; i++) rt.stepTick(input.update());
+      };
+      const tap = (btn: number) => {
+        pad.buttons[btn] = 1;
+        tick();
+        pad.buttons[btn] = 0;
+        tick();
+      };
+      const spriteWith = (behavior: string) =>
+        rt.getActiveSprites().find((sp) => sp.behaviors.some((b) => b.name === behavior))!;
+
+      tap(12); // any input, so the gamepad is the last active device
+      rt.globals.gLevel = 1;
+      rt.go('Level1');
+      tick(3);
+      const briefing = rt.currentFrame;
+      const takeOff = spriteWith('TakeOffButton');
+      const back = spriteWith('BackButton');
+      expect(rt.globals.gButtonFocus).toBe(takeOff.spriteNum);
+      tick(40); // past the fade-in
+      expect(takeOff.blend).toBe(100);
+      expect(back.blend).toBe(50);
+
+      tap(14); // D-pad left: BACK
+      expect(rt.globals.gButtonFocus).toBe(back.spriteNum);
+      expect(back.blend).toBe(100);
+      expect(takeOff.blend).toBe(50);
+
+      tap(15); // D-pad right: TAKE OFF again
+      expect(rt.globals.gButtonFocus).toBe(takeOff.spriteNum);
+      tap(15);
+      tap(0); // A on BACK: level menu
+      expect(rt.currentFrame).not.toBe(briefing);
+      tick(2);
+      expect(rt.currentFrame).toBe(frameOfLabel(rt, 'MenuScreen') + 1);
+
+      rt.go('Level1');
+      tick(3);
+      expect(rt.currentFrame).toBe(briefing);
+      tap(0); // focus starts on TAKE OFF: A goes on
+      expect(rt.currentFrame).toBe(briefing + 1);
+    });
+  }
+});
+
 describe('score channel sprite properties', () => {
   const spriteAt = (gameId: 'rescueblade' | 'bermuda', frame: number, spriteNum: number) => {
     const bundle = loadBundleFromDisk(gameId);

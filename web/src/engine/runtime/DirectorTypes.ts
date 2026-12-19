@@ -92,6 +92,8 @@ export interface MovieGlobals {
   gCoconutList: SpriteInstance[];
   /** Level highlighted by arrows / D-pad / stick on the level menu (0 = none, -1 = TITLE SELECTION). */
   gMenuFocus: number;
+  /** Sprite of the TAKE OFF / BACK button picked by arrows / D-pad / stick on a briefing (0 = none). */
+  gButtonFocus: number;
   gAbducteeList: SpriteInstance[];
   yDonk: number;
 }
@@ -102,6 +104,8 @@ export interface MovieRuntimeContext {
   readonly currentFrame: number;
   go(target: string | number): void;
   sprite(num: number): SpriteInstance;
+  /** Sprites on the stage now (no dummy channels are created). */
+  getActiveSprites(): SpriteInstance[];
   getSpriteRect(sp: SpriteInstance): DirectorRect;
   spritesIntersect(a: SpriteInstance, b: SpriteInstance): boolean;
   pointInSprite(sp: SpriteInstance, x: number, y: number): boolean;
