@@ -34,21 +34,27 @@ const SKY = [153, 212, 255] as const;
 const SHADOW = [10, 20, 35] as const;
 const CLICK = 'Click to Start';
 
-/** Two-line title in the type of Bermuda's start screen: 48 px white, then the light blue prompt. */
-export function titleText(line1: string, line2: string): { text: string; styles: TextStyles } {
-  const big = `${line1}\n${line2}`;
-  const text = `${big}\n${CLICK}\n`;
-  const click = big.length + 1;
+/**
+ * Title in the type of Bermuda's start screen: a small white line (empty keeps its room,
+ * so both halves line up), two 48 px white lines, then the light blue prompt.
+ */
+export function titleText(kicker: string, line1: string, line2: string): { text: string; styles: TextStyles } {
+  const top = kicker || ' ';
+  const bigStart = top.length + 1;
+  const bigEnd = bigStart + line1.length + 1 + line2.length;
+  const click = bigEnd + 1;
   return {
-    text,
+    text: `${top}\n${line1}\n${line2}\n${CLICK}\n`,
     styles: {
       runs: [
-        { start: 0, font: FONT, size: 48, ascent: 46, descent: 10, color: WHITE },
-        { start: big.length, font: FONT, size: 12, ascent: 12, descent: 2, color: SKY },
+        { start: 0, font: FONT, size: 18, ascent: 17, descent: 4, color: WHITE },
+        { start: top.length, font: FONT, size: 48, ascent: 46, descent: 10, color: WHITE },
+        { start: bigEnd, font: FONT, size: 12, ascent: 12, descent: 2, color: SKY },
         { start: click, font: FONT, size: 18, ascent: 17, descent: 4, color: SKY },
       ],
       paras: [
-        { start: 0, align: 'center', lineSpacing: 49 },
+        { start: 0, align: 'center', lineSpacing: 27 },
+        { start: bigStart, align: 'center', lineSpacing: 49 },
         { start: click, align: 'center', lineSpacing: 20 },
       ],
     },
@@ -57,10 +63,10 @@ export function titleText(line1: string, line2: string): { text: string; styles:
 
 /** Both titles get the same size, lines and height, so the halves mirror each other. */
 const TITLES: Record<GameId, { text: string; styles: TextStyles }> = {
-  rescueblade: titleText('RESCUE', 'BLADE'),
-  bermuda: titleText('BERMUDA', 'TRIANGLE'),
+  rescueblade: titleText('', 'RESCUE', 'BLADE'),
+  bermuda: titleText('RescueBlade', 'BERMUDA', 'TRIANGLE'),
 };
-const TITLE_TOP = 22;
+const TITLE_TOP = 2;
 
 export interface SplitTitleTextures {
   /** Solid black, used to dim the half that is not selected. */
