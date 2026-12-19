@@ -90,6 +90,8 @@ export interface MovieGlobals {
   // Bermuda Triangle extras
   gCoconuts: number;
   gCoconutList: SpriteInstance[];
+  /** Level highlighted by arrows / D-pad / stick on the level menu (0 = none). */
+  gMenuFocus: number;
   gAbducteeList: SpriteInstance[];
   yDonk: number;
 }

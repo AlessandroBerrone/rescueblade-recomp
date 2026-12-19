@@ -10,6 +10,28 @@ export function wrapWorldX(x: number, loopX: number, loopWidth: number): number 
   return x;
 }
 
+/** Level buttons on the menu are sprites 8.. (Level1 = sprite 8). */
+function menuLevelCount(ctx: MovieRuntimeContext): number {
+  return ctx.bundle.gameId === 'bermuda' ? 4 : 9;
+}
+
+/** Starts a level from the menu, or plays the "locked" sound and flashes the padlock. */
+function tryStartLevel(ctx: MovieRuntimeContext, targetLv: number): boolean {
+  const lock = effectiveLockOut(ctx.globals.gLockOut);
+  if (targetLv < 1 || targetLv > menuLevelCount(ctx)) return false;
+
+  if (targetLv <= 3 || (targetLv <= 6 && lock > 0) || (targetLv <= 9 && lock > 1)) {
+    ctx.globals.gLevel = targetLv;
+    ctx.go(`Level${targetLv}`);
+    ctx.puppetSound(2, 12);
+    return true;
+  }
+  ctx.puppetSound(2, 13);
+  const lockSprite = targetLv <= 6 ? ctx.sprite(19) : ctx.sprite(20);
+  lockSprite.blend = 0;
+  return false;
+}
+
 export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): void {
   map.set('frameScriptScrollTest', () => ({
     name: 'frameScriptScrollTest',
@@ -53,10 +75,30 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         ctx.go(ctx.currentFrame - 1);
         return;
       }
-      if (ctx.getInput().actions.confirm.justPressed) {
-        const maxLv = ctx.bundle.gameId === 'bermuda' ? 4 : 9;
-        const lv = Math.max(1, Math.min(maxLv, ctx.globals.gLevel || 1));
-        ctx.globals.gLevel = lv;
+      const inp = ctx.getInput();
+      const maxLv = menuLevelCount(ctx);
+      const g = ctx.globals;
+      const step =
+        (inp.actions.down.justPressed || inp.actions.right.justPressed ? 1 : 0) -
+        (inp.actions.up.justPressed || inp.actions.left.justPressed ? 1 : 0);
+      const arrow =
+        inp.actions.up.justPressed || inp.actions.down.justPressed ||
+        inp.actions.left.justPressed || inp.actions.right.justPressed;
+      if (g.gMenuFocus === 0 && (arrow || inp.lastActiveDevice === 'gamepad')) {
+        // The first arrow press (or arriving with the gamepad) only shows where the cursor is.
+        g.gMenuFocus = Math.max(1, Math.min(maxLv, g.gLevel || 1));
+      } else if (g.gMenuFocus !== 0 && step !== 0) {
+        g.gMenuFocus = ((g.gMenuFocus - 1 + step + maxLv) % maxLv) + 1;
+        ctx.puppetSound(2, 12);
+      }
+      if (inp.actions.confirm.justPressed) {
+        if (g.gMenuFocus !== 0) {
+          if (tryStartLevel(ctx, g.gMenuFocus)) return;
+          ctx.go(ctx.currentFrame); // locked: stay on the menu
+          return;
+        }
+        const lv = Math.max(1, Math.min(maxLv, g.gLevel || 1));
+        g.gLevel = lv;
         ctx.puppetSound(2, 12);
         ctx.go(`Level${lv}`);
         return;
@@ -192,29 +234,17 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     beginSprite(ctx, sp) {
       sp.blend = 50;
       sp.locZ = sp.spriteNum;
+      ctx.globals.gMenuFocus = 0;
       if (ctx.bundle.gameId === 'bermuda') {
         ctx.globals.gLockOut = '2';
       }
     },
     exitFrame(ctx, sp) {
-      sp.blend = ctx.getRollover() === sp.spriteNum ? 100 : 50;
+      const focused = ctx.globals.gMenuFocus !== 0 && ctx.globals.gMenuFocus === sp.spriteNum - 7;
+      sp.blend = focused || ctx.getRollover() === sp.spriteNum ? 100 : 50;
     },
     mouseUp(ctx, sp) {
-      const n = sp.spriteNum;
-      const lock = effectiveLockOut(ctx.globals.gLockOut);
-      const maxLv = ctx.bundle.gameId === 'bermuda' ? 4 : 9;
-      const targetLv = n - 7;
-      if (targetLv < 1 || targetLv > maxLv) return;
-
-      if (targetLv <= 3 || (targetLv <= 6 && lock > 0) || (targetLv <= 9 && lock > 1)) {
-        ctx.globals.gLevel = targetLv;
-        ctx.go(`Level${targetLv}`);
-        ctx.puppetSound(2, 12);
-      } else {
-        ctx.puppetSound(2, 13);
-        const lockSprite = targetLv <= 6 ? ctx.sprite(19) : ctx.sprite(20);
-        lockSprite.blend = 0;
-      }
+      tryStartLevel(ctx, sp.spriteNum - 7);
     },
   }));
 

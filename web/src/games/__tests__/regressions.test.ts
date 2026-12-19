@@ -127,6 +127,81 @@ describe('gamepad drives the game', () => {
   });
 });
 
+describe('level menu without a mouse', () => {
+  it('moves through the levels with the D-pad and stick and starts the chosen one with A', () => {
+    const pad: PadState = { axes: [0, 0, 0, 0], buttons: [] };
+    const { rt, input } = createHeadlessRuntime('rescueblade', () => [mockPad(pad)]);
+    const tick = (n = 1) => {
+      for (let i = 0; i < n; i++) rt.stepTick(input.update());
+    };
+    const tap = (btn: number) => {
+      pad.buttons[btn] = 1;
+      tick();
+      pad.buttons[btn] = 0;
+      tick();
+    };
+    const blendOfLevel = (lv: number) => rt.sprite(7 + lv).blend;
+
+    tick();
+    tap(0); // A on the start screen
+    tick();
+    const menu = rt.currentFrame;
+    expect(menu).toBe(frameOfLabel(rt, 'MenuScreen') + 1);
+    expect(rt.globals.gMenuFocus).toBe(1);
+    tick();
+    expect(blendOfLevel(1)).toBe(100);
+
+    tap(13); // D-pad down
+    tap(13);
+    expect(rt.globals.gMenuFocus).toBe(3);
+    expect(blendOfLevel(3)).toBe(100);
+    expect(blendOfLevel(1)).toBe(50);
+
+    pad.axes[1] = -1; // stick up
+    tick();
+    pad.axes[1] = 0;
+    tick();
+    expect(rt.globals.gMenuFocus).toBe(2);
+
+    tap(12); // D-pad up
+    tap(12); // wraps to the last level
+    expect(rt.globals.gMenuFocus).toBe(9);
+    tap(0); // locked level: stays on the menu
+    expect(rt.currentFrame).toBe(menu);
+
+    tap(13); // wraps back to level 1
+    tap(13);
+    tap(0);
+    expect(rt.globals.gLevel).toBe(2);
+    expect(rt.currentFrame).toBe(frameOfLabel(rt, 'Level2'));
+  });
+
+  it('works with the keyboard arrows too', () => {
+    const { rt, input } = createHeadlessRuntime('bermuda');
+    const press = (key: string) => {
+      input.keyboard.setKeyForTest(key, true);
+      rt.stepTick(input.update());
+      input.keyboard.setKeyForTest(key, false);
+      rt.stepTick(input.update());
+    };
+    rt.go('MenuScreen');
+    rt.stepTick(input.update());
+    rt.stepTick(input.update());
+    expect(rt.globals.gMenuFocus).toBe(0);
+
+    press('ArrowDown'); // first press shows the cursor
+    expect(rt.globals.gMenuFocus).toBe(1);
+    press('ArrowDown');
+    press('ArrowDown');
+    press('ArrowDown');
+    press('ArrowDown'); // 4 levels: wraps to 1
+    expect(rt.globals.gMenuFocus).toBe(1);
+    press('ArrowUp');
+    press('Enter');
+    expect(rt.currentFrame).toBe(frameOfLabel(rt, 'Level4'));
+  });
+});
+
 describe('score channel sprite properties', () => {
   const spriteAt = (gameId: 'rescueblade' | 'bermuda', frame: number, spriteNum: number) => {
     const bundle = loadBundleFromDisk(gameId);
