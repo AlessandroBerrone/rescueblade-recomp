@@ -4,13 +4,15 @@ import type { TextTextureCache } from '../engine/render/TextTextureCache.ts';
 import { DIRECTOR_INK, type RenderSprite } from '../engine/render/types.ts';
 import type { FrameLabelEntry } from '../engine/assets/AssetLoader.ts';
 
-const LABEL = '\u25C0 CAMBIA GIOCO';
+/** Written like the game's own back button ("<< BACK" on the mission briefings). */
+const LABEL = '<< TITLE SELECTION';
 /** Top left of the level menu: only the helicopter's tail is there, no menu item. */
-const RECT = { x: 6, y: 4, w: 130, h: 28 };
-const style = (color: readonly number[]): TextStyles => ({
-  runs: [{ start: 0, font: 'Agency FB Bold *', size: 24, ascent: 23, descent: 5, color }],
-  paras: [{ start: 0, align: 'left', lineSpacing: 28 }],
-});
+/** Ends before CHOOSE SCENARIO (x 196) on RescueBlade's menu. */
+const RECT = { x: 8, y: 6, w: 180, h: 30 };
+const STYLE: TextStyles = {
+  runs: [{ start: 0, font: 'Agency FB Bold *', size: 28, ascent: 27, descent: 6, color: [255, 255, 255] }],
+  paras: [{ start: 0, align: 'left', lineSpacing: 30 }],
+};
 
 /** The label of the score section a frame is in (the last label at or before it). */
 export function sectionLabel(labels: readonly FrameLabelEntry[], frame: number): string | null {
@@ -24,9 +26,9 @@ export function insideBackButton(x: number, y: number): boolean {
 }
 
 /**
- * "Cambia gioco" drawn on the level menu of either game, in the menu's own type: it
- * brightens under the pointer like the menu items. Clicking it, or Esc / B, goes back
- * to the split start screen.
+ * A back button on the level menu of either game, styled like the game's own "<< BACK"
+ * (Agency FB, white, half-faded until the pointer is over it, as HiLightRollover does).
+ * Clicking it, or Esc / B, goes back to the split start screen.
  */
 export class MenuBackButton {
   constructor(private readonly textCache: TextTextureCache) {}
@@ -40,26 +42,22 @@ export class MenuBackButton {
 
   public sprites(state: InputState): RenderSprite[] {
     const hover = state.pointer.inside && insideBackButton(state.pointer.x, state.pointer.y);
-    const text = this.textCache.getOrCreate('menu-back', LABEL, RECT.w, RECT.h, { styles: style([255, 255, 255]) });
-    const shadow = this.textCache.getOrCreate('menu-back-shadow', LABEL, RECT.w, RECT.h, { styles: style([10, 20, 35]) });
-    const base: RenderSprite = {
-      spriteNum: 900,
-      texture: text,
-      locH: RECT.x,
-      locV: RECT.y,
-      width: RECT.w,
-      height: RECT.h,
-      locZ: 900,
-      rotation: 0,
-      flipH: false,
-      flipV: false,
-      blend: hover ? 100 : 75,
-      ink: DIRECTOR_INK.COPY,
-      quad: null,
-    };
     return [
-      { ...base, spriteNum: 899, locZ: 899, texture: shadow, locH: RECT.x + 1.5, locV: RECT.y + 1.5, blend: 60 },
-      base,
+      {
+        spriteNum: 900,
+        texture: this.textCache.getOrCreate('menu-back', LABEL, RECT.w, RECT.h, { styles: STYLE }),
+        locH: RECT.x,
+        locV: RECT.y,
+        width: RECT.w,
+        height: RECT.h,
+        locZ: 900,
+        rotation: 0,
+        flipH: false,
+        flipV: false,
+        blend: hover ? 100 : 50,
+        ink: DIRECTOR_INK.COPY,
+        quad: null,
+      },
     ];
   }
 }
