@@ -15,6 +15,7 @@ import {
   type SpriteInstance,
 } from './DirectorTypes.ts';
 import { angleGrind, createInitialGlobals, directorRandom } from './MovieGlobals.ts';
+import { earnedLockOut } from './LevelUnlock.ts';
 import {
   applyProgress,
   browserStorage,
@@ -77,13 +78,17 @@ export class MovieRuntime implements MovieRuntimeContext {
       this.labelMap.set(lbl.label.toLowerCase(), lbl.frame);
     }
 
-    const savedLock = this.getPref(gameName);
-    this.globals.gLockOut = savedLock ?? '0';
-    if (savedLock === null) {
-      this.setPref(gameName, '0');
-    }
     const progress = parseProgress(this.getPref(progressKey(gameName)), this.numLevels);
     if (progress) applyProgress(this.globals, progress);
+    // The lock-out tier follows the levels really completed. Older saves could hold '2'
+    // from the R+I+X cheat; that is now the "Sblocca tutti i livelli" setting instead.
+    // Without per-level scores (saves from before they were kept) the saved tier stands.
+    const savedLock = this.getPref(gameName);
+    const lock = progress ? earnedLockOut(this.globals.gLevelScoreList) : savedLock ?? '0';
+    this.globals.gLockOut = lock;
+    if (savedLock !== lock) {
+      this.setPref(gameName, lock);
+    }
     this.lastSavedProgress = JSON.stringify(snapshotProgress(this.globals, this.numLevels));
 
     // Start at StartScreen (frame 4 -> naturally steps into 5, or jump straight to StartScreen)
