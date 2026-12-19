@@ -121,11 +121,12 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 
 <div align="center">
 
-### **[lcp97/rescueblade-3d](https://github.com/lcp97/rescueblade-3d)**
+<a href="https://lcp97.github.io/rescueblade-3d/"><img src="https://img.shields.io/badge/▶_Play_RescueBlade_3D-in_your_browser-0EA5E9?style=for-the-badge" alt="Play RescueBlade 3D in your browser" /></a>
+<a href="https://github.com/lcp97/rescueblade-3d"><img src="https://img.shields.io/badge/Source-lcp97%2Frescueblade--3d-181717?style=for-the-badge&logo=github&logoColor=white" alt="Source code on GitHub" /></a>
 
 </div>
 
-**RescueBlade 3D** is a 3D remake of RescueBlade, currently in development and built on top of `rescueblade-recomp`. Follow the project on GitHub to see how it is coming along.
+**RescueBlade 3D** is a 3D remake of RescueBlade, currently in development and built on top of `rescueblade-recomp`. You can already try the work in progress in your browser, or follow the project on GitHub to see how it is coming along.
 
 ---
 
