@@ -1,6 +1,7 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import type { Quad2D } from '../../engine/render/types.ts';
 import { lingoInteger } from '../../engine/runtime/MovieGlobals.ts';
+import { effectiveLockOut, setUnlockAll } from '../../engine/runtime/LevelUnlock.ts';
 
 export function wrapWorldX(x: number, loopX: number, loopWidth: number): number {
   if (loopWidth <= 0) return x;
@@ -47,8 +48,8 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     spriteNum: 0,
     exitFrame(ctx) {
       if (ctx.getInput().actions.cheatUnlock.justPressed) {
-        ctx.globals.gLockOut = '2';
-        ctx.setPref(ctx.globals.gGameName, '2');
+        // R+I+X turns on "Sblocca tutti i livelli" instead of overwriting the saved progress.
+        setUnlockAll(true);
         ctx.go(ctx.currentFrame - 1);
         return;
       }
@@ -200,7 +201,7 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     },
     mouseUp(ctx, sp) {
       const n = sp.spriteNum;
-      const lock = Number.parseInt(String(ctx.globals.gLockOut), 10) || 0;
+      const lock = effectiveLockOut(ctx.globals.gLockOut);
       const maxLv = ctx.bundle.gameId === 'bermuda' ? 4 : 9;
       const targetLv = n - 7;
       if (targetLv < 1 || targetLv > maxLv) return;
@@ -248,9 +249,10 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         if (g.gLevelScoreList[3] && g.gLevelScoreList[4] && g.gLevelScoreList[5] && g.gLockOut === '1') {
           g.gLockOut = '2';
         }
-        if (g.gLockOut === '1') {
+        const lock = effectiveLockOut(g.gLockOut);
+        if (lock === 1) {
           ctx.sprite(19).locV = -1000;
-        } else if (g.gLockOut === '2') {
+        } else if (lock === 2) {
           ctx.sprite(19).locV = -1000;
           ctx.sprite(20).locV = -1000;
         }

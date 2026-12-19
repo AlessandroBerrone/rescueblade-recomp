@@ -14,6 +14,7 @@ import type { TextureEntry } from './engine/render/types.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
+import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/LevelUnlock.ts';
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
@@ -65,6 +66,7 @@ export class GameShell {
           <div id="gs-options" class="row options-row" style="margin-top:10px;flex-wrap:wrap">
             <button id="gs-controls" type="button">Controlli: Simplified</button>
             <button id="gs-menu" type="button">Menu</button>
+            <button id="gs-unlock" type="button" aria-pressed="false" title="Apre tutti i livelli nel menu senza toccare i progressi salvati (R+I+X lo attiva)">Livelli: Progressi</button>
             <button id="gs-gfx" type="button" title="Grafica originale o ridisegnata in alta risoluzione (tasto G)">Grafica: HD</button>
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
@@ -74,7 +76,7 @@ export class GameShell {
             <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
           </div>
           <div class="row hints-row" style="font-size:12px;color:#94a3b8;margin-top:4px">
-            <span>Frecce/WASD o Stick: Volo &bull; Spazio/A: Verricello / Acqua / Foto &bull; P/Start: Pausa &bull; G: Grafica HD/originale &bull; Angolo del gioco: ridimensiona &bull; R+I+X: Sblocca livelli</span>
+            <span>Frecce/WASD o Stick: Volo &bull; Spazio/A: Verricello / Acqua / Foto &bull; P/Start: Pausa &bull; G: Grafica HD/originale &bull; Angolo del gioco: ridimensiona &bull; R+I+X: Sblocca tutti i livelli</span>
             <span id="gs-frame">F1</span>
           </div>
         </div>
@@ -185,6 +187,22 @@ export class GameShell {
       this.controlsBtn.textContent = `Controlli: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
     });
 
+    const unlockBtn = root.querySelector<HTMLButtonElement>('#gs-unlock')!;
+    const showUnlock = (on: boolean) => {
+      unlockBtn.textContent = `Livelli: ${on ? 'Tutti sbloccati' : 'Progressi'}`;
+      unlockBtn.setAttribute('aria-pressed', String(on));
+    };
+    showUnlock(isUnlockAll());
+    onUnlockAllChange((on) => {
+      showUnlock(on);
+      this.refreshMenuLocks();
+    });
+    unlockBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      unlockBtn.blur(); // keep Space/Enter going to the game, not to this button
+      setUnlockAll(!isUnlockAll());
+    });
+
     root.querySelector<HTMLButtonElement>('#gs-menu')!.addEventListener('click', () => {
       if (!this.runtime || this.title) return;
       this.sound.stopAll();
@@ -233,6 +251,14 @@ export class GameShell {
     root.querySelector<HTMLInputElement>('#gs-vol')!.addEventListener('input', (e) => {
       this.sound.setMasterVolume(Number((e.target as HTMLInputElement).value));
     });
+  }
+
+  /** On the menu, enter it again so the lock signs over levels 4-6 and 7-9 follow the setting. */
+  private refreshMenuLocks(): void {
+    const rt = this.runtime;
+    if (!rt || this.title || this.loading) return;
+    const menu = rt.bundle.manifest.frameLabels.find((l) => l.label === 'MenuScreen')?.frame;
+    if (menu !== undefined && (rt.currentFrame === menu || rt.currentFrame === menu + 1)) rt.go('MenuScreen');
   }
 
   /**

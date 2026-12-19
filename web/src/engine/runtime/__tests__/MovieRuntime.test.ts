@@ -186,3 +186,17 @@ describe('MovieRuntime', () => {
     expect(next.globals.gProControls).toBe(1);
   });
 });
+
+describe('saved lock-out tier', () => {
+  it('follows the levels really completed, not an old R+I+X unlock', () => {
+    const data = new Map<string, string>([
+      ['rc_pref_RBlade', '2'],
+      ['rc_pref_RBlade_progress', JSON.stringify({ level: 4, levelScores: [10, 20, 30, 0, 0, 0, 0, 0, 0], proControls: 0 })],
+    ]);
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const input = new InputManager({ getGamepads: () => [] });
+    const rt = new MovieRuntime(makeMinimalBundle(), input, new SoundEngine(), {} as TextTextureCache, new Map(), storage);
+    expect(rt.globals.gLockOut).toBe('1');
+    expect(data.get('rc_pref_RBlade')).toBe('1');
+  });
+});
