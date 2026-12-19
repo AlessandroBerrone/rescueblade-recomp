@@ -145,10 +145,11 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 
 ### 🎨 3. Faithful Rendering, Optional HD
 - 🖼️ **Director ink modes**: `COPY`, `MATTE`, `MASK`, `ADD_PIN`, `ADD`, `BG_TRANSPARENT` and `TRANSPARENT`, with `locZ` sorting, registration-point transforms and projective 2.5D quad warping ([`quadMath.ts`](web/src/engine/render/quadMath.ts)).
-- ✨ **HD graphics**: every bitmap also ships upscaled 4x (2x for full-screen backgrounds) with Real-ESRGAN's compact general model. **Grafica: HD / Originale** (or the `G` key) switches live, while sprite sizes, reg points and collisions stay those of the original. `?gfx=orig` forces the original art.
+- ✨ **HD graphics**: every bitmap also ships upscaled 4x (2x for full-screen backgrounds) with Real-ESRGAN's compact general model (painted lettering such as HELIPAD and the HQ signs uses full denoising, so the letters stay solid). **Grafica: HD / Originale** (or the `G` key) switches live, while sprite sizes, reg points and collisions stay those of the original. `?gfx=orig` forces the original art.
 - 🔠 **HD HUD**: crisp high-DPI HUD elements and text drawn procedurally ([`HdHudTextures.ts`](web/src/engine/render/HdHudTextures.ts)), toggled with **HUD: HD / Originale**.
 - 📝 **Styled Director text**: text members keep their authored character and paragraph styles decoded from XMED data (size, colour, alignment including justify, line spacing, tabs, word wrap). Agency FB is drawn with the bundled Saira Extra Condensed ([SIL OFL 1.1](web/src/assets/fonts/OFL-SairaExtraCondensed.txt)), squeezed to Agency FB's width.
-- 📐 **Widescreen and resizable window**: in full screen and on phones the picture can stretch up to 16:9 (**Schermo: 16:9 / Originale**), and on desktop the game window can be resized from its corner (double-click resets it).
+- 🎞️ **Smooth motion**: the game logic keeps the original 30 ticks a second, but on 60-144 Hz screens sprites are drawn between ticks (**Movimento: Fluido / Originale**, [`MotionSmoothing.ts`](web/src/engine/runtime/MotionSmoothing.ts)). Jumps such as terrain tiles wrapping around are drawn as they are.
+- 📐 **Widescreen and resizable window**: in full screen and on phones the picture can stretch up to 16:9 (**Schermo: 16:9 / Originale**) while the flight HUD keeps its own proportions, pinned to its edge, and on desktop the game window can be resized from its corner (double-click resets it).
 
 ### 🎛️ 4. Unified Multi-Device Input
 - ⌨️ **Keyboard, mouse, gamepad and touch** blended by [`InputManager`](web/src/engine/InputManager.ts), with a configurable radial gamepad deadzone.
@@ -326,7 +327,7 @@ Run from the [`web/`](web) directory:
 | **Toggle HD graphics** | `G` | | |
 | **Unlock all levels** *(level menu)* | Hold `R` + `I` + `X` | Hold `LB` + `RB` + `Select` | |
 
-The option bar under the game ([`GameShell.ts`](web/src/GameShell.ts)) also offers **Controlli: Simplified / Pro**, **Grafica** and **HUD: HD / Originale**, **Schermo: 16:9 / Originale**, **Livelli**, audio and volume, full screen, gamepad deadzone and a live input monitor.
+The option bar under the game ([`GameShell.ts`](web/src/GameShell.ts)) also offers **Controlli: Simplified / Pro**, **Grafica** and **HUD: HD / Originale**, **Movimento: Fluido / Originale**, **Schermo: 16:9 / Originale**, **Livelli**, audio and volume, full screen, gamepad deadzone and a live input monitor.
 
 ---
 

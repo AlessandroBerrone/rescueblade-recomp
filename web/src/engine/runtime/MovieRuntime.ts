@@ -16,6 +16,7 @@ import {
 } from './DirectorTypes.ts';
 import { angleGrind, createInitialGlobals, directorRandom } from './MovieGlobals.ts';
 import { earnedLockOut } from './LevelUnlock.ts';
+import { blendPose, capturePose, type SpritePose } from './MotionSmoothing.ts';
 import {
   applyProgress,
   browserStorage,
@@ -61,6 +62,14 @@ export class MovieRuntime implements MovieRuntimeContext {
   private carriedInput: InputState | null = null;
   private readonly prefStore = new Map<string, string>();
   private lastSavedProgress = '';
+  /** Draw sprites between ticks on fast screens ("Movimento: Fluido", see MotionSmoothing.ts). */
+  public smoothMotion = false;
+  /** Bumped whenever a score frame is entered: poses from another frame are never blended. */
+  private frameEpoch = 0;
+  private prevPoses = new Map<number, SpritePose>();
+  private prevPosesEpoch = -1;
+  /** How far the display is into the next tick (0..1); 1 draws the current poses. */
+  private renderAlpha = 1;
 
   constructor(
     public readonly bundle: LoadedGameBundle,
@@ -316,6 +325,7 @@ export class MovieRuntime implements MovieRuntimeContext {
       for (const b of sp.behaviors) b.endSprite?.(this, sp);
     }
     this.sprites.clear();
+    this.frameEpoch++;
     this.frameScript = null;
     this.lastRolloverSprite = 0;
     this.currentFrame = frameNum;
@@ -468,6 +478,7 @@ export class MovieRuntime implements MovieRuntimeContext {
     const withEdges = this.carriedInput ? mergeInputEdges(this.carriedInput, inputState) : inputState;
     let ticked = false;
     while (this.accumulatorSec >= step) {
+      if (this.smoothMotion) this.capturePoses();
       // Only the first tick of this display frame sees the edges, so a tap or key press
       // fires once: never lost on 60-120 Hz screens, never doubled on slow frames.
       this.stepTick(ticked ? withoutInputEdges(inputState) : withEdges);
@@ -476,12 +487,23 @@ export class MovieRuntime implements MovieRuntimeContext {
     }
     this.carriedInput = !ticked && hasInputEdges(withEdges) ? withEdges : null;
     if (ticked) this.saveProgressIfChanged();
+    this.renderAlpha = this.smoothMotion ? Math.min(1, this.accumulatorSec / step) : 1;
+  }
+
+  /** Remembers every sprite's pose before a tick, to draw in-between frames from. */
+  private capturePoses(): void {
+    this.prevPoses.clear();
+    for (const sp of this.sprites.values()) this.prevPoses.set(sp.spriteNum, capturePose(sp));
+    this.prevPosesEpoch = this.frameEpoch;
   }
 
   public toRenderSprites(): RenderSprite[] {
     const out: RenderSprite[] = [];
+    const blending = this.renderAlpha < 1 && this.prevPosesEpoch === this.frameEpoch;
     for (const sp of this.sprites.values()) {
       if (!sp.visible || sp.blend <= 0) continue;
+      const prevPose = blending ? this.prevPoses.get(sp.spriteNum) : undefined;
+      const pose = prevPose ? blendPose(prevPose, sp, this.renderAlpha) : null;
       const key = memberKey(sp.castLib, sp.member);
       const mem = this.bundle.membersByKey.get(key);
       let tex = this.bundle.texturesByKey.get(key) ?? null;
@@ -519,12 +541,12 @@ export class MovieRuntime implements MovieRuntimeContext {
         spriteNum: sp.spriteNum,
         texture: tex,
         maskTexture: maskTex,
-        locH: sp.locH,
-        locV: sp.locV,
-        width: sp.width,
-        height,
+        locH: pose ? pose.locH : sp.locH,
+        locV: pose ? pose.locV : sp.locV,
+        width: pose && height === sp.height ? pose.width : sp.width,
+        height: pose && height === sp.height ? pose.height : height,
         locZ: sp.locZ,
-        rotation: sp.rotation,
+        rotation: pose ? pose.rotation : sp.rotation,
         flipH: sp.flipH,
         flipV: sp.flipV,
         blend: sp.blend,
@@ -532,12 +554,24 @@ export class MovieRuntime implements MovieRuntimeContext {
         // nothing left to key out (keying white would erase the white text itself).
         ink: mem?.type === 15 && (sp.ink === DIRECTOR_INK.BG_TRANSPARENT || sp.ink === DIRECTOR_INK.MATTE) ? DIRECTOR_INK.COPY : sp.ink,
         keyColor: sp.bgColor,
-        quad: sp.quad,
+        quad: pose ? pose.quad : sp.quad,
         visible: sp.visible,
+        hud: isHudMember(this.bundle.gameId, sp.castLib, sp.member),
       });
     }
     return out;
   }
+}
+
+/**
+ * The in-flight HUD: score digits and bezel, damage and fuel bars, Bermuda's coconut
+ * strip. The 16:9 view draws these with their own proportions instead of widened.
+ */
+const HUD_MEMBERS = new Set([50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 67]);
+
+function isHudMember(gameId: string, castLib: number, member: number): boolean {
+  if (castLib !== 3) return false;
+  return HUD_MEMBERS.has(member) || (gameId === 'bermuda' && member === 202);
 }
 
 function parseCssColor(c: string): [number, number, number] | null {

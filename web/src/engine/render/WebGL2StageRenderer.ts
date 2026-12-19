@@ -1,5 +1,5 @@
 import { computeQuadProjectiveFactors, computeSpriteCorners, sortSpritesForRender } from './quadMath.ts';
-import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from './types.ts';
+import { DIRECTOR_INK, type Point2D, type Quad2D, type RenderSprite, type TextureEntry } from './types.ts';
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -302,7 +302,7 @@ export class WebGL2StageRenderer {
     for (const sp of ordered) {
       if (sp.visible === false || !sp.texture || sp.blend <= 0) continue;
 
-      const corners = computeSpriteCorners({
+      let corners = computeSpriteCorners({
         locH: sp.locH,
         locV: sp.locV,
         width: sp.width,
@@ -317,6 +317,7 @@ export class WebGL2StageRenderer {
         quad: sp.quad,
       });
 
+      if (sp.hud && this.stretchX > 1) corners = this.unstretchHud(corners);
       const [p0, p1, p2, p3] = corners;
       const [q0, q1, q2, q3] = sp.quad
         ? computeQuadProjectiveFactors(p0, p1, p2, p3)
@@ -373,6 +374,20 @@ export class WebGL2StageRenderer {
 
     gl.blendEquation(gl.FUNC_ADD);
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * The widened picture would widen the HUD too. Squeeze a HUD sprite back by the stretch
+   * around the edge it belongs to (left third: left edge, right third: right edge, else
+   * the centre), so it keeps its shape and the pieces of one gauge stay together.
+   */
+  private unstretchHud(corners: Quad2D): Quad2D {
+    const cx = (corners[0].x + corners[1].x + corners[2].x + corners[3].x) / 4;
+    const w = this.stageWidth;
+    const anchor = cx < w / 3 ? 0 : cx > (w * 2) / 3 ? w : w / 2;
+    const k = 1 / this.stretchX;
+    const at = (p: Point2D): Point2D => ({ x: anchor + (p.x - anchor) * k, y: p.y });
+    return [at(corners[0]), at(corners[1]), at(corners[2]), at(corners[3])];
   }
 
   public dispose(): void {
