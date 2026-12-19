@@ -38,6 +38,11 @@ HEADINGS = 21
 STEP_DEG = 9.0
 CAM_ELEVATION_DEG = 8.0
 SAMPLES = 64
+# Tone: the photo texture is a cooler, paler red than the game's saturated art.
+# A strong sun over a dim sky and a high-contrast look give the deep shading of the originals.
+TEX_HUE, TEX_SAT, TEX_VALUE = 0.515, 1.6, 0.9
+SKY_STRENGTH, SUN_ENERGY = 0.25, 4.5
+LOOK = "Very High Contrast"
 # Body box of frame 1 (nose left) in the original 128x32 frames.
 ORIG_NOSE_X, ORIG_TAIL_X = 41, 125
 ORIG_TOP_Y, ORIG_BOTTOM_Y = 0, 31
@@ -87,9 +92,9 @@ def fix_materials(ob, blend_dir: Path) -> None:
             tex.interpolation = "Cubic"
             # The photo texture is a cooler red than the original frames' orange: warm it a little.
             hs = nodes.new("ShaderNodeHueSaturation")
-            hs.inputs["Hue"].default_value = 0.515
-            hs.inputs["Saturation"].default_value = 1.1
-            hs.inputs["Value"].default_value = 0.95
+            hs.inputs["Hue"].default_value = TEX_HUE
+            hs.inputs["Saturation"].default_value = TEX_SAT
+            hs.inputs["Value"].default_value = TEX_VALUE
             m.node_tree.links.new(tex.outputs["Color"], hs.inputs["Color"])
             m.node_tree.links.new(hs.outputs["Color"], p.inputs["Base Color"])
             p.inputs["Roughness"].default_value = 0.42
@@ -125,7 +130,14 @@ def main() -> None:
     ap.add_argument("blend", help="the converted HH-65 model (.blend) with its texture beside it")
     ap.add_argument("--preview", help="write frames here instead of the asset folders")
     ap.add_argument("--frames", nargs="*", type=int, help="only these members (1-42)")
+    ap.add_argument("--tone", help="try a tone: sat,value,sky,sun[,look]")
     args = ap.parse_args(argv)
+    if args.tone:
+        global TEX_SAT, TEX_VALUE, SKY_STRENGTH, SUN_ENERGY, LOOK
+        t = args.tone.split(",")
+        TEX_SAT, TEX_VALUE, SKY_STRENGTH, SUN_ENERGY = map(float, t[:4])
+        if len(t) > 4:
+            LOOK = t[4]
 
     blend = Path(args.blend).resolve()
     bpy.ops.wm.open_mainfile(filepath=str(blend))
@@ -163,15 +175,16 @@ def main() -> None:
     sc.render.resolution_y = FRAME_H * SCALE
     sc.render.image_settings.color_mode = "RGBA"
     sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = LOOK
     world = bpy.data.worlds.new("sky")
     sc.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     bg.inputs["Color"].default_value = (0.75, 0.82, 0.95, 1)
-    bg.inputs["Strength"].default_value = 0.7
+    bg.inputs["Strength"].default_value = SKY_STRENGTH
     sun_ob = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     bpy.context.collection.objects.link(sun_ob)
-    sun_ob.data.energy = 2.5
+    sun_ob.data.energy = SUN_ENERGY
     sun_ob.data.angle = math.radians(10)
     sun_ob.rotation_euler = (math.radians(40), 0, math.radians(-25))
 
