@@ -18,6 +18,7 @@ import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/L
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
+import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice } from './ui/PauseMenu.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
@@ -532,7 +533,8 @@ export class GameShell {
       const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
       const onMenu = section === 'MenuScreen';
       this.menuBack ??= new MenuBackButton(this.textCache);
-      if (onMenu && this.menuBack.pressed(state)) {
+      const backFocused = onMenu && this.runtime.globals.gMenuFocus === MENU_FOCUS_BACK;
+      if (onMenu && this.menuBack.pressed(state, backFocused)) {
         void this.showTitle();
         return;
       }
@@ -548,7 +550,7 @@ export class GameShell {
       }
       this.runtime.updateFixedTimestep(dtSec, gameInput);
       const sprites = this.runtime.toRenderSprites();
-      if (onMenu) sprites.push(...this.menuBack.sprites(state));
+      if (onMenu) sprites.push(...this.menuBack.sprites(state, backFocused));
       const nowPaused =
         isLevelSection(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) &&
         this.runtime.globals.gPaused !== 0;
