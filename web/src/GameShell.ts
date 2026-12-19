@@ -173,6 +173,7 @@ export class GameShell {
     this.gfxBtn = root.querySelector<HTMLButtonElement>('#gs-gfx')!;
     this.updateGraphicsButton();
 
+    void this.sound.loadMusic(`${import.meta.env.BASE_URL}audio/menu-theme.mp3`, MENU_THEME_SEC);
     this.bindUI(root);
     this.applyScreenFit();
     if (initialGame) void this.switchGame(initialGame);
@@ -528,6 +529,14 @@ export class GameShell {
     }
   }
 
+  /** The title selection and both games' start and level menus play the menu theme. */
+  private onMenuScreens(): boolean {
+    if (this.title) return true;
+    if (!this.runtime) return false;
+    const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
+    return section === 'StartScreen' || section === 'MenuScreen';
+  }
+
   /** Acts on the pause menu's choice. True when the game was left for the start screen. */
   private leavePause(choice: PauseChoice): boolean {
     const rt = this.runtime!;
@@ -546,6 +555,8 @@ export class GameShell {
   }
 
   public tick(dtSec: number, state: InputState): void {
+    // While a game loads, keep whatever plays: the theme carries on from the title into a menu.
+    if (!this.loading) this.sound.setMusicPlaying(this.onMenuScreens());
     if (this.title && !this.loading) {
       const picked = this.title.update(dtSec, state);
       this.renderer.renderFrame(this.title.bgColor, this.title.sprites());
@@ -619,6 +630,9 @@ export class GameShell {
   }
 }
 
+
+/** Length of one loop of web/public/audio/menu-theme.mp3 (scripts/make_menu_theme.py). */
+const MENU_THEME_SEC = 60;
 
 const GFX_PREF_KEY = 'rc_graphics';
 
