@@ -38,6 +38,12 @@ export class SoundEngine {
   private readonly createCtx: () => AudioContextLike;
   private masterVolume = 0.8;
   private muted = false;
+  private musicBuffer: AudioBuffer | null = null;
+  private musicLoad: Promise<void> | null = null;
+  private musicSource: AudioBufferSourceNode | null = null;
+  private musicGain: GainNode | null = null;
+  private musicWanted = false;
+  private musicLoopSec = 0;
 
   constructor(createContext?: () => AudioContextLike) {
     this.createCtx =
@@ -126,7 +132,80 @@ export class SoundEngine {
     await Promise.all(tasks);
   }
 
+  /**
+   * Background music, apart from the Director sound channels: stopAll() leaves it alone,
+   * and it goes through the master gain, so Audio ON/OFF and the volume apply to it too.
+   * `loopSec` is the length of one loop; leading encoder silence (MP3) is skipped.
+   */
+  public loadMusic(url: string, loopSec: number): Promise<void> {
+    if (this.musicLoad) return this.musicLoad;
+    const ctx = this.ensureContext();
+    if (!ctx) return Promise.resolve();
+    this.musicLoopSec = loopSec;
+    this.musicLoad = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((ab) => ctx.decodeAudioData(ab))
+      .then((buf) => {
+        this.musicBuffer = buf;
+        if (this.musicWanted) this.startMusicNode();
+      })
+      .catch(() => {});
+    return this.musicLoad;
+  }
 
+  /** Starts (or keeps) the music when `on`, fades it out otherwise. */
+  public setMusicPlaying(on: boolean): void {
+    if (on === this.musicWanted) return;
+    this.musicWanted = on;
+    if (on) this.startMusicNode();
+    else this.fadeOutMusic();
+  }
+
+  public isMusicPlaying(): boolean {
+    return this.musicSource !== null;
+  }
+
+  private startMusicNode(): void {
+    const ctx = this.ensureContext();
+    const buf = this.musicBuffer;
+    if (!ctx || !this.masterGain || !buf || this.musicSource) return;
+    const gain = ctx.createGain();
+    gain.gain.value = MUSIC_GAIN;
+    gain.connect(this.masterGain);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const start = leadingSilenceSec(buf);
+    src.loopStart = start;
+    src.loopEnd = this.musicLoopSec > 0 ? Math.min(buf.duration, start + this.musicLoopSec) : buf.duration;
+    src.connect(gain);
+    src.start(0, start);
+    this.musicSource = src;
+    this.musicGain = gain;
+  }
+
+  private fadeOutMusic(): void {
+    const src = this.musicSource;
+    const gain = this.musicGain;
+    this.musicSource = null;
+    this.musicGain = null;
+    if (!src || !gain || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    try {
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.linearRampToValueAtTime(0, now + MUSIC_FADE_SEC);
+      src.stop(now + MUSIC_FADE_SEC);
+    } catch {
+      try { src.stop(); } catch { /* already stopped */ }
+    }
+    src.onended = () => {
+      src.disconnect();
+      gain.disconnect();
+    };
+  }
 
   private getOrCreateChannel(channel: number): ChannelState | null {
     const ctx = this.ensureContext();
@@ -271,9 +350,25 @@ export class SoundEngine {
 
   public dispose(): void {
     this.stopAll();
+    this.setMusicPlaying(false);
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;
     }
   }
+}
+
+/** Music sits under the game's own sounds. */
+const MUSIC_GAIN = 0.55;
+const MUSIC_FADE_SEC = 0.4;
+
+/** Seconds of near-silence at the start of a buffer (the padding MP3 decoders may leave). */
+export function leadingSilenceSec(buf: AudioBuffer, threshold = 1e-3): number {
+  const max = Math.min(buf.length, Math.round(buf.sampleRate * 0.2));
+  for (let i = 0; i < max; i++) {
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      if (Math.abs(buf.getChannelData(c)[i]) > threshold) return i / buf.sampleRate;
+    }
+  }
+  return 0;
 }

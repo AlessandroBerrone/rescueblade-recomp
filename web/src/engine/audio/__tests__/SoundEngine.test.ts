@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SoundEngine, type AudioContextLike } from '../SoundEngine.ts';
+import { leadingSilenceSec, SoundEngine, type AudioContextLike } from '../SoundEngine.ts';
 
 function makeMockAudioContext() {
   let currentTime = 0;
@@ -85,5 +85,44 @@ describe('SoundEngine', () => {
     snd.play(1);
     expect(snd.soundBusy(1)).toBe(true);
     expect(mock.started[1].offset).toBeCloseTo(1.25, 5);
+  });
+});
+
+function fakeBuffer(samples: number[], sampleRate = 10): AudioBuffer {
+  const data = Float32Array.from(samples);
+  return {
+    length: data.length,
+    sampleRate,
+    numberOfChannels: 1,
+    duration: data.length / sampleRate,
+    getChannelData: () => data,
+  } as unknown as AudioBuffer;
+}
+
+describe('menu music', () => {
+  it('skips leading decoder silence', () => {
+    expect(leadingSilenceSec(fakeBuffer([0, 0, 0.0001, 0.5, 0.2], 100))).toBeCloseTo(0.03);
+    expect(leadingSilenceSec(fakeBuffer([0.4, 0]))).toBe(0);
+  });
+
+  it('loops one bar-exact length, survives stopAll and stops when the menus are left', async () => {
+    const mock = makeMockAudioContext();
+    const buf = fakeBuffer([0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
+    mock.ctx.decodeAudioData = async () => buf;
+    globalThis.fetch = (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })) as unknown as typeof fetch;
+    const snd = new SoundEngine(() => mock.ctx);
+    snd.setMusicPlaying(true);
+    await snd.loadMusic('theme.mp3', 0.5);
+    expect(snd.isMusicPlaying()).toBe(true);
+    const rec = mock.started.at(-1)!;
+    expect(rec.loop).toBe(true);
+    expect(rec.offset).toBeCloseTo(0.1);
+
+    snd.stopAll();
+    expect(snd.isMusicPlaying()).toBe(true);
+
+    snd.setMusicPlaying(false);
+    expect(snd.isMusicPlaying()).toBe(false);
+    expect(rec.stopped).toBe(true);
   });
 });
