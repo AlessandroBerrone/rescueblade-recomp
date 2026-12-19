@@ -13,17 +13,29 @@ body {
 }
 
 .layout {
+  --stage-w: 512px;
   width: 100%;
-  max-width: 1080px;
-  display: grid;
-  grid-template-columns: 542px 1fr;
+  /* Grows with the game window; the input panel wraps below when there is no room. */
+  max-width: max(1080px, calc(var(--stage-w) + 30px + 20px + 380px));
+  display: flex;
+  flex-wrap: wrap;
   gap: 20px;
-  align-items: start;
+  align-items: flex-start;
+}
+
+.layout > .stage-wrap {
+  flex: 0 0 auto;
+  width: var(--stage-w);
+  max-width: 100%;
+}
+
+.layout > .panel:not(.stage-wrap) {
+  flex: 1 1 320px;
 }
 
 @media (max-width: 960px) {
-  .layout {
-    grid-template-columns: 1fr;
+  .layout > .panel:not(.stage-wrap) {
+    flex-basis: 100%;
   }
 }
 
@@ -41,7 +53,7 @@ h1 {
 
 .stage-wrap canvas {
   display: block;
-  width: 512px;
+  width: var(--stage-w, 512px);
   max-width: 100%;
   height: auto;
   aspect-ratio: 512 / 330;
@@ -134,6 +146,35 @@ h1 {
   position: relative;
 }
 
+/* Desktop: drag this corner to resize the game window. */
+.stage-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  border-bottom-right-radius: 6px;
+  background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0.55) 58%, transparent 58%, transparent 70%, rgba(255, 255, 255, 0.55) 70%, rgba(255, 255, 255, 0.55) 78%, transparent 78%);
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+.stage-grip:hover,
+body.stage-resizing .stage-grip {
+  opacity: 1;
+}
+
+body.stage-resizing {
+  cursor: nwse-resize;
+  user-select: none;
+}
+
+body.touch-mode .stage-grip {
+  display: none;
+}
+
 .touch-ui {
   display: none;
 }
@@ -163,6 +204,8 @@ body.touch-mode .layout > .panel:not(.stage-wrap) {
 }
 
 body.touch-mode .stage-wrap {
+  width: auto;
+  max-width: none;
   position: fixed;
   inset: 0;
   padding: 0;
