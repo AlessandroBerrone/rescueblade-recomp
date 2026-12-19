@@ -482,3 +482,39 @@ body.touch-mode.touch-hidden .tc-buttons {
     transform-origin: bottom right;
   }
 }
+
+/* "New version" bar shown by UpdateCheck.ts; fixed so it stays visible in fullscreen. */
+.update-banner {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 10px;
+  background: #1c2a3d;
+  border: 1px solid #3a5578;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.update-banner button {
+  font: inherit;
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 0;
+  background: #f07a1a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.update-banner button.update-banner-later {
+  background: transparent;
+  color: #9fb3cc;
+  font-weight: 400;
+}

@@ -69,10 +69,24 @@ function copyExtractedAssets(): Plugin {
   };
 }
 
+/** One id per build: baked into the bundle and written to version.json, so the app can tell it is outdated. */
+const BUILD_ID = process.env.GITHUB_SHA ?? String(Date.now());
+
+function writeVersionFile(): Plugin {
+  return {
+    name: 'write-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID }) });
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages serves the site from /<repo>/; set BASE_PATH there.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [serveExtractedAssets(), copyExtractedAssets()],
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+  plugins: [serveExtractedAssets(), copyExtractedAssets(), writeVersionFile()],
   server: {
     port: 5173,
   },
