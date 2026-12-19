@@ -81,18 +81,18 @@ The result runs on desktop and phone, can be installed as an app, works offline 
       <br /><sub><strong>Split start screen</strong>: pick a game right inside the player</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/level-menu.png" alt="RescueBlade level menu with the Cambia gioco button" />
+      <img src="docs/screenshots/level-menu.png" alt="RescueBlade level menu with the Title Selection button" />
       <br /><sub><strong>Level menu</strong>: navigable with mouse, keys or gamepad</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/phone.png" alt="Phone layout with virtual joystick and A/B buttons" />
-      <br /><sub><strong>Phone layout</strong>: virtual stick, A/B and pause buttons</sub>
+      <img src="docs/screenshots/mission-001.png" alt="In game during Mission 001, Helipads and Bell Buoys" />
+      <br /><sub><strong>In game</strong>: Mission 001, Helipads &amp; Bell Buoys</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/widescreen.jpg" alt="Full screen 16:9 view of the RescueBlade title" />
-      <br /><sub><strong>Full screen 16:9</strong> with HD graphics</sub>
+      <img src="docs/screenshots/pause-menu.png" alt="Pause menu with music options, Level Menu and Title Selection" />
+      <br /><sub><strong>Pause menu</strong>: music options, level menu and title selection</sub>
     </td>
   </tr>
 </table>
@@ -138,10 +138,19 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 
 ### 🖥️ 2. In-Player Game Switching
 - 🔀 **Split start screen** ([`SplitTitle.ts`](web/src/ui/SplitTitle.ts)): RescueBlade on the left, Bermuda Triangle on the right, both title screens running live underneath.
-- ◀️ **Cambia gioco**: a button drawn on both level menus ([`MenuBackButton.ts`](web/src/ui/MenuBackButton.ts)), plus `Esc` / gamepad `B`, takes you back to the split screen.
+- ◀️ **Title Selection**: a `<< TITLE SELECTION` button drawn on both level menus ([`MenuBackButton.ts`](web/src/ui/MenuBackButton.ts)), plus `Esc` / gamepad `B`, takes you back to the split screen.
 - 🎮 **Gamepad-friendly menus**: the level menu can be driven with the D-pad, stick or arrow keys.
+- ⏸️ **Pause menu** ([`PauseMenu.ts`](web/src/ui/PauseMenu.ts)): resume, music options, back to the level menu or to the title selection.
 
-### 🎨 3. Faithful Rendering, Optional HD
+### 🎵 3. New Menu Music
+- 🎶 **A theme for the menus**: the title selection and both games' start and level menus now play a looping theme ([`menu-theme.mp3`](web/public/audio/menu-theme.mp3)). **The original games have no music**: this track is a new addition, generated with ChatGPT following this musical direction:
+  - **Rhythm**: dynamic and steady, without becoming aggressive.
+  - **Sounds**: analog synths, electronic bass, arcade drums and arpeggios.
+  - **Mood**: adventure, flight and action, with a positive and recognisable character.
+  - **Structure**: a short intro, main theme, variation and an ending that flows naturally back into the start, so it can loop in the menu.
+- 🔈 **Your choice in levels**: missions stay silent like the original, unless you turn on **Music in levels** in the pause menu. **Music volume** is set there too, and both choices are remembered.
+
+### 🎨 4. Faithful Rendering, Optional HD
 - 🖼️ **Director ink modes**: `COPY`, `MATTE`, `MASK`, `ADD_PIN`, `ADD`, `BG_TRANSPARENT` and `TRANSPARENT`, with `locZ` sorting, registration-point transforms and projective 2.5D quad warping ([`quadMath.ts`](web/src/engine/render/quadMath.ts)).
 - ✨ **HD graphics**: every bitmap also ships upscaled 4x (2x for full-screen backgrounds) with Real-ESRGAN's compact general model. The player helicopter's 42 frames are instead re-rendered in Blender from a textured HH-65 Dolphin model ([`render_copter_model.py`](scripts/render_copter_model.py)) at the original headings, scale and pivot. **Grafica: HD / Originale** (or the `G` key) switches live, while sprite sizes, reg points and collisions stay those of the original. `?gfx=orig` forces the original art.
 - 🔠 **HD HUD**: crisp high-DPI HUD elements and text drawn procedurally ([`HdHudTextures.ts`](web/src/engine/render/HdHudTextures.ts)), toggled with **HUD: HD / Originale**.
@@ -149,12 +158,12 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 - 🎞️ **Smooth motion**: the game logic keeps the original 30 ticks a second, but on 60-144 Hz screens sprites are drawn between ticks (**Movimento: Fluido / Originale**, [`MotionSmoothing.ts`](web/src/engine/runtime/MotionSmoothing.ts)). Jumps such as terrain tiles wrapping around are drawn as they are.
 - 📐 **Widescreen and resizable window**: in full screen and on phones the picture can stretch up to 16:9 (**Schermo: 16:9 / Originale**) while the flight HUD keeps its own proportions, pinned to its edge, and on desktop the game window can be resized from its corner (double-click resets it).
 
-### 🎛️ 4. Unified Multi-Device Input
+### 🎛️ 5. Unified Multi-Device Input
 - ⌨️ **Keyboard, mouse, gamepad and touch** blended by [`InputManager`](web/src/engine/InputManager.ts), with a configurable radial gamepad deadzone.
 - 📱 **Virtual touch controls** on phones: an analog stick, **A** and **B** buttons and pause.
 - 🚁 **Two flight models**: **Simplified** and **Pro** helicopter controls.
 
-### 📦 5. Self-Contained Static Site and PWA
+### 📦 6. Self-Contained Static Site and PWA
 - 🌐 **No server needed**: `npm run build` produces `web/dist`, a fully static site deployed to GitHub Pages by CI.
 - 📲 **Installable PWA** with a network-first service worker ([`sw.js`](web/public/sw.js)) for offline play.
 - 🧰 **Pre-extracted assets included**: ready to run right after `npm install`, no extraction step required.
@@ -349,11 +358,11 @@ rescueblade-recomp/
 └── web/                           # TypeScript + Vite + WebGL2 + WebAudio application
     ├── index.html
     ├── vite.config.ts             # Serves ../extracted/*/assets during dev & preview
-    ├── public/                    # PWA manifest, service worker and app icons
+    ├── public/                    # PWA manifest, service worker, app icons and menu music
     └── src/
         ├── main.ts                # Browser entry point and animation loop
         ├── GameShell.ts           # Option bar, game loading and HUD/audio/input controls
-        ├── ui/                    # Split title, Cambia gioco button, touch controls, resizer, screen fit
+        ├── ui/                    # Split title, Title Selection button, pause menu, music prefs, touch controls, resizer, screen fit
         ├── debug/                 # Input & 2.5D quad stage inspection views
         ├── engine/
         │   ├── InputManager.ts    # Unified keyboard/mouse, gamepad and virtual touch input
@@ -383,6 +392,7 @@ rescueblade-recomp/
 - [x] Save games with export/import and a level unlock toggle.
 - [x] Split start screen and in-player game switching.
 - [x] Gamepad-navigable level menus.
+- [x] Pause menu and a new looping menu theme.
 - [x] Installable PWA with offline play.
 - [x] Resizable desktop window and 16:9 widescreen view.
 - [x] CI with automatic GitHub Pages deploy.
