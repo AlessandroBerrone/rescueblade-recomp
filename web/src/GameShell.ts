@@ -24,6 +24,7 @@ import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 import { fitAspect, readWidePref, STAGE_ASPECT, writeWidePref } from './ui/ScreenFit.ts';
+import { readSmoothPref, writeSmoothPref } from './engine/runtime/MotionSmoothing.ts';
 
 export class GameShell {
   public readonly stageCanvas: HTMLCanvasElement;
@@ -37,6 +38,7 @@ export class GameShell {
   private hdHud = true;
   private hdGraphics = readGraphicsPref();
   private widescreen = readWidePref();
+  private smoothMotion = readSmoothPref();
 
   private readonly statusEl: HTMLElement;
   private readonly frameEl: HTMLElement;
@@ -81,6 +83,7 @@ export class GameShell {
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
+            <button id="gs-smooth" type="button" title="Fluido: disegna il movimento anche tra un fotogramma e l'altro del gioco (30 al secondo), più morbido sugli schermi a 60 Hz e oltre">Movimento: Fluido</button>
             <button id="gs-wide" type="button" title="A schermo intero: allarga il gioco fino al 16:9 o tieni la forma originale con le bande nere">Schermo: 16:9</button>
             <button id="gs-home" type="button" title="Torna alla schermata iniziale per scegliere il gioco">Cambia gioco</button>
             <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
@@ -263,6 +266,22 @@ export class GameShell {
       this.applyScreenFit();
     });
 
+    const smoothBtn = root.querySelector<HTMLButtonElement>('#gs-smooth')!;
+    const showSmooth = () => {
+      smoothBtn.textContent = `Movimento: ${this.smoothMotion ? 'Fluido' : 'Originale'}`;
+      smoothBtn.setAttribute('aria-pressed', String(this.smoothMotion));
+    };
+    showSmooth();
+    smoothBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      smoothBtn.blur(); // keep Space/Enter going to the game, not to this button
+      this.smoothMotion = !this.smoothMotion;
+      writeSmoothPref(this.smoothMotion);
+      showSmooth();
+      if (this.runtime) this.runtime.smoothMotion = this.smoothMotion;
+      this.title?.setSmoothMotion(this.smoothMotion);
+    });
+
     this.muteBtn.addEventListener('click', () => {
       this.sound.setMuted(!this.sound.isMuted());
       this.muteBtn.textContent = `Audio: ${this.sound.isMuted() ? 'OFF' : 'ON'}`;
@@ -367,6 +386,7 @@ export class GameShell {
 
     const registry = createBehaviorRegistry(gameId);
     this.runtime = new MovieRuntime(bundle, this.input, this.sound, this.textCache, registry);
+    this.runtime.smoothMotion = this.smoothMotion;
     this.controlsBtn.textContent = `Controlli: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
     this.statusEl.textContent = `${gameId} (${bundle.texturesByKey.size} tex)`;
     this.loading = false;
@@ -409,6 +429,7 @@ export class GameShell {
       this.textCache,
       this.activeGame,
     );
+    this.title.setSmoothMotion(this.smoothMotion);
     this.statusEl.textContent = 'Scegli il gioco';
     this.loading = false;
   }
@@ -443,6 +464,7 @@ export class GameShell {
     if (this.activeGame !== gameId || this.title) return;
     runtime.go('MenuScreen');
     this.runtime = runtime;
+    runtime.smoothMotion = this.smoothMotion;
     this.controlsBtn.textContent = `Controlli: ${runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
     this.statusEl.textContent = `${gameId} (${runtime.bundle.texturesByKey.size} tex)`;
     this.loading = false;

@@ -46,4 +46,6 @@ export interface RenderSprite {
   readonly keyColor?: readonly [number, number, number];
   readonly quad: Quad2D | null;
   readonly visible?: boolean;
+  /** Heads-up display: kept in its own proportions, pinned to its screen edge, when the picture is widened. */
+  readonly hud?: boolean;
 }

@@ -40,6 +40,18 @@ TILE = 192  # input tile size; keeps memory flat on the 512x330 backgrounds
 # Tiny bitmaps that the score blows up far beyond their size (the tornado's beach ball is
 # 16x16 and reaches 128x100 on stage): run the model twice, for 16x.
 TWO_PASSES = {"bermuda": {"3_342__TORNAD_4"}}
+# Bitmaps with painted lettering (helipad and medbay markings, HQ signs, the secret
+# message). At denoise 0.5 the model reads the JPEG specks inside the letters as cracks
+# and draws them in ("HELIPAD", "RESCUE CONTROL" and "FUEL" came out broken), so these use
+# full denoising, which keeps the strokes solid.
+TEXT_BITMAPS = {
+    "2_064__HELIPA_1", "2_065__HELIPA_1", "2_066__HQFRON_1", "2_067__HQFRON_1",
+    "3_069__HQ_000", "3_070__HQ_001", "3_149__SECRET_1",
+}
+TEXT_DENOISE_STRENGTH = 1.0
+# The HELIPAD letters also have dark holes in the source pixels: fill them before upscaling.
+# Not done on the other markings, where it merges letters ("MEDBAY" is set too tight).
+FILL_LETTER_HOLES = {"2_064__HELIPA_1", "2_065__HELIPA_1"}
 
 
 def fetch(name: str) -> Path:
@@ -77,13 +89,13 @@ def load_pth(path: Path) -> dict[str, np.ndarray]:
     return sd.get("params", sd)
 
 
-def build_session():
+def build_session(strength: float = DENOISE_STRENGTH):
     import onnx
     import onnxruntime as ort
     from onnx import TensorProto, helper, numpy_helper
 
     a, b = (load_pth(fetch(m)) for m in MODELS)
-    sd = {k: DENOISE_STRENGTH * a[k] + (1 - DENOISE_STRENGTH) * b[k] for k in a}
+    sd = {k: strength * a[k] + (1 - strength) * b[k] for k in a}
     layers = sorted({int(k.split(".")[1]) for k in sd})
     nodes, inits, cur = [], [], "x"
     for i in layers:
@@ -160,8 +172,25 @@ def upscale_rgba(sess, img: Image.Image) -> Image.Image:
     return out
 
 
+def fill_letter_holes(img: Image.Image) -> Image.Image:
+    """Fills small dark specks inside light lettering with a 3x3 closing, only where the
+    closed result is near white (inside or between a letter's strokes)."""
+    rgb = img.convert("RGB")
+    closed = rgb.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    lum = np.asarray(rgb.convert("L"), np.float32)
+    closed_lum = np.asarray(closed.convert("L"), np.float32)
+    holes = (closed_lum > 200) & (closed_lum - lum > 40)
+    arr = np.asarray(rgb).copy()
+    arr[holes] = np.asarray(closed)[holes]
+    out = Image.fromarray(arr).convert("RGBA")
+    out.putalpha(img.getchannel("A"))
+    return out
+
+
 def process(sess, src: Path, dst: Path, two_passes: bool = False) -> int:
     img = Image.open(src).convert("RGBA")
+    if src.stem in FILL_LETTER_HOLES:
+        img = fill_letter_holes(img)
     w, h = img.size
     scale = 4 if max(w, h) * 4 <= MAX_SIDE else 2
     if two_passes:
@@ -185,6 +214,7 @@ def main() -> None:
     ap.add_argument("--files", nargs="*", help="redo only these bitmaps (file stems); keeps the rest of hd.json")
     args = ap.parse_args()
     sess = build_session()
+    text_sess = build_session(TEXT_DENOISE_STRENGTH)
     done: dict[str, tuple[Path, int]] = {}
     for game in ("rescueblade", "bermuda"):
         if args.only and game != args.only:
@@ -203,7 +233,8 @@ def main() -> None:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.write_bytes(prev.read_bytes())
             else:
-                scale = process(sess, src, dst, src.stem in TWO_PASSES.get(game, set()))
+                model = text_sess if src.stem in TEXT_BITMAPS else sess
+                scale = process(model, src, dst, src.stem in TWO_PASSES.get(game, set()))
                 done[digest] = (dst, scale)
             index[f"bitmaps/{src.name}"] = {"file": f"bitmaps_hd/{dst.name}", "scale": scale}
             if n % 50 == 0:

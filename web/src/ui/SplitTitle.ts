@@ -97,6 +97,11 @@ export class SplitTitle {
     this.selected = initial;
   }
 
+  public setSmoothMotion(on: boolean): void {
+    this.runtimes.rescueblade.smoothMotion = on;
+    this.runtimes.bermuda.smoothMotion = on;
+  }
+
   public runtimeOf(game: GameId): MovieRuntime {
     return this.runtimes[game];
   }
