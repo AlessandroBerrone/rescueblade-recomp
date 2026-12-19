@@ -1,6 +1,6 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import type { Quad2D } from '../../engine/render/types.ts';
-import { lingoInteger } from '../../engine/runtime/MovieGlobals.ts';
+import { lingoInteger, MENU_FOCUS_BACK } from '../../engine/runtime/MovieGlobals.ts';
 import { effectiveLockOut, setUnlockAll } from '../../engine/runtime/LevelUnlock.ts';
 
 export function wrapWorldX(x: number, loopX: number, loopWidth: number): number {
@@ -88,10 +88,18 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         // The first arrow press (or arriving with the gamepad) only shows where the cursor is.
         g.gMenuFocus = Math.max(1, Math.min(maxLv, g.gLevel || 1));
       } else if (g.gMenuFocus !== 0 && step !== 0) {
-        g.gMenuFocus = ((g.gMenuFocus - 1 + step + maxLv) % maxLv) + 1;
+        // Order: TITLE SELECTION, level 1 .. level N, wrapping at both ends.
+        const items = [MENU_FOCUS_BACK, ...Array.from({ length: maxLv }, (_, i) => i + 1)];
+        const at = Math.max(0, items.indexOf(g.gMenuFocus));
+        g.gMenuFocus = items[(at + step + items.length) % items.length];
         ctx.puppetSound(2, 12);
       }
       if (inp.actions.confirm.justPressed) {
+        if (g.gMenuFocus === MENU_FOCUS_BACK) {
+          // The shell handles A / Enter on TITLE SELECTION before the score ticks.
+          ctx.go(ctx.currentFrame);
+          return;
+        }
         if (g.gMenuFocus !== 0) {
           if (tryStartLevel(ctx, g.gMenuFocus)) return;
           ctx.go(ctx.currentFrame); // locked: stay on the menu
@@ -304,16 +312,15 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     };
   });
 
+  // "CLICK TO SUBMIT SCORE!" pointed at the original site's score board: hidden and inert.
   map.set('High Score Hub - Standard.', () => ({
     name: 'High Score Hub - Standard.',
     spriteNum: 0,
-    mouseUp(ctx) {
-      const best = Number.parseInt(ctx.getPref(`${ctx.globals.gGameName}_hi`) ?? '0', 10) || 0;
-      if (ctx.globals.gScoreTotal > best) {
-        ctx.setPref(`${ctx.globals.gGameName}_hi`, String(ctx.globals.gScoreTotal));
-      }
-      ctx.puppetSound(2, 12);
-      ctx.go('MenuScreen');
+    beginSprite(_ctx, sp) {
+      sp.visible = false;
+    },
+    exitFrame(_ctx, sp) {
+      sp.visible = false;
     },
   }));
 

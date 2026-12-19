@@ -1,5 +1,8 @@
 import type { MovieGlobals } from './DirectorTypes.ts';
 
+/** gMenuFocus value for the shell's "<< TITLE SELECTION" button above the level list. */
+export const MENU_FOCUS_BACK = -1;
+
 export function createInitialGlobals(gameName: string): MovieGlobals {
   return {
     gFirstTime: 1,

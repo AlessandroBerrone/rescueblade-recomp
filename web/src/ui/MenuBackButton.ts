@@ -28,20 +28,22 @@ export function insideBackButton(x: number, y: number): boolean {
 /**
  * A back button on the level menu of either game, styled like the game's own "<< BACK"
  * (Agency FB, white, half-faded until the pointer is over it, as HiLightRollover does).
- * Clicking it, or Esc / B, goes back to the split start screen.
+ * Clicking it, Esc / B, or A / Enter with the menu cursor on it, goes back to the split start screen.
  */
 export class MenuBackButton {
   constructor(private readonly textCache: TextTextureCache) {}
 
   /** True when the player asked to go back this frame. */
-  public pressed(state: InputState): boolean {
+  /** `focused`: the gamepad / arrow-key cursor is on this button (A / Enter presses it). */
+  public pressed(state: InputState, focused = false): boolean {
     const p = state.pointer;
     if (p.inside && p.justReleased && insideBackButton(p.x, p.y)) return true;
+    if (focused && state.actions.confirm.justPressed) return true;
     return state.actions.cancel.justPressed;
   }
 
-  public sprites(state: InputState): RenderSprite[] {
-    const hover = state.pointer.inside && insideBackButton(state.pointer.x, state.pointer.y);
+  public sprites(state: InputState, focused = false): RenderSprite[] {
+    const hover = focused || (state.pointer.inside && insideBackButton(state.pointer.x, state.pointer.y));
     return [
       {
         spriteNum: 900,

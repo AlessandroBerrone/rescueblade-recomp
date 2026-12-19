@@ -18,6 +18,7 @@ import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/L
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
+import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 import { fitAspect, readWidePref, STAGE_ASPECT, writeWidePref } from './ui/ScreenFit.ts';
@@ -510,13 +511,14 @@ export class GameShell {
     } else if (this.runtime && !this.loading) {
       const onMenu = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame) === 'MenuScreen';
       this.menuBack ??= new MenuBackButton(this.textCache);
-      if (onMenu && this.menuBack.pressed(state)) {
+      const backFocused = onMenu && this.runtime.globals.gMenuFocus === MENU_FOCUS_BACK;
+      if (onMenu && this.menuBack.pressed(state, backFocused)) {
         void this.showTitle();
         return;
       }
       this.runtime.updateFixedTimestep(dtSec, state);
       const sprites = this.runtime.toRenderSprites();
-      if (onMenu) sprites.push(...this.menuBack.sprites(state));
+      if (onMenu) sprites.push(...this.menuBack.sprites(state, backFocused));
       this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, sprites);
       const lbl = this.runtime.bundle.manifest.frameLabels.find((l) => l.frame === this.runtime!.currentFrame)?.label;
       this.frameEl.textContent = lbl ? `F${this.runtime.currentFrame} (${lbl})` : `F${this.runtime.currentFrame}`;
