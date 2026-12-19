@@ -10,10 +10,12 @@ import {
 import { SoundEngine } from './engine/audio/SoundEngine.ts';
 import { TextTextureCache } from './engine/render/TextTextureCache.ts';
 import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
+import type { TextureEntry } from './engine/render/types.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
-import { gamePickerHtml, gameUrl, rememberGame } from './ui/GamePicker.ts';
+import { gameUrl } from './ui/GamePicker.ts';
+import { SplitTitle } from './ui/SplitTitle.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 
 export class GameShell {
@@ -36,17 +38,18 @@ export class GameShell {
   private readonly muteBtn: HTMLButtonElement;
   private readonly hudBtn: HTMLButtonElement;
   private gfxBtn!: HTMLButtonElement;
-  private pickButtons: HTMLButtonElement[] = [];
   private readonly actionEls = new Map<ActionId, HTMLElement>();
   private readonly axisEls: Record<'moveX' | 'moveY' | 'throttle', { val: HTMLElement; fill: HTMLElement }>;
   private readonly stageWrap: HTMLElement;
   private readonly touchControls: TouchControls | null = null;
   private lastDevice = '';
 
-  constructor(root: HTMLElement, private readonly input: InputManager, initialGame: GameId = 'rescueblade') {
+  /** Both games' start screens side by side, while the player is choosing. */
+  private title: SplitTitle | null = null;
+
+  /** `initialGame` null: open on the split title screen. */
+  constructor(root: HTMLElement, private readonly input: InputManager, initialGame: GameId | null = null) {
     const touch = wantsTouchControls();
-    // Desktop: the game switch sits right above the stage. Touch: it heads the options sheet.
-    const picker = gamePickerHtml(import.meta.env.BASE_URL);
     root.innerHTML = `
       <div class="layout">
         <div class="panel stage-wrap">
@@ -54,16 +57,15 @@ export class GameShell {
             <h1>RescueBlade Recomp</h1>
             <span id="gs-status" class="badge">Caricamento...</span>
           </div>
-          ${touch ? '' : picker}
           <div class="stage-box"><canvas id="stage-canvas" width="512" height="330"></canvas></div>
           <div id="gs-options" class="row options-row" style="margin-top:10px;flex-wrap:wrap">
-            ${touch ? picker : ''}
             <button id="gs-controls" type="button">Controlli: Simplified</button>
             <button id="gs-menu" type="button">Menu</button>
             <button id="gs-gfx" type="button" title="Grafica originale o ridisegnata in alta risoluzione (tasto G)">Grafica: HD</button>
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
+            <button id="gs-home" type="button" title="Torna alla schermata iniziale per scegliere il gioco">Cambia gioco</button>
             <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
             <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
           </div>
@@ -142,9 +144,9 @@ export class GameShell {
     this.gfxBtn = root.querySelector<HTMLButtonElement>('#gs-gfx')!;
     this.updateGraphicsButton();
 
-    this.pickButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.game-pick'));
     this.bindUI(root);
-    void this.switchGame(initialGame);
+    if (initialGame) void this.switchGame(initialGame);
+    else void this.showTitle();
   }
 
   private bindUI(root: HTMLElement): void {
@@ -154,16 +156,13 @@ export class GameShell {
     window.addEventListener('touchend', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio, { passive: true });
 
-    for (const btn of this.pickButtons) {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        btn.blur(); // keep Space/Enter going to the game, not to this button
-        const gameId = btn.dataset.game as GameId;
-        if (gameId === this.activeGame && this.runtime) return;
-        history.replaceState(null, '', gameUrl(gameId, window.location));
-        void this.switchGame(gameId);
-      });
-    }
+    const homeBtn = root.querySelector<HTMLButtonElement>('#gs-home')!;
+    homeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      homeBtn.blur(); // keep Space/Enter going to the game, not to this button
+      this.stageWrap.classList.remove('show-options');
+      void this.showTitle();
+    });
 
     root.querySelector<HTMLButtonElement>('#gs-export')!.addEventListener('click', () => downloadSave());
     root.querySelector<HTMLButtonElement>('#gs-import')!.addEventListener('click', () => pickAndImportSave());
@@ -175,7 +174,7 @@ export class GameShell {
     });
 
     root.querySelector<HTMLButtonElement>('#gs-menu')!.addEventListener('click', () => {
-      if (!this.runtime) return;
+      if (!this.runtime || this.title) return;
       this.sound.stopAll();
       this.runtime.go('MenuScreen');
     });
@@ -244,25 +243,12 @@ export class GameShell {
 
   private async switchGame(gameId: GameId): Promise<void> {
     this.activeGame = gameId;
-    rememberGame(gameId);
-    for (const btn of this.pickButtons) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.game === gameId));
-    }
+    this.title = null;
     this.loading = true;
     this.sound.stopAll();
     this.statusEl.textContent = `Carico ${gameId}...`;
 
-    let bundle = this.bundles.get(gameId);
-    if (!bundle) {
-      await loadTextFonts();
-      bundle = await loadGameAssets(gameId, this.renderer, this.hdHud);
-      this.bundles.set(gameId, bundle);
-    }
-    if (this.hdGraphics) {
-      this.statusEl.textContent = 'Carico la grafica HD...';
-      await loadHdBitmaps(bundle, this.renderer);
-    }
-    applyTextureModes(bundle, this.textureModes());
+    const bundle = await this.loadBundle(gameId);
     await this.sound.loadGameSounds(gameId, bundle.manifest);
     if (this.activeGame !== gameId) return;
 
@@ -270,6 +256,81 @@ export class GameShell {
     this.runtime = new MovieRuntime(bundle, this.input, this.sound, this.textCache, registry);
     this.controlsBtn.textContent = `Controlli: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
     this.statusEl.textContent = `${gameId} (${bundle.texturesByKey.size} tex)`;
+    this.loading = false;
+  }
+
+  /** Loads a game's art once (HD too when it is on) and keeps it for later switches. */
+  private async loadBundle(gameId: GameId): Promise<LoadedGameBundle> {
+    let bundle = this.bundles.get(gameId);
+    if (!bundle) {
+      await loadTextFonts();
+      bundle = await loadGameAssets(gameId, this.renderer, this.hdHud);
+      this.bundles.set(gameId, bundle);
+    }
+    if (this.hdGraphics && !bundle.hdBitmapTexturesByKey) {
+      this.statusEl.textContent = 'Carico la grafica HD...';
+      await loadHdBitmaps(bundle, this.renderer);
+    }
+    applyTextureModes(bundle, this.textureModes());
+    return bundle;
+  }
+
+  /**
+   * The split start screen: both games load, and each runs its own start screen
+   * underneath, so picking a half carries on from that game's title into its menu.
+   */
+  private async showTitle(): Promise<void> {
+    this.loading = true;
+    this.title = null;
+    this.runtime = null;
+    this.sound.stopAll();
+    history.replaceState(null, '', gameUrl(null, window.location));
+    this.statusEl.textContent = 'Carico i giochi...';
+    const [rescue, bermuda] = await Promise.all([this.loadBundle('rescueblade'), this.loadBundle('bermuda')]);
+    this.title = new SplitTitle(
+      {
+        rescueblade: new MovieRuntime(rescue, this.input, this.sound, this.textCache, createBehaviorRegistry('rescueblade')),
+        bermuda: new MovieRuntime(bermuda, this.input, this.sound, this.textCache, createBehaviorRegistry('bermuda')),
+      },
+      this.titleTextures(),
+      this.activeGame,
+    );
+    this.statusEl.textContent = 'Scegli il gioco';
+    this.loading = false;
+  }
+
+  private titleTex: { shade: TextureEntry; line: TextureEntry } | null = null;
+
+  private titleTextures(): { shade: TextureEntry; line: TextureEntry } {
+    if (!this.titleTex) {
+      const solid = (color: string) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 4;
+        const g = c.getContext('2d')!;
+        g.fillStyle = color;
+        g.fillRect(0, 0, 4, 4);
+        return this.renderer.createImageTexture(c, 0, 0, false);
+      };
+      this.titleTex = { shade: solid('#000'), line: solid('#fff') };
+    }
+    return this.titleTex;
+  }
+
+  /** The player picked a half: that game leaves its start screen for its menu, as a click there does. */
+  private async startFromTitle(gameId: GameId): Promise<void> {
+    const title = this.title;
+    if (!title) return;
+    this.title = null;
+    this.loading = true;
+    this.activeGame = gameId;
+    this.statusEl.textContent = `Carico ${gameId}...`;
+    const runtime = title.runtimeOf(gameId);
+    await this.sound.loadGameSounds(gameId, runtime.bundle.manifest);
+    if (this.activeGame !== gameId || this.title) return;
+    runtime.go('MenuScreen');
+    this.runtime = runtime;
+    this.controlsBtn.textContent = `Controlli: ${runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
+    this.statusEl.textContent = `${gameId} (${runtime.bundle.texturesByKey.size} tex)`;
     this.loading = false;
   }
 
@@ -328,7 +389,12 @@ export class GameShell {
   }
 
   public tick(dtSec: number, state: InputState): void {
-    if (this.runtime && !this.loading) {
+    if (this.title && !this.loading) {
+      const picked = this.title.update(dtSec, state);
+      this.renderer.renderFrame(this.title.bgColor, this.title.sprites());
+      this.frameEl.textContent = `Titolo: ${this.title.selection}`;
+      if (picked) void this.startFromTitle(picked);
+    } else if (this.runtime && !this.loading) {
       this.runtime.updateFixedTimestep(dtSec, state);
       this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, this.runtime.toRenderSprites());
       const lbl = this.runtime.bundle.manifest.frameLabels.find((l) => l.frame === this.runtime!.currentFrame)?.label;

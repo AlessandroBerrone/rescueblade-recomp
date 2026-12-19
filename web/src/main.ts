@@ -2,20 +2,13 @@ import './style.css';
 import { GameShell } from './GameShell.ts';
 import { InputManager } from './engine/InputManager.ts';
 import type { GameId } from './engine/assets/AssetLoader.ts';
-import { initialGame } from './ui/GamePicker.ts';
+import { parseGameParam } from './ui/GamePicker.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
-startGame(initialGame(window.location.search, safeStorage()));
+// No ?game= in the link: open on the split title screen and let the player pick there.
+startGame(parseGameParam(window.location.search));
 
-function safeStorage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function startGame(gameId: GameId): void {
+function startGame(gameId: GameId | null): void {
   const input = new InputManager({ deadzone: 0.15, stageWidth: 512, stageHeight: 330 });
   const shell = new GameShell(root, input, gameId);
   input.attachStageElement(shell.stageCanvas);
