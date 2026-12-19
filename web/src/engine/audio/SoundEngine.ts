@@ -44,6 +44,7 @@ export class SoundEngine {
   private musicGain: GainNode | null = null;
   private musicWanted = false;
   private musicLoopSec = 0;
+  private musicVolume = 1;
 
   constructor(createContext?: () => AudioContextLike) {
     this.createCtx =
@@ -164,6 +165,18 @@ export class SoundEngine {
     else this.fadeOutMusic();
   }
 
+  /** Music volume 0..1, on top of the master volume. Applies at once to the playing theme. */
+  public setMusicVolume(vol: number): void {
+    this.musicVolume = Math.max(0, Math.min(1, vol));
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setValueAtTime(MUSIC_GAIN * this.musicVolume, this.ctx.currentTime);
+    }
+  }
+
+  public getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
   public isMusicPlaying(): boolean {
     return this.musicSource !== null;
   }
@@ -173,7 +186,7 @@ export class SoundEngine {
     const buf = this.musicBuffer;
     if (!ctx || !this.masterGain || !buf || this.musicSource) return;
     const gain = ctx.createGain();
-    gain.gain.value = MUSIC_GAIN;
+    gain.gain.value = MUSIC_GAIN * this.musicVolume;
     gain.connect(this.masterGain);
     const src = ctx.createBufferSource();
     src.buffer = buf;

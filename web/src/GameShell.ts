@@ -19,7 +19,8 @@ import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
-import { PauseMenu, isLevelSection, type PauseChoice } from './ui/PauseMenu.ts';
+import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
+import { readLevelMusic, readMusicVolume, writeLevelMusic, writeMusicVolume } from './ui/MusicPrefs.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
@@ -62,6 +63,7 @@ export class GameShell {
   private title: SplitTitle | null = null;
   private menuBack: MenuBackButton | null = null;
   private pauseMenu: PauseMenu | null = null;
+  private readonly music: PauseSettings = { levelMusic: readLevelMusic(), musicVolume: readMusicVolume() };
   private wasPaused = false;
 
   /** `initialGame` null: open on the split title screen. */
@@ -173,6 +175,7 @@ export class GameShell {
     this.gfxBtn = root.querySelector<HTMLButtonElement>('#gs-gfx')!;
     this.updateGraphicsButton();
 
+    this.sound.setMusicVolume(this.music.musicVolume / 100);
     void this.sound.loadMusic(`${import.meta.env.BASE_URL}audio/menu-theme.mp3`, MENU_THEME_SEC);
     this.bindUI(root);
     this.applyScreenFit();
@@ -529,12 +532,22 @@ export class GameShell {
     }
   }
 
-  /** The title selection and both games' start and level menus play the menu theme. */
-  private onMenuScreens(): boolean {
+  /**
+   * The title selection and both games' start and level menus play the menu theme, and
+   * the levels too when "MUSIC IN LEVELS" is on in the pause menu.
+   */
+  private musicWanted(): boolean {
     if (this.title) return true;
     if (!this.runtime) return false;
     const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
-    return section === 'StartScreen' || section === 'MenuScreen';
+    if (section === 'StartScreen' || section === 'MenuScreen') return true;
+    return this.music.levelMusic && isLevelSection(section);
+  }
+
+  private applyMusicSettings(s: PauseSettings): void {
+    writeLevelMusic(s.levelMusic);
+    writeMusicVolume(s.musicVolume);
+    this.sound.setMusicVolume(s.musicVolume / 100);
   }
 
   /** Acts on the pause menu's choice. True when the game was left for the start screen. */
@@ -556,7 +569,7 @@ export class GameShell {
 
   public tick(dtSec: number, state: InputState): void {
     // While a game loads, keep whatever plays: the theme carries on from the title into a menu.
-    if (!this.loading) this.sound.setMusicPlaying(this.onMenuScreens());
+    if (!this.loading) this.sound.setMusicPlaying(this.musicWanted());
     if (this.title && !this.loading) {
       const picked = this.title.update(dtSec, state);
       this.renderer.renderFrame(this.title.bgColor, this.title.sprites());
@@ -576,7 +589,7 @@ export class GameShell {
       if (paused && this.wasPaused && this.pauseMenu) {
         const choice = this.pauseMenu.update(state);
         if (choice) {
-          if (this.leavePause(choice)) return;
+          if (choice !== 'setting' && this.leavePause(choice)) return;
           // The key or tap that picked the item must not also reach the helicopter.
           gameInput = withoutInputEdges(state);
         }
@@ -588,7 +601,9 @@ export class GameShell {
         isLevelSection(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) &&
         this.runtime.globals.gPaused !== 0;
       if (nowPaused) {
-        this.pauseMenu ??= new PauseMenu(this.textCache, this.titleTextures().shade);
+        this.pauseMenu ??= new PauseMenu(this.textCache, this.titleTextures().shade, this.music, (m) =>
+          this.applyMusicSettings(m),
+        );
         if (!this.wasPaused) this.pauseMenu.reset();
         sprites.push(...this.pauseMenu.sprites());
       }

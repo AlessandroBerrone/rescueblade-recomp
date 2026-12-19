@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_ACTIONS, type ActionId, type InputState } from '../../engine/input/types.ts';
 import type { TextTextureCache } from '../../engine/render/TextTextureCache.ts';
 import type { TextureEntry } from '../../engine/render/types.ts';
-import { PauseMenu, isLevelSection, pauseItemAt } from '../PauseMenu.ts';
+import { PauseMenu, isLevelSection, pauseItemAt, type PauseSettings } from '../PauseMenu.ts';
 
 function input(pressed: ActionId[] = [], pointer: Partial<InputState['pointer']> = {}): InputState {
   const actions = Object.fromEntries(
@@ -18,7 +18,10 @@ function input(pressed: ActionId[] = [], pointer: Partial<InputState['pointer']>
   } as unknown as InputState;
 }
 
-const menu = () => new PauseMenu({} as TextTextureCache, {} as TextureEntry);
+const menu = (settings: PauseSettings = { levelMusic: false, musicVolume: 100 }, onChange = () => {}) =>
+  new PauseMenu({} as TextTextureCache, {} as TextureEntry, settings, onChange);
+// Item rows: resume 104, music 144, volume 184, menu 224, title 264.
+const rowY = (i: number) => 104 + i * 40 + 10;
 
 describe('pause menu', () => {
   it('shows only over a level', () => {
@@ -29,11 +32,9 @@ describe('pause menu', () => {
     expect(isLevelSection(null)).toBe(false);
   });
 
-  it('hit-tests the three items in the middle of the stage', () => {
-    expect(pauseItemAt(256, 150)).toBe(0);
-    expect(pauseItemAt(256, 195)).toBe(1);
-    expect(pauseItemAt(256, 240)).toBe(2);
-    expect(pauseItemAt(20, 150)).toBe(-1);
+  it('hit-tests the five items in the middle of the stage', () => {
+    for (let i = 0; i < 5; i++) expect(pauseItemAt(256, rowY(i))).toBe(i);
+    expect(pauseItemAt(20, rowY(0))).toBe(-1);
     expect(pauseItemAt(256, 20)).toBe(-1);
   });
 
@@ -42,9 +43,8 @@ describe('pause menu', () => {
     m.reset();
     expect(m.focused).toBe('resume');
     expect(m.update(input(['down']))).toBeNull();
-    expect(m.focused).toBe('menu');
-    m.update(input(['down']));
-    m.update(input(['down']));
+    expect(m.focused).toBe('music');
+    for (let i = 0; i < 4; i++) m.update(input(['down']));
     expect(m.focused).toBe('resume');
     m.update(input(['up']));
     expect(m.update(input(['confirm']))).toBe('title');
@@ -53,7 +53,44 @@ describe('pause menu', () => {
   it('picks an item with a click or tap', () => {
     const m = menu();
     m.reset();
-    expect(m.update(input([], { x: 256, y: 195, inside: true, justReleased: true }))).toBe('menu');
+    expect(m.update(input([], { x: 256, y: rowY(3), inside: true, justReleased: true }))).toBe('menu');
+  });
+
+  it('turns the music in levels on and off, and saves each change', () => {
+    const s = { levelMusic: false, musicVolume: 100 };
+    const saved: boolean[] = [];
+    const m = menu(s, () => saved.push(s.levelMusic));
+    m.reset();
+    m.update(input(['down']));
+    expect(m.update(input(['confirm']))).toBe('setting');
+    expect(s.levelMusic).toBe(true);
+    m.update(input(['right']));
+    expect(s.levelMusic).toBe(false);
+    expect(m.update(input([], { x: 256, y: rowY(1), inside: true, justReleased: true }))).toBe('setting');
+    expect(saved).toEqual([true, false, true]);
+  });
+
+  it('sets the music volume in steps of 10', () => {
+    const s = { levelMusic: true, musicVolume: 100 };
+    const m = menu(s);
+    m.reset();
+    m.update(input(['down']));
+    m.update(input(['down']));
+    m.update(input(['right']));
+    expect(s.musicVolume).toBe(100);
+    m.update(input(['left']));
+    m.update(input(['left']));
+    expect(s.musicVolume).toBe(80);
+    // Tapping the right half raises it, the left half lowers it.
+    m.update(input([], { x: 400, y: rowY(2), inside: true, justReleased: true }));
+    expect(s.musicVolume).toBe(90);
+    m.update(input([], { x: 100, y: rowY(2), inside: true, justReleased: true }));
+    expect(s.musicVolume).toBe(80);
+    // Confirm alone steps up and wraps around after 100.
+    m.update(input(['confirm']));
+    m.update(input(['confirm']));
+    m.update(input(['confirm']));
+    expect(s.musicVolume).toBe(0);
   });
 
   it('closes on B / Backspace but leaves Esc to the game, which already resumes on it', () => {
