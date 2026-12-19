@@ -7,7 +7,9 @@ in vec2 a_pos;
 in vec3 a_uvq;
 uniform vec2 u_stageSize;
 out vec3 v_uvq;
+out vec2 v_pos;
 void main() {
+  v_pos = a_pos;
   vec2 ndc = vec2(
     (a_pos.x / u_stageSize.x) * 2.0 - 1.0,
     1.0 - (a_pos.y / u_stageSize.y) * 2.0
@@ -20,6 +22,13 @@ void main() {
 const FRAG_SRC = `#version 300 es
 precision highp float;
 in vec3 v_uvq;
+in vec2 v_pos;
+uniform int u_bilinear;
+uniform vec2 u_q0;
+uniform vec2 u_q1;
+uniform vec2 u_q2;
+uniform vec2 u_q3;
+uniform vec4 u_uvRange;
 uniform sampler2D u_tex;
 uniform sampler2D u_maskTex;
 uniform float u_alpha;
@@ -28,8 +37,33 @@ uniform int u_hasAlpha;
 uniform vec3 u_keyColor;
 uniform int u_softKey;
 out vec4 outColor;
+float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+
+// (s, t) of point p in the quad q0 (TL), q1 (TR), q2 (BR), q3 (BL) under bilinear mapping.
+vec2 invBilinear(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
+  vec2 e = b - a, f = d - a, g = a - b + c - d, h = p - a;
+  float k2 = cross2(g, f);
+  float k1 = cross2(e, f) + cross2(h, g);
+  float k0 = cross2(h, e);
+  float t;
+  if (abs(k2) < 1e-6 * max(1.0, abs(k1))) {
+    t = -k0 / k1;
+  } else {
+    float w = sqrt(max(k1 * k1 - 4.0 * k0 * k2, 0.0));
+    t = (-k1 - w) / (2.0 * k2);
+    if (t < -0.01 || t > 1.01) t = (-k1 + w) / (2.0 * k2);
+  }
+  vec2 den = e + g * t;
+  float s = abs(den.x) > abs(den.y) ? (h.x - f.x * t) / den.x : (h.y - f.y * t) / den.y;
+  return vec2(s, t);
+}
+
 void main() {
   vec2 uv = v_uvq.xy / v_uvq.z;
+  if (u_bilinear == 1) {
+    vec2 st = clamp(invBilinear(v_pos, u_q0, u_q1, u_q2, u_q3), 0.0, 1.0);
+    uv = vec2(mix(u_uvRange.x, u_uvRange.y, st.x), mix(u_uvRange.z, u_uvRange.w, st.y));
+  }
   vec4 texel;
   if (u_softKey == 1) {
     // HD art is mipmapped. The terrain tiles are strongly squashed quads, and the mip
@@ -119,6 +153,15 @@ export class WebGL2StageRenderer {
   private readonly uHasAlpha: WebGLUniformLocation;
   private readonly uKeyColor: WebGLUniformLocation;
   private readonly uSoftKey: WebGLUniformLocation;
+  private readonly uBilinear: WebGLUniformLocation;
+  private readonly uQuad: WebGLUniformLocation[];
+  private readonly uUvRange: WebGLUniformLocation;
+  /**
+   * Map quads bilinearly instead of projectively. The terrain tiles are trapezoids whose
+   * corners only differ in height; a projective mapping reads them as planes tilted away
+   * in depth and squeezes the texture into one end, which smears the other end.
+   */
+  public bilinearQuads = true;
 
   constructor(canvas: HTMLCanvasElement, stageWidth = 512, stageHeight = 330, renderScale = 1) {
     this.canvas = canvas;
@@ -160,6 +203,9 @@ export class WebGL2StageRenderer {
     this.uHasAlpha = gl.getUniformLocation(prog, 'u_hasAlpha')!;
     this.uKeyColor = gl.getUniformLocation(prog, 'u_keyColor')!;
     this.uSoftKey = gl.getUniformLocation(prog, 'u_softKey')!;
+    this.uBilinear = gl.getUniformLocation(prog, 'u_bilinear')!;
+    this.uQuad = [0, 1, 2, 3].map((i) => gl.getUniformLocation(prog, `u_q${i}`)!);
+    this.uUvRange = gl.getUniformLocation(prog, 'u_uvRange')!;
 
     this.vao = gl.createVertexArray()!;
     this.vbo = gl.createBuffer()!;
@@ -367,6 +413,12 @@ export class WebGL2StageRenderer {
       const key = sp.keyColor ?? WHITE;
       gl.uniform3f(this.uKeyColor, key[0] / 255, key[1] / 255, key[2] / 255);
       gl.uniform1i(this.uSoftKey, sp.texture.hd ? 1 : 0);
+      const bilinear = this.bilinearQuads && sp.quad !== null;
+      gl.uniform1i(this.uBilinear, bilinear ? 1 : 0);
+      if (bilinear) {
+        corners.forEach((c, i) => gl.uniform2f(this.uQuad[i], c.x, c.y));
+        gl.uniform4f(this.uUvRange, u0, u1, v0, v1);
+      }
 
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, vd);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
