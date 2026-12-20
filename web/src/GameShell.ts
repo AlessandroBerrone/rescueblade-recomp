@@ -24,6 +24,7 @@ import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPr
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
+import { setWideMargin } from './engine/runtime/WideView.ts';
 import { fitAspect, nextScreenMode, readScreenMode, screenModeLabel, STAGE_ASPECT, writeScreenMode } from './ui/ScreenFit.ts';
 import { readSmoothPref, writeSmoothPref } from './engine/runtime/MotionSmoothing.ts';
 
@@ -379,6 +380,12 @@ export class GameShell {
       aspect = fitAspect(w, h, this.screenMode);
     }
     this.renderer.setStretchX(aspect / STAGE_ASPECT);
+    // Levels lay out their ground for the widest view this screen can show in this mode,
+    // so entering full screen mid-level needs no rebuild (see WideView.ts).
+    const long = Math.max(screen.width, screen.height);
+    const short = Math.min(screen.width, screen.height);
+    const widest = Math.max(aspect, fitAspect(long, short, this.screenMode));
+    setWideMargin((330 * widest - 512) / 2);
     document.documentElement.style.setProperty('--stage-aspect', String(aspect));
   }
 

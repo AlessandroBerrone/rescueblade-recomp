@@ -2,6 +2,7 @@ import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../..
 import type { Quad2D } from '../../engine/render/types.ts';
 import { wrapWorldX } from '../shared/coreBehaviors.ts';
 import { lingoInteger } from '../../engine/runtime/MovieGlobals.ts';
+import { ringBounds } from '../../engine/runtime/WideView.ts';
 
 export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFactory>): void {
   const rad = Math.PI / 180;
@@ -464,6 +465,7 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
 
   map.set('UnderSeaQuadTileFar', () => {
     let xpos = 0; let rightLoopX = 0; let leftLoopX = 0; let loopWidth = 0; let halfW = 0; let ptr = 1;
+    let ring = 9;
     return {
       name: 'UnderSeaQuadTileFar',
       spriteNum: 0,
@@ -471,7 +473,8 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
         const g = ctx.globals;
         g.gUnderSeaHeightList = [...g.gTileHeightList];
         const cnt = g.gTileIDList.length || 1;
-        rightLoopX = 256 + sp.width * 4.5; leftLoopX = 256 - sp.width * 4.5; loopWidth = 512 + sp.width * 5;
+        ring = Number(sp.vars.tileCount ?? 9);
+        ({ left: leftLoopX, right: rightLoopX, width: loopWidth } = ringBounds(ring, sp.width));
         xpos = sp.locH; halfW = sp.width / 2; sp.locZ = 2;
         const calc = xpos - 256 - 64 + sp.width / 2;
         ptr = ((Math.trunc(cnt / 2) + lingoInteger(calc / 128) - 1) % cnt + cnt) % cnt + 1;
@@ -481,8 +484,8 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
         if (g.gPaused !== 0) return;
         const cnt = g.gTileIDList.length || 1;
         xpos += g.gXVel + g.gXOffset;
-        if (lingoInteger(xpos) > rightLoopX) { xpos -= loopWidth; ptr -= 9; while (ptr < 1) ptr += cnt; }
-        if (lingoInteger(xpos) < leftLoopX) { xpos += loopWidth; ptr += 9; while (ptr > cnt) ptr -= cnt; }
+        if (lingoInteger(xpos) > rightLoopX) { xpos -= loopWidth; ptr -= ring; while (ptr < 1) ptr += cnt; }
+        if (lingoInteger(xpos) < leftLoopX) { xpos += loopWidth; ptr += ring; while (ptr > cnt) ptr -= cnt; }
         sp.locH = xpos;
         const nextPtr = ptr + 1 > cnt ? 1 : ptr + 1;
         const hL = g.gUnderSeaHeightList[ptr - 1] ?? 0;
