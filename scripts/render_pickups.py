@@ -1,0 +1,336 @@
+"""Renders HD frames of the fuel barrel and the tool box pickups from simple 3D models, for
+the "Grafica: HD" set.
+
+The originals (members 3:85 FUELBA~2 and 3:86 TOOLBO~1, 32x20 in both games) are tiny
+pre-renders: an upscaler has too little to work with, so the barrel came out as a smeared
+green tube and the tools in the box as a pink blur. This script builds the two objects in
+Blender (a green steel drum lying on its side; an open red tool box with two screwdrivers
+and a spanner sticking out), renders them from the original's viewpoint, and
+fits each render to the original's silhouette, so size, registration and collisions stay
+those of the original.
+
+Run it after scripts/upscale_hd_assets.py, which would overwrite these two files.
+
+Needs: pip install bpy pillow numpy
+Run from the repository root:  python scripts/render_pickups.py [--preview DIR]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import bpy  # noqa: E402  (bpy must load before bmesh)
+import bmesh  # noqa: E402
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+GAMES = ("rescueblade", "bermuda")
+SCALE = 4
+SAMPLES = 96
+OVERSAMPLE = 3  # render bigger than needed, then fit down to the original's silhouette
+
+
+# ---------------------------------------------------------------- scene helpers
+
+def reset() -> None:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def material(name, rgb, rough=0.4, metal=0.0, coat=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (*rgb, 1)
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Metallic"].default_value = metal
+    if coat:
+        p.inputs["Coat Weight"].default_value = coat
+    return m
+
+
+def link(ob, mat=None):
+    bpy.context.collection.objects.link(ob)
+    if mat is not None:
+        ob.data.materials.append(mat)
+    return ob
+
+
+def mesh_from_bmesh(name, bm, mat=None, smooth=True):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if smooth:
+        for poly in me.polygons:
+            poly.use_smooth = True
+    return link(bpy.data.objects.new(name, me), mat)
+
+
+def bevel_mod(ob, width, segments=3):
+    b = ob.modifiers.new("bevel", "BEVEL")
+    b.width = width
+    b.segments = segments
+    b.limit_method = "ANGLE"
+    return b
+
+
+def box(name, size, loc, mat, bevel=0.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    ob = mesh_from_bmesh(name, bm, mat, smooth=False)
+    ob.location = loc
+    if bevel:
+        bevel_mod(ob, bevel)
+    return ob
+
+
+def cylinder(name, r, depth, mat, segments=64, smooth=True):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=r, radius2=r, depth=depth)
+    ob = mesh_from_bmesh(name, bm, mat, smooth=False)
+    if smooth:
+        ob.data.shade_smooth()
+        ob.modifiers.new("ws", "WEIGHTED_NORMAL")
+        ob.data.set_sharp_from_angle(angle=math.radians(40))
+    return ob
+
+
+def torus(name, major, minor, mat):
+    """Built by hand: bpy.ops would need a context with an active object."""
+    ob = link(bpy.data.objects.new(name, bpy.data.meshes.new(name)), mat)
+    verts, faces = [], []
+    n, m = 96, 16
+    for i in range(n):
+        u = 2 * math.pi * i / n
+        for j in range(m):
+            v = 2 * math.pi * j / m
+            rr = major + minor * math.cos(v)
+            verts.append((rr * math.cos(u), rr * math.sin(u), minor * math.sin(v)))
+    for i in range(n):
+        for j in range(m):
+            a, b = i * m + j, i * m + (j + 1) % m
+            c, d = ((i + 1) % n) * m + (j + 1) % m, ((i + 1) % n) * m + j
+            faces.append((a, b, c, d))
+    ob.data.from_pydata(verts, [], faces)
+    ob.data.shade_smooth()
+    return ob
+
+
+def extruded(name, outline, thickness, mat, bevel=0.0):
+    """A flat part (spanner) from a 2D outline in the XY plane, extruded along Z."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, y, -thickness / 2)) for x, y in outline]
+    f = bm.faces.new(vs)
+    r = bmesh.ops.extrude_face_region(bm, geom=[f])
+    top = [e for e in r["geom"] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, vec=(0, 0, thickness), verts=top)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = mesh_from_bmesh(name, bm, mat, smooth=False)
+    if bevel:
+        bevel_mod(ob, bevel, 2)
+    return ob
+
+
+def setup_render(width, height, ortho_scale, cam_loc, cam_rot, sun_rot, sun_energy=3.2, sky=0.6):
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = SAMPLES
+    sc.cycles.use_denoising = True
+    sc.render.film_transparent = True
+    sc.render.resolution_x = width
+    sc.render.resolution_y = height
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = "Medium High Contrast"
+    world = bpy.data.worlds.new("sky")
+    sc.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = (0.9, 0.93, 1.0, 1)
+    bg.inputs["Strength"].default_value = sky
+    sun = link(bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")))
+    sun.data.energy = sun_energy
+    sun.data.angle = math.radians(8)
+    sun.rotation_euler = sun_rot
+    cam = bpy.data.cameras.new("cam")
+    cam.type = "ORTHO"
+    cam.ortho_scale = ortho_scale
+    cam_ob = link(bpy.data.objects.new("cam", cam))
+    cam_ob.location = cam_loc
+    cam_ob.rotation_euler = cam_rot
+    sc.camera = cam_ob
+
+
+def look_from(az_deg, el_deg, target=(0.0, 0.0, 0.0), dist=10.0):
+    """Camera location and rotation looking at target from azimuth/elevation (degrees);
+    azimuth 0 looks along +Y (camera on -Y)."""
+    az, el = math.radians(az_deg), math.radians(el_deg)
+    loc = (
+        target[0] + dist * math.cos(el) * math.sin(az),
+        target[1] - dist * math.cos(el) * math.cos(az),
+        target[2] + dist * math.sin(el),
+    )
+    rot = (math.pi / 2 - el, 0, az)
+    return loc, rot
+
+
+# ---------------------------------------------------------------- the two models
+
+def build_barrel() -> None:
+    """A 200 l steel drum lying on its side, axis along X, left end towards the camera."""
+    green = material("paint", (0.0, 0.5, 0.06), rough=0.3, coat=0.25)
+    dark = material("lid", (0.0, 0.2, 0.025), rough=0.45)
+    steel = material("bung", (0.55, 0.57, 0.55), rough=0.35, metal=1.0)
+    r, length = 0.29, 1.0
+    body = cylinder("drum", r, length, green)
+    body.rotation_euler = (0, math.pi / 2, 0)
+    # rolled chimes at the two ends and the two rolling hoops pressed into the shell
+    for x, minor in ((-length / 2, 0.016), (length / 2, 0.016), (-length / 6, 0.008), (length / 6, 0.008)):
+        t = torus("ring", r + minor * 0.2, minor, green)
+        t.rotation_euler = (0, math.pi / 2, 0)
+        t.location.x = x
+    # the lids sit a little inside the chimes, a shade darker
+    for side in (-1, 1):
+        lid = cylinder("lid", r - 0.012, 0.01, dark)
+        lid.rotation_euler = (0, math.pi / 2, 0)
+        lid.location.x = side * (length / 2 - 0.012)
+    for y, z, rr in ((0.13, 0.11, 0.032), (-0.16, 0.06, 0.022)):
+        cap = cylinder("bung", rr, 0.03, steel, segments=24)
+        cap.rotation_euler = (0, math.pi / 2, 0)
+        cap.location = (-length / 2 - 0.004, y, z)
+        cap2 = cylinder("bung2", rr, 0.03, steel, segments=24)
+        cap2.rotation_euler = (0, math.pi / 2, 0)
+        cap2.location = (length / 2 + 0.004, y, z)
+
+
+def spanner_outline():
+    """Open-end spanner, about 0.26 m long, shaft along +X, jaw at +X."""
+    w = 0.012  # half width of the shaft
+    # jaw: a ring of radius rr around (cx, 0), open towards +X
+    cx, rr, gap = 0.11, 0.032, 0.014
+    a0 = math.asin(gap / rr)
+    pts = [(-0.10, -w), (0.083, -w)]
+    for i in range(20):
+        a = math.radians(-125 + (125 - math.degrees(a0) - 8) * i / 19)
+        pts.append((cx + rr * math.cos(a), rr * math.sin(a)))
+    pts += [(cx + 0.02, -gap), (cx - 0.006, -gap * 0.8), (cx - 0.006, gap * 0.8), (cx + 0.02, gap)]
+    for i in range(20):
+        a = math.radians(math.degrees(a0) + 8 + (125 - math.degrees(a0) - 8) * i / 19)
+        pts.append((cx + rr * math.cos(a), rr * math.sin(a)))
+    pts += [(0.083, w), (-0.10, w)]
+    # small ring end at -X
+    for i in range(16):
+        a = math.radians(70 + 220 * i / 15)
+        pts.append((-0.11 + 0.02 * math.cos(a), 0.02 * math.sin(a)))
+    return pts
+
+
+def build_toolbox() -> None:
+    """An open red steel tool box, two screwdrivers leaning out of it and a spanner lying
+    across the right wall with its jaw sticking out, as in the original."""
+    red = material("red", (0.5, 0.0, 0.0), rough=0.45)
+    inside = material("inside", (0.06, 0.002, 0.002), rough=0.7)
+    chrome = material("chrome", (0.95, 0.95, 0.98), rough=0.3, metal=1.0)
+    beige = material("handle", (0.9, 0.62, 0.5), rough=0.4)
+    greenh = material("green", (0.2, 0.5, 0.15), rough=0.4)
+    L, D, H, t = 0.42, 0.26, 0.27, 0.012
+    box("bottom", (L, D, t), (0, 0, t / 2), red, 0.004)
+    box("front", (L, t, H), (0, -D / 2 + t / 2, H / 2), red, 0.004)
+    box("back", (L, t, H), (0, D / 2 - t / 2, H / 2), red, 0.004)
+    box("left", (t, D, H), (-L / 2 + t / 2, 0, H / 2), red, 0.004)
+    box("right", (t, D, H), (L / 2 - t / 2, 0, H / 2), red, 0.004)
+    box("cavity", (L - 2 * t, D - 2 * t, 0.004), (0, 0, H * 0.7), inside)
+    for y in (-D / 2 + t / 2, D / 2 - t / 2):
+        lip = cylinder("lip", 0.009, L, red, segments=16)
+        lip.rotation_euler = (0, math.pi / 2, 0)
+        lip.location = (0, y, H)
+
+    def screwdriver(x, y, lean, ring):
+        grip = cylinder("grip", 0.032, 0.18, beige, segments=24)
+        grip.rotation_euler = (math.radians(10), math.radians(lean), 0)
+        grip.location = (x, y, H + 0.04)
+        band = cylinder("band", 0.033, 0.04, greenh if ring else beige, segments=24)
+        band.parent = grip
+        band.location = (0, 0, -0.07)
+        shaft = cylinder("shaft", 0.006, 0.06, chrome, segments=12)
+        shaft.parent = grip
+        shaft.location = (0, 0, -0.12)
+
+    screwdriver(-0.07, -0.05, 60, True)
+    screwdriver(0.04, -0.02, 58, False)
+    span = extruded("spanner", spanner_outline(), 0.008, chrome, 0.002)
+    span.scale = (1.6, 1.6, 1.6)
+    span.rotation_euler = (math.radians(90), math.radians(-6), 0)
+    span.location = (0.2, -0.09, H + 0.015)
+
+
+# ---------------------------------------------------------------- fitting
+
+def fit_to(render: Path, original: Path) -> Image.Image:
+    """Scales the render so that its silhouette fills the original's, SCALE times larger."""
+    src = np.asarray(Image.open(original).convert("RGBA"))
+    ys, xs = np.nonzero(src[..., 3] > 96)
+    ox0, ox1, oy0, oy1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    img = Image.open(render).convert("RGBA")
+    a = np.asarray(img.getchannel("A"))
+    if a[0].any() or a[-1].any() or a[:, 0].any() or a[:, -1].any():
+        raise SystemExit(f"{render}: the model touches the frame edge; raise its ortho scale")
+    bb = img.getchannel("A").point(lambda a: 255 if a > 96 else 0).getbbox()
+    crop = img.crop(bb)
+    tw, th = (ox1 - ox0) * SCALE, (oy1 - oy0) * SCALE
+    s = min(tw / crop.width, th / crop.height)
+    crop = crop.resize((max(1, round(crop.width * s)), max(1, round(crop.height * s))), Image.LANCZOS)
+    out = Image.new("RGBA", (src.shape[1] * SCALE, src.shape[0] * SCALE), (0, 0, 0, 0))
+    x = ox0 * SCALE + (tw - crop.width) // 2
+    y = oy0 * SCALE + (th - crop.height) // 2
+    out.alpha_composite(crop, (x, y))
+    return out
+
+
+PICKUPS = {
+    # stem: (builder, camera azimuth, elevation, target, ortho scale, sun rotation)
+    "3_085__FUELBA_2": (build_barrel, -14, 10, (0, 0, 0), 1.4, (math.radians(50), 0, math.radians(35))),
+    "3_086__TOOLBO_1": (build_toolbox, -20, 24, (0.08, 0, 0.18), 1.0, (math.radians(45), 0, math.radians(-40))),
+}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--preview", help="write the fitted PNGs here instead of the assets")
+    args = ap.parse_args()
+    results = {}
+    for stem, (build, az, el, target, ortho, sun_rot) in PICKUPS.items():
+        reset()
+        build()
+        original = ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps" / f"{stem}.png"
+        w, h = Image.open(original).size
+        loc, rot = look_from(az, el, target)
+        k = SCALE * OVERSAMPLE
+        setup_render(w * k, round(w * k * 0.8), ortho, loc, rot, sun_rot)
+        raw = Path("/tmp") / f"pickup_{stem}.png"
+        bpy.context.scene.render.filepath = str(raw)
+        bpy.ops.render.render(write_still=True)
+        results[stem] = fit_to(raw, original)
+    if args.preview:
+        Path(args.preview).mkdir(parents=True, exist_ok=True)
+        for stem, img in results.items():
+            img.save(Path(args.preview) / f"{stem}.png")
+        return
+    for game in GAMES:
+        assets = ROOT / "extracted" / game / "assets"
+        index = json.loads((assets / "hd.json").read_text())
+        for stem, img in results.items():
+            dst = assets / "bitmaps_hd" / f"{stem}.webp"
+            img.save(dst, "WEBP", quality=92, method=6, alpha_quality=100)
+            index[f"bitmaps/{stem}.png"] = {"file": f"bitmaps_hd/{dst.name}", "scale": SCALE}
+        (assets / "hd.json").write_text(json.dumps(index, indent=1, sort_keys=True) + "\n")
+        print(f"{game}: {len(results)} pickups")
+
+
+if __name__ == "__main__":
+    main()
