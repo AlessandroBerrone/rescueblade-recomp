@@ -1,6 +1,6 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import type { Quad2D } from '../../engine/render/types.ts';
-import { wrapWorldX } from '../shared/coreBehaviors.ts';
+import { HIT_CHANNEL, wrapWorldX } from '../shared/coreBehaviors.ts';
 import { lingoInteger } from '../../engine/runtime/MovieGlobals.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
 
@@ -704,7 +704,7 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
             yvel -= diff; if (throttle < 0.8) throttle = 0.8;
             if (diff > 2 || Math.abs(g.gXVel) > (tid === 4 ? 3 : 2)) {
               g.gDamagePercent += Math.abs(g.gXVel) * 2 + (diff - (tid === 4 ? 3 : 2)) * 2;
-              if (!ctx.soundBusy(3)) ctx.puppetSound(3, 27);
+              if (!ctx.soundBusy(HIT_CHANNEL)) ctx.puppetSound(HIT_CHANNEL, 27);
             }
             g.gXVel = 0; tilt *= 0.8;
           }

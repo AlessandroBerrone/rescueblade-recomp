@@ -248,6 +248,7 @@ def add_tail_rotor(name, location, radius, chord, blades, phase=0.0, parent=None
     bpy.context.collection.objects.link(rotor)
     rotor.location = location
     rotor.rotation_euler = (0, math.pi / 2, 0)   # local z (the rotor axis) along +x
+    rotor["blades"] = blades                       # the render script turns it half a blade spacing
     if parent is not None:
         rotor.parent = parent
     me = tail_blade_mesh(f"{name}_blade", radius, chord, mats)
@@ -263,3 +264,27 @@ def add_tail_rotor(name, location, radius, chord, blades, phase=0.0, parent=None
     hub.data.shade_smooth()
     hub.parent = rotor
     return rotor
+
+
+def add_fenestron(name, centre, r_hub, r_tip, blades, chord, depth, pitch_deg=25.0, alpha=0.55):
+    """Blades for a ducted tail fan (the HH-65's fenestron) whose duct is modelled as a flat dark
+    disc: thin, semi-transparent grey plates from the hub to the duct, standing a little proud
+    of the disc on both sides so they read from either side. The empty's z axis (the fan axis)
+    lies along the model's x axis, like add_tail_rotor's. Returns the empty."""
+    mat = _mat("fan_blade", (0.42, 0.42, 0.44, 1), alpha, metal=0.5, rough=0.4)
+    fan = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(fan)
+    fan.location = centre
+    fan.rotation_euler = (0, math.pi / 2, 0)
+    fan["blades"] = blades
+    for k in range(blades):
+        a = k * 2 * math.pi / blades
+        r = (r_hub + r_tip) / 2
+        bpy.ops.mesh.primitive_cube_add(location=(math.cos(a) * r, math.sin(a) * r, 0),
+                                        rotation=(math.radians(pitch_deg), 0, a))
+        ob = bpy.context.active_object
+        ob.name = f"{name}_blade"
+        ob.scale = ((r_tip - r_hub) / 2, chord / 2, depth / 2)
+        ob.data.materials.append(mat)
+        ob.parent = fan
+    return fan

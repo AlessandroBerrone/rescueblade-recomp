@@ -4,10 +4,25 @@ import { lingoInteger, MENU_FOCUS_BACK } from '../../engine/runtime/MovieGlobals
 import { effectiveLockOut, setUnlockAll } from '../../engine/runtime/LevelUnlock.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
 
+/**
+ * Loops a world x the way every Lingo script does: two `if`s in a row, not if/else.
+ * The order matters when the window is narrower than the loop, as for the level 4
+ * oil rig (loopX = loopWidth - its start x = 458, loop 1408): a sprite past loopX is
+ * pulled back by one and pushed again by the other, so it stays where it is. With
+ * if/else it jumped between x and x - loopWidth every tick and flashed on screen.
+ */
+/**
+ * The movie used puppet sound channels 1-4. Channel 5 is ours: the helicopter's hit
+ * sound (CopterHit) played on channel 3, so the hose, refuelling or a points jingle on
+ * that channel silenced every crash. On its own channel a hit is always heard.
+ */
+export const HIT_CHANNEL = 5;
+export const SOUND_CHANNELS = 5;
+
 export function wrapWorldX(x: number, loopX: number, loopWidth: number): number {
   if (loopWidth <= 0) return x;
-  if (x > loopX) return x - loopWidth;
-  if (x < -loopX) return x + loopWidth;
+  if (x > loopX) x -= loopWidth;
+  if (x < -loopX) x += loopWidth;
   return x;
 }
 
@@ -43,10 +58,10 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     keyDown(ctx) {
       if (ctx.globals.gPaused === 1) {
         ctx.globals.gPaused = 0;
-        for (let ch = 1; ch <= 4; ch++) ctx.soundControl(ch, 'play');
+        for (let ch = 1; ch <= SOUND_CHANNELS; ch++) ctx.soundControl(ch, 'play');
       } else {
         ctx.globals.gPaused = 1;
-        for (let ch = 1; ch <= 4; ch++) ctx.soundControl(ch, 'pause');
+        for (let ch = 1; ch <= SOUND_CHANNELS; ch++) ctx.soundControl(ch, 'pause');
       }
     },
   }));

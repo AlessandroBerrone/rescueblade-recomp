@@ -2028,11 +2028,6 @@
             "lsFile": "extracted/bermuda/pr_dump/RB_BermudaTriangle_081/casts/Internal/BehaviorScript 10 - CableGuy.ls"
           }
         ],
-        "backColorRGB": [
-          0,
-          0,
-          0
-        ],
         "memberName": "",
         "memberType": 1
       },
@@ -5011,11 +5006,6 @@
             "name": "CableGuy",
             "lsFile": "extracted/bermuda/pr_dump/RB_BermudaTriangle_081/casts/Internal/BehaviorScript 10 - CableGuy.ls"
           }
-        ],
-        "backColorRGB": [
-          0,
-          0,
-          0
         ],
         "memberName": "",
         "memberType": 1
@@ -8015,11 +8005,6 @@
             "name": "CableGuy",
             "lsFile": "extracted/bermuda/pr_dump/RB_BermudaTriangle_081/casts/Internal/BehaviorScript 10 - CableGuy.ls"
           }
-        ],
-        "backColorRGB": [
-          0,
-          0,
-          0
         ],
         "memberName": "",
         "memberType": 1
@@ -11962,11 +11947,6 @@
             "name": "SubmarineCableGuy",
             "lsFile": "extracted/bermuda/pr_dump/RB_BermudaTriangle_081/casts/Internal/BehaviorScript 76 - SubmarineCableGuy.ls"
           }
-        ],
-        "backColorRGB": [
-          0,
-          0,
-          0
         ],
         "memberName": "",
         "memberType": 1

@@ -392,3 +392,32 @@ describe('widened view ground', () => {
     }
   });
 });
+
+describe('level 4 oil rig', () => {
+  it('scrolls steadily across the screen instead of flashing between two places', () => {
+    const { rt, input } = createHeadlessRuntime('rescueblade');
+    enterLevelGameplay(rt, input, 4);
+    const rig = rt.getActiveSprites().find((s) => s.behaviors.some((b) => b.name === 'OilRig'))!;
+    const beh = rig.behaviors.find((b) => b.name === 'OilRig')!;
+    for (const vel of [16, -16]) {
+      rt.globals.gXVel = vel;
+      rt.globals.gXOffset = 0;
+      let prev = rig.locH;
+      let onScreen = 0;
+      // Two full loops of the rig's 1408 px world (44 tiles at quarter speed).
+      for (let t = 0; t < 1408; t++) {
+        beh.exitFrame!(rt, rig);
+        const step = rig.locH - prev;
+        // Only a whole-loop wrap may jump, and never while the rig is in view.
+        if (Math.abs(step) > 8) {
+          expect(Math.abs(Math.abs(step) - 1408)).toBeLessThan(8);
+          expect(prev < -64 || prev > 576).toBe(true);
+          expect(rig.locH < -64 || rig.locH > 576).toBe(true);
+        }
+        if (rig.locH > 0 && rig.locH < 512) onScreen++;
+        prev = rig.locH;
+      }
+      expect(onScreen).toBeGreaterThan(100);
+    }
+  });
+});
