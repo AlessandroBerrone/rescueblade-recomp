@@ -1,5 +1,5 @@
 import type { ActionId, VirtualTouchProvider } from '../engine/InputManager.ts';
-import { canvasContentRect } from './ScreenFit.ts';
+import { canvasContentRect, onPicture } from './ScreenFit.ts';
 
 export interface TouchControlsOptions {
   /** Element that holds the canvas; the controls overlay is appended to it. */
@@ -171,7 +171,9 @@ export class TouchControls {
     const canvas = this.opts.canvas;
     const toStage = (e: PointerEvent) => {
       const rect = canvasContentRect(canvas);
-      return stageCoords(e.clientX, e.clientY, rect, this.opts.stageWidth, this.opts.stageHeight);
+      const p = stageCoords(e.clientX, e.clientY, rect, this.opts.stageWidth, this.opts.stageHeight);
+      // The widened sides of the picture count as inside too.
+      return { ...p, inside: onPicture(canvas, e.clientX, e.clientY) };
     };
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' || this.stagePointer !== null) return;

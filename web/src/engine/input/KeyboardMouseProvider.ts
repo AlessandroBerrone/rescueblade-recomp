@@ -1,5 +1,5 @@
 import type { ActionId, InputProvider, ProviderFrameInput } from './types.ts';
-import { canvasContentRect } from '../../ui/ScreenFit.ts';
+import { canvasContentRect, onPicture } from '../../ui/ScreenFit.ts';
 
 export interface KeyboardMouseOptions {
   targetWindow?: Window;
@@ -99,16 +99,13 @@ export class KeyboardMouseProvider implements InputProvider {
 
   private updatePointerCoords(e: PointerEvent): void {
     if (!this.stageEl) return;
-    // Full screen draws the picture inside the screen-sized element, with bars around it.
+    // Stage coordinates come from the centred 512x330 box (full screen may add bars or widened sides).
     const rect = canvasContentRect(this.stageEl);
     if (rect.width <= 0 || rect.height <= 0) return;
     this.pointerX = ((e.clientX - rect.left) / rect.width) * this.stageWidth;
     this.pointerY = ((e.clientY - rect.top) / rect.height) * this.stageHeight;
-    this.pointerInside =
-      e.clientX >= rect.left &&
-      e.clientX <= rect.left + rect.width &&
-      e.clientY >= rect.top &&
-      e.clientY <= rect.top + rect.height;
+    // A widened view shows scene past the stage edges: the pointer counts as inside there too.
+    this.pointerInside = onPicture(this.stageEl, e.clientX, e.clientY);
   }
 
 

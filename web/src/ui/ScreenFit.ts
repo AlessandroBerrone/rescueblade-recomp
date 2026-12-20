@@ -1,9 +1,11 @@
 /**
- * How the 512x330 game fills a full screen:
- * - "16:9" widens the picture up to a 16:9 shape (16:9 and 16:10 screens are filled edge to
+ * How the 512x330 game fills a full screen. Nothing is stretched: a wider screen shows more
+ * of the scene at the sides (the sky backdrop is carried out to the edges), the HUD sits
+ * on the screen's edges.
+ * - "16:9" widens the view up to a 16:9 shape (16:9 and 16:10 screens are filled edge to
  *   edge, wider ones keep bars at the sides);
- * - "Pieno" widens it to any screen shape up to 21:9 (phones like the Pixel 9a at 20:9,
- *   ultrawide monitors), at the cost of a stronger horizontal stretch;
+ * - "Pieno" widens it to any screen shape up to 2.4:1 (phones like the Pixel 9a at 20:9,
+ *   21:9 ultrawide monitors);
  * - "Originale" keeps the original shape with black bars at the sides.
  * The choice is remembered.
  */
@@ -55,13 +57,26 @@ export function contentRect(
   };
 }
 
-/** The canvas's on-screen picture box, from its drawing buffer's shape. */
+/**
+ * The on-screen box of the original 512x330 stage inside the canvas. A widened view
+ * keeps the stage centred and adds scene at the sides, so this is the canvas box (or, in
+ * full screen, the picture box) cut to the stage's shape around its centre.
+ */
 export function canvasContentRect(el: HTMLElement): { left: number; top: number; width: number; height: number } {
+  return contentRect(el.getBoundingClientRect(), STAGE_ASPECT);
+}
+
+/** The whole picture the canvas shows on screen (stage plus any widened sides). */
+export function canvasPictureRect(el: HTMLElement): { left: number; top: number; width: number; height: number } {
   const rect = el.getBoundingClientRect();
-  if (el instanceof HTMLCanvasElement && el.width > 0 && el.height > 0) {
-    return contentRect(rect, el.width / el.height);
-  }
+  if (el instanceof HTMLCanvasElement && el.width > 0 && el.height > 0) return contentRect(rect, el.width / el.height);
   return rect;
+}
+
+/** True when a client point is on the picture, widened sides included. */
+export function onPicture(el: HTMLElement, clientX: number, clientY: number): boolean {
+  const r = canvasPictureRect(el);
+  return clientX >= r.left && clientX <= r.left + r.width && clientY >= r.top && clientY <= r.top + r.height;
 }
 
 export function readScreenMode(): ScreenMode {

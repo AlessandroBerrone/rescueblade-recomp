@@ -86,7 +86,7 @@ export class GameShell {
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
             <button id="gs-smooth" type="button" title="Fluido: disegna il movimento anche tra un fotogramma e l'altro del gioco (30 al secondo), più morbido sugli schermi a 60 Hz e oltre">Movimento: Fluido</button>
-            <button id="gs-wide" type="button" title="A schermo intero: 16:9 allarga il gioco fino al 16:9, Pieno riempie anche schermi più larghi (telefoni 20:9, monitor 21:9), Originale tiene la forma originale con le bande nere">Schermo: 16:9</button>
+            <button id="gs-wide" type="button" title="A schermo intero mostra più scena ai lati, senza deformare: 16:9 fino al 16:9, Pieno anche schermi più larghi (telefoni 20:9, monitor 21:9), Originale con le bande nere">Schermo: 16:9</button>
             <button id="gs-home" type="button" title="Torna alla schermata iniziale per scegliere il gioco">Cambia gioco</button>
             <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
             <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
@@ -365,8 +365,9 @@ export class GameShell {
   }
 
   /**
-   * Full screen (and the phone layout, which always fills the screen) widens the picture
-   * to the screen's shape: up to 16:9 with "Schermo: 16:9", up to 21:9 with "Schermo: Pieno".
+   * Full screen (and the phone layout, which always fills the screen) widens the view to
+   * the screen's shape, showing more of the scene at the sides without stretching it:
+   * up to 16:9 with "Schermo: 16:9", up to 2.4:1 with "Schermo: Pieno".
    * The windowed game keeps 512x330.
    */
   private applyScreenFit(): void {

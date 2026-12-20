@@ -153,7 +153,9 @@ export class SplitTitle {
     if (rbTitle) out.push(...this.title('rescueblade', rbTitle, 50));
 
     const fade = Math.min(1, (out.find((s) => s.spriteNum === BG_SPRITE)?.blend ?? 0) / 100);
-    out.push(this.overlay(60, this.textures.shade, this.selected === 'rescueblade' ? HALF : 0, 0, HALF, STAGE_H, 45 * fade));
+    // Twice as wide as a half, reaching past the stage edge: on a widened screen the
+    // dimmed half runs all the way to the side.
+    out.push(this.overlay(60, this.textures.shade, this.selected === 'rescueblade' ? HALF : -HALF, 0, STAGE_W, STAGE_H, 45 * fade));
     out.push(this.overlay(61, this.textures.line, HALF - 1, 0, 2, STAGE_H, 70 * fade));
     return out;
   }
