@@ -11,6 +11,9 @@ import { ringBounds } from '../../engine/runtime/WideView.ts';
  * pulled back by one and pushed again by the other, so it stays where it is. With
  * if/else it jumped between x and x - loopWidth every tick and flashed on screen.
  */
+/** Stage px of soft edge added above a near sea tile (HD only). */
+export const NEAR_SEA_FEATHER_PX = 6;
+
 /**
  * The movie used puppet sound channels 1-4. Channel 5 is ours: the helicopter's hit
  * sound (CopterHit) played on channel 3, so the hose, refuelling or a points jingle on
@@ -782,6 +785,9 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         { x: lingoInteger(xL + (xL - 256)), y: 330 },
       ];
       sp.member = tileMember(thisTileID, g.gSeaFrame, false);
+      // The swell (level 5: 15 px) lifts the near sea over the far row, and the near
+      // tile's top edge cut straight across it like a flat-topped wave. Soften it.
+      sp.featherTopPx = thisTileID === 0 ? NEAR_SEA_FEATHER_PX : 0;
       scenerySprite.member = sceneryMemberFor(sceneryID);
       scenerySprite.locH = sp.locH;
       if (thisPickup) {
