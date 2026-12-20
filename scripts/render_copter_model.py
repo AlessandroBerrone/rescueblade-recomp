@@ -35,6 +35,7 @@ from pathlib import Path
 
 import bpy  # noqa: E402  (bpy must load before bmesh)
 import bmesh  # noqa: E402
+import mathutils  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GAMES = ("rescueblade", "bermuda")
@@ -120,6 +121,14 @@ def add_blades(z: float, radius: float):
     return rotor_blades.add_rotor("rotor", (0, 0, z), radius, 4, clockwise=True)
 
 
+def add_fenestron():
+    """The HH-65 model paints its fenestron as a flat dark disc (radius 0.109 at y 1.32, z 0) with
+    no blades, so its tail fan could not turn: give it eleven blades that the render loop turns."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import rotor_blades
+    return rotor_blades.add_fenestron("tail_rotor", (0.0065, 1.32, 0.0), 0.042, 0.1, 11, chord=0.014, depth=0.019)
+
+
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser()
@@ -160,6 +169,7 @@ def main() -> None:
     bottom_z, top_z = min(p.z for p in pts), max(p.z for p in pts)
     if rotor is None:
         rotor = add_blades(z=top_z - 0.07, radius=1.18)
+        add_fenestron()
 
     # Scale from the original body length; pivot where the original body box puts the reg point.
     units_per_px = (tail_y - nose_y) / (ORIG_TAIL_X - ORIG_NOSE_X)
@@ -207,6 +217,12 @@ def main() -> None:
     el = math.radians(CAM_ELEVATION_DEG)
     sc.camera = cam_ob
 
+    # An object named "tail_rotor" (the AW139's, or the HH-65's fenestron fan split off above)
+    # turns about its own z axis between the two rotor poses; "blades" is its blade count.
+    tail = bpy.data.objects.get("tail_rotor")
+    tail_base = tail.matrix_basis.copy() if tail is not None else None
+    tail_blades = int(tail.get("blades", 4)) if tail is not None else 4
+
     members = args.frames or list(range(1, 2 * HEADINGS + 1))
     outs = []
     for member in members:
@@ -219,6 +235,9 @@ def main() -> None:
         cam_ob.rotation_euler = (math.pi / 2 - el, 0, az + math.pi / 2)
         sun_ob.rotation_euler = (math.radians(40), 0, az + math.pi / 2 - math.radians(25))
         rotor.rotation_euler = (0, 0, math.radians(20 + pose * (36 if args.skin else 45)))
+        if tail is not None:
+            # half a blade spacing on the second pose, so the tail rotor turns as well
+            tail.matrix_basis = tail_base @ mathutils.Matrix.Rotation(pose * math.pi / tail_blades, 4, "Z")
         name = next((ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps").glob(f"3_{member:03d}__*.png")).stem
         out = Path(args.preview) / f"{name}.png" if args.preview else Path("/tmp") / f"copter_{name}.png"
         sc.render.filepath = str(out)
