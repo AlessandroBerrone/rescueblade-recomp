@@ -36,7 +36,15 @@ export class GameShell {
   private readonly bundles = new Map<GameId, LoadedGameBundle>();
   private runtime: MovieRuntime | null = null;
   private activeGame: GameId = 'rescueblade';
-  private loading = false;
+  private loadingNow = false;
+  /** True while a game's files load; the stage shows a "Caricamento" veil meanwhile. */
+  private get loading(): boolean {
+    return this.loadingNow;
+  }
+  private set loading(on: boolean) {
+    this.loadingNow = on;
+    this.stageWrap?.classList.toggle('is-loading', on);
+  }
   private hdHud = true;
   private hdGraphics = readGraphicsPref();
   private screenMode = readScreenMode(wantsTouchControls());
@@ -77,7 +85,7 @@ export class GameShell {
             <h1>RescueBlade Recomp</h1>
             <span id="gs-status" class="badge">Caricamento...</span>
           </div>
-          <div class="stage-box"><canvas id="stage-canvas" width="512" height="330"></canvas></div>
+          <div class="stage-box"><canvas id="stage-canvas" width="512" height="330"></canvas><div class="loading-veil" aria-live="polite"><span class="loading-spinner"></span>Caricamento…</div></div>
           <div id="gs-options" class="row options-row" style="margin-top:10px;flex-wrap:wrap">
             <button id="gs-controls" type="button">Controlli: Simplified</button>
             <button id="gs-menu" type="button">Menu</button>
