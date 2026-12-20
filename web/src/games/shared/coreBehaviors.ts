@@ -3,6 +3,7 @@ import type { Quad2D } from '../../engine/render/types.ts';
 import { lingoInteger, MENU_FOCUS_BACK } from '../../engine/runtime/MovieGlobals.ts';
 import { effectiveLockOut, setUnlockAll } from '../../engine/runtime/LevelUnlock.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
+import { memberKey } from '../../engine/assets/AssetLoader.ts';
 
 /**
  * Loops a world x the way every Lingo script does: two `if`s in a row, not if/else.
@@ -789,6 +790,14 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
       // tile's top edge cut straight across it like a flat-topped wave. Soften it.
       sp.featherTopPx = thisTileID === 0 ? NEAR_SEA_FEATHER_PX : 0;
       scenerySprite.member = sceneryMemberFor(sceneryID);
+      // The scenery channel is unstretched, so Director draws each new member at its own
+      // size. Its 128x100 score rect squashed the taller art (level 6 cooling towers are
+      // 160 px, HQ 200), leaving the survivors that stand on top floating in the air.
+      const bmp = ctx.bundle.membersByKey.get(memberKey(scenerySprite.castLib, scenerySprite.member))?.bitmap;
+      if (bmp) {
+        scenerySprite.width = bmp.width;
+        scenerySprite.height = bmp.height;
+      }
       scenerySprite.locH = sp.locH;
       if (thisPickup) {
         if (thisPickup.vars.pickupID === 'COCONUTS') {
