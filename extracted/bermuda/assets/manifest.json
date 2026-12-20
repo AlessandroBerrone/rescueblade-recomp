@@ -1966,7 +1966,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_023__SANDQU_1.png"
     },
@@ -3483,7 +3483,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_064__HELIPA_1.png"
     },
@@ -3520,7 +3520,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_065__HELIPA_1.png"
     },
@@ -3557,7 +3557,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_066__HQFRON_1.png"
     },
@@ -3594,7 +3594,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_067__HQFRON_1.png"
     },
@@ -3631,7 +3631,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_068__UNDERS_1.png"
     },
@@ -4334,7 +4334,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_089__TORNAD_1.png"
     },
@@ -4371,7 +4371,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_090__TORNAD_2.png"
     },
@@ -4408,7 +4408,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_091__TORNAD_3.png"
     },
@@ -4445,7 +4445,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_092__TORNAD_4.png"
     },
@@ -4482,7 +4482,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_093__TO0B54_1.png"
     },
@@ -4519,7 +4519,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_094__TO1B58_1.png"
     },
@@ -4556,7 +4556,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_095__TO1B5C_1.png"
     },
@@ -4593,7 +4593,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_096__TO1B50_1.png"
     },
@@ -4630,7 +4630,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_097__TO1B54_1.png"
     },
@@ -4667,7 +4667,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_098__TO2B58_1.png"
     },
@@ -4704,7 +4704,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_099__TOFE54_1.png"
     },
@@ -4741,7 +4741,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_100__TO0F58_1.png"
     },
@@ -4778,7 +4778,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_101__TO0F5C_1.png"
     },
@@ -4815,7 +4815,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_102__TO0F50_1.png"
     },
@@ -4852,7 +4852,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_103__TO0F54_1.png"
     },
@@ -4889,7 +4889,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_104__TO1F58_1.png"
     },
@@ -4926,7 +4926,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_105__TO1F5C_1.png"
     },
@@ -4963,7 +4963,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_106__TO1F50_1.png"
     },
@@ -5000,7 +5000,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_107__TO1F54_1.png"
     },
@@ -5037,7 +5037,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -2,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_108__TO2F58_1.png"
     },
@@ -6664,7 +6664,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_044__BLUESK_1.png"
     },
@@ -6701,7 +6701,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_045__unnamed.png"
     },
@@ -6738,7 +6738,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_046__unnamed.png"
     },
@@ -6811,7 +6811,7 @@
         "bpp": 32,
         "flags": 96,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_048__unnamed.png"
     },
@@ -7255,7 +7255,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_060__unnamed.png"
     },
@@ -7366,7 +7366,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_063__unnamed.png"
     },
@@ -7440,7 +7440,7 @@
         "bpp": 32,
         "flags": 32,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_068__unnamed.png"
     },
@@ -7624,7 +7624,7 @@
         "bpp": 32,
         "flags": 65,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_073__Smoke.png"
     },
@@ -8142,7 +8142,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_087__COPTER_1.png"
     },
@@ -8281,7 +8281,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_089__COPTER_2.png"
     },
@@ -8592,7 +8592,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_094__DarkSkyDrop_1.png"
     },
@@ -10225,7 +10225,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_125__unnamed.png"
     },
@@ -10262,7 +10262,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_126__HOSEPL_2.png"
     },
@@ -10299,7 +10299,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_127__unnamed.png"
     },
@@ -10872,7 +10872,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_142__TRANSF_2.png"
     },
@@ -10909,7 +10909,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_143__TRANSF_1.png"
     },
@@ -11224,7 +11224,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_153__UNDERW_1.png"
     },
@@ -12476,7 +12476,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_183__unnamed.png"
     },
@@ -12513,7 +12513,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_184__unnamed.png"
     },
@@ -12550,7 +12550,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_185__unnamed.png"
     },
@@ -12661,7 +12661,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_188__unnamed.png"
     },
@@ -12698,7 +12698,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_189__unnamed.png"
     },
@@ -12735,7 +12735,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_190__unnamed.png"
     },
@@ -13142,7 +13142,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_201__unnamed.png"
     },
@@ -13362,7 +13362,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_207__unnamed.png"
     },
@@ -13637,7 +13637,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_217__TORNAD_1.png"
     },
@@ -13711,7 +13711,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_219__UFO_LA_3.png"
     },
@@ -17336,7 +17336,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_317__unnamed.png"
     },
@@ -17410,7 +17410,7 @@
         "bpp": 32,
         "flags": 32,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_319__unnamed.png"
     },
@@ -17817,7 +17817,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_330__BODZIL_1.png"
     },
@@ -17854,7 +17854,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_331__BODZIL_2.png"
     },
@@ -17891,7 +17891,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_332__BODZIL_3.png"
     },
@@ -17928,7 +17928,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_333__BODZIL_4.png"
     },
@@ -17965,7 +17965,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_334__BO5D22_1.png"
     },
@@ -18002,7 +18002,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_335__BO5D26_1.png"
     },
@@ -18039,7 +18039,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_336__BO6D2A_1.png"
     },
@@ -18076,7 +18076,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_337__BO6D2E_1.png"
     },
@@ -18113,7 +18113,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_338__BO6D22_1.png"
     },
@@ -18150,7 +18150,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_339__BO413E_1.png"
     },
@@ -19223,7 +19223,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_368__unnamed.png"
     },
@@ -19260,7 +19260,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_369__unnamed.png"
     },
@@ -19667,7 +19667,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_380__unnamed.png"
     },
