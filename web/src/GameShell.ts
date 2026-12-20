@@ -87,6 +87,7 @@ export class GameShell {
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
             <button id="gs-smooth" type="button" title="Fluido: disegna il movimento anche tra un fotogramma e l'altro del gioco (30 al secondo), più morbido sugli schermi a 60 Hz e oltre">Movimento: Fluido</button>
+            <button id="gs-touch-layout" type="button" title="Trascina stick e pulsanti a schermo dove ti sono comodi e scegli la loro dimensione">Sposta controlli</button>
             <button id="gs-wide" type="button" title="A schermo intero mostra più scena ai lati, senza deformare: 16:9 fino al 16:9, Pieno anche schermi più larghi (telefoni 20:9, monitor 21:9), Originale con le bande nere">Schermo: 16:9</button>
             <button id="gs-home" type="button" title="Torna alla schermata iniziale per scegliere il gioco">Cambia gioco</button>
             <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
@@ -163,6 +164,19 @@ export class GameShell {
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) this.touchControls?.releaseAll();
       });
+      root.querySelector('#gs-touch-layout')!.addEventListener('click', () => {
+        this.stageWrap.classList.remove('show-options');
+        this.touchControls?.startEditing();
+      });
+      // A controller hides the on-screen controls; any finger on the screen brings them back,
+      // also outside the game picture.
+      window.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.pointerType !== 'mouse') this.input.noteActiveDevice('touch');
+        },
+        { capture: true, passive: true },
+      );
     } else {
       // Desktop: the corner grip resizes the game window; the render resolution follows.
       this.resizer = new StageResizer(
