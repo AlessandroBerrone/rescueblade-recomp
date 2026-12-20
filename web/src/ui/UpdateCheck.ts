@@ -47,7 +47,10 @@ function showBanner(): void {
   const reload = document.createElement('button');
   reload.type = 'button';
   reload.textContent = 'Aggiorna';
-  reload.addEventListener('click', () => window.location.reload());
+  reload.addEventListener('click', () => {
+    reload.disabled = true;
+    void applyUpdate();
+  });
   const later = document.createElement('button');
   later.type = 'button';
   later.className = 'update-banner-later';
@@ -56,4 +59,33 @@ function showBanner(): void {
   later.addEventListener('click', () => bar.remove());
   bar.append(text, reload, later);
   document.body.append(bar);
+}
+
+/**
+ * Lets the new service worker take over (it waits otherwise, see public/sw.js), then
+ * reloads into the new version.
+ */
+async function applyUpdate(): Promise<void> {
+  const sw = navigator.serviceWorker;
+  const reg = await sw?.getRegistration().catch(() => undefined);
+  if (!sw || !reg) {
+    window.location.reload();
+    return;
+  }
+  if (!reg.waiting && !reg.installing) await reg.update().catch(() => {});
+  const worker = reg.waiting ?? reg.installing;
+  if (!worker) {
+    window.location.reload();
+    return;
+  }
+  sw.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+  // Still installing: it is told once it is ready.
+  if (worker.state === 'installed') worker.postMessage('skip-waiting');
+  else {
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') worker.postMessage('skip-waiting');
+    });
+  }
+  // Whatever happens, do not leave the player on a dead button.
+  window.setTimeout(() => window.location.reload(), 8000);
 }
