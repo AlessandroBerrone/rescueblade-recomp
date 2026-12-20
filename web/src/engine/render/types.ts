@@ -45,6 +45,11 @@ export interface RenderSprite {
   /** Colour keyed out by Background Transparent / Matte ink (RGB 0..255). Defaults to white. */
   readonly keyColor?: readonly [number, number, number];
   readonly quad: Quad2D | null;
+  /**
+   * Quads only, HD art only: extends the quad's top edge up by this many stage px and
+   * fades it in over that strip, so the edge blends into what lies above it.
+   */
+  readonly featherTopPx?: number;
   readonly visible?: boolean;
   /** Heads-up display: kept in its own proportions, pinned to its screen edge, when the picture is widened. */
   readonly hud?: boolean;

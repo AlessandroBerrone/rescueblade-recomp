@@ -657,6 +657,7 @@ export class MovieRuntime implements MovieRuntimeContext {
         ink: mem?.type === 15 && (sp.ink === DIRECTOR_INK.BG_TRANSPARENT || sp.ink === DIRECTOR_INK.MATTE) ? DIRECTOR_INK.COPY : sp.ink,
         keyColor: sp.bgColor,
         quad: pose ? pose.quad : sp.quad,
+        featherTopPx: sp.featherTopPx,
         visible: sp.visible,
         hud: isHudMember(this.bundle.gameId, sp.castLib, sp.member),
       });
