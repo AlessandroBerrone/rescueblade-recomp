@@ -3,6 +3,7 @@ import { ALL_ACTIONS, type ActionId, type InputManager, type InputState } from '
 import {
   applyTextureModes,
   loadGameAssets,
+  loadCopterSkin,
   loadHdBitmaps,
   type GameId,
   type LoadedGameBundle,
@@ -22,6 +23,7 @@ import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
 import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPrefs.ts';
+import { copterLabel, nextCopter, readCopter, writeCopter, type CopterId } from './ui/CopterPrefs.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
@@ -74,7 +76,13 @@ export class GameShell {
   private menuBack: MenuBackButton | null = null;
   private pauseMenu: PauseMenu | null = null;
   private fxTextures: FxTextures | null = null;
-  private readonly music: PauseSettings = { levelMusic: readLevelMusic(), musicVolume: readMusicVolume() };
+  /** Pause-menu settings: the music, and the helicopter the player flies. */
+  private readonly music: PauseSettings = {
+    levelMusic: readLevelMusic(),
+    musicVolume: readMusicVolume(),
+    copter: readCopter(),
+  };
+  private copterBtn!: HTMLButtonElement;
   private wasPaused = false;
 
   /** `initialGame` null: open on the split title screen. */
@@ -93,6 +101,7 @@ export class GameShell {
             <button id="gs-menu" type="button">Menu</button>
             <button id="gs-unlock" type="button" aria-pressed="false" title="Apre tutti i livelli nel menu senza toccare i progressi salvati (R+I+X lo attiva)">Livelli: Progressi</button>
             <button id="gs-gfx" type="button" title="Grafica originale o ridisegnata in alta risoluzione (tasto G)">Grafica: HD</button>
+            <button id="gs-copter" type="button" title="L'elicottero che piloti: HH-65 della Guardia Costiera (originale) o AW139 dell'Elisoccorso 118 Piemonte (anche dal menu di pausa)">Elicottero: HH-65</button>
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
@@ -199,6 +208,14 @@ export class GameShell {
 
     this.gfxBtn = root.querySelector<HTMLButtonElement>('#gs-gfx')!;
     this.updateGraphicsButton();
+    this.copterBtn = root.querySelector<HTMLButtonElement>('#gs-copter')!;
+    this.updateCopterButton();
+    this.copterBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.copterBtn.blur(); // keep Space/Enter going to the game, not to this button
+      this.music.copter = nextCopter(this.copter);
+      void this.setCopter(this.music.copter);
+    });
 
     this.sound.setMusicVolume(this.music.musicVolume / 100);
     // No music or effects while the app sits in the background.
@@ -463,6 +480,7 @@ export class GameShell {
       this.statusEl.textContent = 'Carico la grafica HD...';
       await loadHdBitmaps(bundle, this.renderer);
     }
+    if (this.copter !== 'hh65') await loadCopterSkin(bundle, this.renderer, this.copter);
     applyTextureModes(bundle, this.textureModes());
     return bundle;
   }
@@ -552,7 +570,27 @@ export class GameShell {
   }
 
   private textureModes() {
-    return { hdHud: this.hdHud, hdGraphics: this.hdGraphics };
+    return { hdHud: this.hdHud, hdGraphics: this.hdGraphics, copter: this.copter === 'hh65' ? undefined : this.copter };
+  }
+
+  private get copter(): CopterId {
+    return this.savedMusic.copter ?? 'hh65';
+  }
+
+  private updateCopterButton(): void {
+    this.copterBtn.textContent = `Elicottero: ${copterLabel(this.copter)}`;
+  }
+
+  /** Swaps the player helicopter's frames in every loaded game (loading them once) and saves the choice. */
+  private async setCopter(id: CopterId): Promise<void> {
+    this.savedMusic = { ...this.savedMusic, copter: id };
+    writeCopter(id);
+    this.updateCopterButton();
+    if (id !== 'hh65') {
+      await Promise.all([...this.bundles.values()].map((b) => loadCopterSkin(b, this.renderer, id)));
+    }
+    if (this.copter !== id) return;
+    for (const bundle of this.bundles.values()) applyTextureModes(bundle, this.textureModes());
   }
 
   private toggleGraphics(): void {
@@ -603,6 +641,10 @@ export class GameShell {
   private savedMusic: PauseSettings = { ...this.music };
 
   private applyMusicSettings(s: PauseSettings): void {
+    if (s.copter && s.copter !== this.copter) {
+      void this.setCopter(s.copter);
+      return;
+    }
     saveMusicSettings(this.savedMusic, s);
     this.savedMusic = { ...s };
     this.sound.setMusicVolume(s.musicVolume / 100);

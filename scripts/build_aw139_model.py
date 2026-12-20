@@ -1,0 +1,421 @@
+"""Builds a 3D model of the AgustaWestland AW139 in the yellow and red livery of the
+Piedmont air ambulance (Elisoccorso 118 Piemonte), for scripts/render_copter_model.py.
+
+No free model of the AW139 was available, so the model is built here from the
+manufacturer's three-view drawing (overall length 16.66 m, fuselage 13.77 m, main rotor
+13.80 m, height 4.98 m): the fuselage, engine cowling and tail boom are lofted from
+cross-sections traced off the side and top views, and the livery (yellow body, red belly,
+red cheat line from the nose to the tail, red rotor fairing and fin cap, red-framed
+windows) is painted by a shader in the model's own coordinates.
+
+Model axes match the HH-65 model the render script was written for: nose towards -y,
+z up, left (port) side towards +x, metres, ground at z = 0. The main rotor is an empty
+named "rotor" with the blades as children, so the render script turns it between the two
+rotor poses and leaves it out of the body's framing.
+
+Needs: pip install bpy
+Run:  python scripts/build_aw139_model.py out/aw139.blend
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import bpy
+import numpy as np
+
+# Traced from the three-view drawing: u = metres aft of the nose, z = metres above ground.
+BODY_TOP = [(0, .86), (.1, 1.0), (.34, 1.06), (.71, 1.22), (.96, 1.32), (1.25, 1.42), (1.57, 1.69),
+            (1.81, 1.94), (2.06, 2.11), (2.43, 2.23), (2.92, 2.28), (6.35, 2.28), (7.57, 2.33),
+            (8.43, 2.42), (10.0, 2.44), (11.5, 2.43), (12.5, 2.40), (13.45, 2.36), (13.75, 2.31)]
+BODY_BOTTOM = [(0, .86), (.1, .69), (.34, .56), (.71, .52), (1.08, .49), (6.35, .49), (6.84, .59),
+               (7.57, .86), (8.43, 1.15), (9.29, 1.37), (10.27, 1.62), (11.25, 1.86), (12.23, 2.05),
+               (13.75, 2.2)]
+BODY_HALF_WIDTH = [(0, 0), (.2, .3), (.45, .5), (.85, .7), (1.4, .88), (2.0, .98), (2.6, 1.03),
+                   (3.5, 1.05), (6.3, 1.03), (7.1, .9), (7.8, .68), (8.4, .52), (10, .36),
+                   (11.7, .25), (13.0, .18), (13.75, .12)]
+# Squareness of the cross-section (2 = ellipse) and how much the roof rounds in.
+BODY_SHAPE = [(0, 2.2), (1.2, 2.6), (2.5, 3.2), (6.4, 3.2), (8.4, 2.3), (13.75, 2.2)]
+BODY_ROOF_TAPER = [(0, .1), (2.5, .28), (6.4, .28), (8.4, .1), (13.75, .05)]
+
+COWL_TOP = [(2.67, 2.2), (2.9, 2.5), (3.4, 2.79), (3.9, 2.94), (6.35, 2.97), (7.1, 2.87), (7.8, 2.67),
+            (8.4, 2.5), (8.6, 2.42)]
+COWL_HALF_WIDTH = [(2.67, .15), (3.0, .5), (4.0, .68), (6.0, .7), (7.0, .64), (8.0, .45), (8.6, .2)]
+COWL_BOTTOM = 2.05
+
+MAST_U, HUB_Z = 4.63, 3.58
+ROTOR_RADIUS, BLADE_CHORD = 6.9, 0.55
+TAIL_ROTOR = (13.0, 3.77, 1.35)  # u, z, radius
+
+# Livery: the red cheat line's centre along the fuselage, and the red belly below it.
+STRIPE = [(0, .72), (1.0, .9), (2.5, 1.0), (5.4, 1.02), (7.2, 1.4), (9.0, 1.75), (11.0, 2.05),
+          (13.75, 2.27)]
+STRIPE_HALF = 0.065
+BELLY_GAP = 0.17
+
+YELLOW = (0.82, 0.44, 0.004, 1)
+RED = (0.5, 0.012, 0.008, 1)
+# Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
+DOORS = [(2.1, 2.86, 0.62, 2.1), (4.18, 5.62, 0.62, 2.12)]
+LINE = 0.009
+
+
+def interp(table, u, smooth=0.12):
+    xs, ys = zip(*table)
+    return float(np.mean([np.interp(u + d, xs, ys) for d in np.linspace(-smooth, smooth, 7)]))
+
+
+def section(u, top, bottom, half_w, n, k, segs):
+    c, h = (top + bottom) / 2, max((top - bottom) / 2, 1e-4)
+    pts = []
+    for i in range(segs):
+        t = 2 * math.pi * i / segs
+        cs, sn = math.cos(t), math.sin(t)
+        py = math.copysign(abs(cs) ** (2 / n), cs)
+        pz = math.copysign(abs(sn) ** (2 / n), sn)
+        x = half_w * py * (1 - k * max(pz, 0) ** 2)
+        pts.append((x, u, c + h * pz))
+    return pts
+
+
+def body_x(u, z):
+    """Half-width of the fuselage skin at station u and height z (0 outside it)."""
+    top, bottom = interp(BODY_TOP, u), interp(BODY_BOTTOM, u)
+    n, k, w = interp(BODY_SHAPE, u), interp(BODY_ROOF_TAPER, u), interp(BODY_HALF_WIDTH, u)
+    c, h = (top + bottom) / 2, (top - bottom) / 2
+    pz = (z - c) / h
+    if abs(pz) >= 1:
+        return 0.0
+    return w * (1 - abs(pz) ** n) ** (1 / n) * (1 - k * max(pz, 0) ** 2)
+
+
+def mesh_object(name, verts, faces, mat, smooth=True, parent=None):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    if smooth:
+        me.shade_smooth()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    ob.data.materials.append(mat)
+    if parent:
+        ob.parent = parent
+    return ob
+
+
+def loft(name, us, prof, mat, segs=72):
+    verts, faces = [], []
+    for u in us:
+        verts += section(u, *prof(u), segs)
+    rows = len(us)
+    for r in range(rows - 1):
+        for i in range(segs):
+            a, b = r * segs + i, r * segs + (i + 1) % segs
+            faces.append((a, b, b + segs, a + segs))
+    for r, flip in ((0, True), (rows - 1, False)):
+        ring = [r * segs + i for i in range(segs)]
+        faces.append(tuple(reversed(ring)) if flip else tuple(ring))
+    return mesh_object(name, verts, faces, mat)
+
+
+def material(name, color, rough=0.35, alpha=1.0, metal=0.0, coat=0.3):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = color
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Metallic"].default_value = metal
+    p.inputs["Alpha"].default_value = alpha
+    if "Coat Weight" in p.inputs:
+        p.inputs["Coat Weight"].default_value = coat
+    return m
+
+
+def livery_material(ref):
+    """Yellow paint with the red belly, cheat line, rotor fairing, fin cap and stabiliser tips,
+    worked out from the position in the model (object coordinates of the fuselage)."""
+    m = material("livery", YELLOW, rough=0.32, coat=0.4)
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    p = N["Principled BSDF"]
+    tc = N.new("ShaderNodeTexCoord")
+    tc.object = ref
+    sep = N.new("ShaderNodeSeparateXYZ")
+    L.new(tc.outputs["Object"], sep.inputs[0])
+    x, u, z = sep.outputs
+
+    def math_node(op, a, b=None):
+        n = N.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    # stripe centre: a float curve over u / 14, scaled by 5
+    un = math_node("DIVIDE", u, 14.0)
+    fc = N.new("ShaderNodeFloatCurve")
+    curve = fc.mapping.curves[0]
+    pts = [(su / 14, sz / 5) for su, sz in STRIPE]
+    curve.points[0].location = pts[0]
+    curve.points[1].location = pts[-1]
+    for pt in pts[1:-1]:
+        curve.points.new(*pt)
+    fc.mapping.update()
+    L.new(un, fc.inputs["Value"])
+    s = math_node("MULTIPLY", fc.outputs[0], 5.0)
+    d = math_node("SUBTRACT", z, s)
+    stripe = math_node("LESS_THAN", math_node("ABSOLUTE", d), STRIPE_HALF)
+    belly = math_node("LESS_THAN", d, -BELLY_GAP)
+    # rotor fairing on the cowling, fin cap, stabiliser tips
+    hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, 2.78),
+                    math_node("MULTIPLY", math_node("GREATER_THAN", u, 3.5), math_node("LESS_THAN", u, 5.75)))
+    fin = math_node("MULTIPLY", math_node("GREATER_THAN", z, 3.3), math_node("GREATER_THAN", u, 11.0))
+    tips = math_node("MULTIPLY", math_node("GREATER_THAN", math_node("ABSOLUTE", x), 1.55),
+                     math_node("GREATER_THAN", u, 11.0))
+    red = math_node("MAXIMUM", math_node("MAXIMUM", stripe, belly), math_node("MAXIMUM", hat,
+                    math_node("MAXIMUM", fin, tips)))
+    mix = N.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    L.new(red, mix.inputs["Factor"])
+    mix.inputs["A"].default_value = YELLOW
+    mix.inputs["B"].default_value = RED
+    # thin dark panel lines round the doors, on the fuselage sides only
+    side = math_node("GREATER_THAN", math_node("ABSOLUTE", x), 0.55)
+    lines = None
+    for u0, u1, z0, z1 in DOORS:
+        inside = math_node("MULTIPLY", math_node("MULTIPLY", math_node("GREATER_THAN", u, u0 - LINE),
+                                                 math_node("LESS_THAN", u, u1 + LINE)),
+                           math_node("MULTIPLY", math_node("GREATER_THAN", z, z0 - LINE),
+                                     math_node("LESS_THAN", z, z1 + LINE)))
+        core = math_node("MULTIPLY", math_node("MULTIPLY", math_node("GREATER_THAN", u, u0 + LINE),
+                                               math_node("LESS_THAN", u, u1 - LINE)),
+                         math_node("MULTIPLY", math_node("GREATER_THAN", z, z0 + LINE),
+                                   math_node("LESS_THAN", z, z1 - LINE)))
+        edge = math_node("SUBTRACT", inside, core)
+        lines = edge if lines is None else math_node("MAXIMUM", lines, edge)
+    shade = N.new("ShaderNodeMix")
+    shade.data_type = "RGBA"
+    shade.blend_type = "MULTIPLY"
+    L.new(math_node("MULTIPLY", math_node("MULTIPLY", lines, side), 0.75), shade.inputs["Factor"])
+    L.new(mix.outputs["Result"], shade.inputs["A"])
+    shade.inputs["B"].default_value = (0.15, 0.15, 0.15, 1)
+    L.new(shade.outputs["Result"], p.inputs["Base Color"])
+    return m
+
+
+def resample(outline, step=0.03):
+    out = []
+    for (u0, z0), (u1, z1) in zip(outline, outline[1:] + outline[:1]):
+        k = max(1, int(math.hypot(u1 - u0, z1 - z0) / step))
+        out += [(u0 + (u1 - u0) * i / k, z0 + (z1 - z0) * i / k) for i in range(k)]
+    return out
+
+
+def side_patch(name, outline, mat, offset, side, parent, rings=8):
+    """A patch lying on the fuselage skin: outline is a convex list of (u, z)."""
+    outline = resample(outline)
+    cu = sum(p[0] for p in outline) / len(outline)
+    cz = sum(p[1] for p in outline) / len(outline)
+    verts = [(side * (body_x(cu, cz) + offset), cu, cz)]
+    for r in range(1, rings + 1):
+        f = r / rings
+        for (pu, pz) in outline:
+            u, z = cu + (pu - cu) * f, cz + (pz - cz) * f
+            verts.append((side * (body_x(u, z) + offset), u, z))
+    n = len(outline)
+    faces = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]
+    for r in range(rings - 1):
+        a0, b0 = 1 + r * n, 1 + (r + 1) * n
+        faces += [(a0 + i, b0 + i, b0 + (i + 1) % n, a0 + (i + 1) % n) for i in range(n)]
+    if side < 0:
+        faces = [tuple(reversed(f)) for f in faces]
+    return mesh_object(name, verts, faces, mat, parent=parent)
+
+
+def rounded_rect(u0, u1, z0, z1, r, slant=0.0, steps=5):
+    pts = []
+    corners = [(u1 - r, z0 + r, -90), (u1 - r, z1 - r, 0), (u0 + r + slant, z1 - r, 90), (u0 + r, z0 + r, 180)]
+    for cu, cz, a0 in corners:
+        for s in range(steps + 1):
+            a = math.radians(a0 + 90 * s / steps)
+            pts.append((cu + r * math.cos(a), cz + r * math.sin(a)))
+    return pts
+
+
+def windscreen(mat, parent):
+    """Dark glass over the cockpit: the upper part of the nose between u 1.28 and 2.2."""
+    segs, rows = 240, 90
+    verts, keep = [], []
+    us = np.linspace(1.22, 2.25, rows)
+    for u in us:
+        top, bottom = interp(BODY_TOP, u), interp(BODY_BOTTOM, u)
+        prof = (top + 0.012, bottom - 0.012, interp(BODY_HALF_WIDTH, u) + 0.012,
+                interp(BODY_SHAPE, u), interp(BODY_ROOF_TAPER, u))
+        verts += section(u, *prof, segs)
+    faces = []
+    for r in range(rows - 1):
+        for i in range(segs // 2):
+            idx = [r * segs + i, r * segs + i + 1, (r + 1) * segs + i + 1, (r + 1) * segs + i]
+            ok = True
+            for j in idx:
+                x, u, z = verts[j]
+                pz = abs(x) / max(interp(BODY_HALF_WIDTH, u), 1e-3)
+                if not (u >= 1.26 and u <= 2.2 and z >= 1.12 + 0.36 * (2.2 - u) and abs(x) > 0.025):
+                    ok = False
+            if ok:
+                faces.append(tuple(reversed(idx)))
+    return mesh_object("windscreen", verts, faces, mat, parent=parent)
+
+
+def box(name, center, size, mat, parent, rot=(0, 0, 0), bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(location=center, rotation=rot)
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.scale = (size[0] / 2, size[1] / 2, size[2] / 2)
+    ob.data.materials.append(mat)
+    if bevel:
+        mod = ob.modifiers.new("bevel", "BEVEL")
+        mod.width = bevel
+        mod.segments = 3
+    ob.parent = parent
+    return ob
+
+
+def cylinder(name, center, radius, depth, mat, parent, rot=(0, 0, 0), verts=32):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=center, rotation=rot)
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    ob.parent = parent
+    return ob
+
+
+def fin(mat, parent):
+    outline = [(11.4, 2.4), (12.23, 2.97), (12.72, 3.5), (12.92, 3.72), (13.7, 3.72), (13.78, 3.55),
+               (13.21, 2.72), (13.05, 2.3), (13.4, 2.05), (12.6, 2.1)]
+    n = len(outline)
+    verts = []
+    for side in (1, -1):
+        for u, z in outline:
+            half = 0.13 - 0.06 * (z - 2.1) / 1.6
+            verts.append((side * half, u, z))
+    faces = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
+    faces += [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
+    ob = mesh_object("fin", verts, [tuple(reversed(f)) for f in faces], mat, smooth=False, parent=parent)
+    mod = ob.modifiers.new("bevel", "BEVEL")
+    mod.width = 0.05
+    mod.segments = 3
+    return ob
+
+
+def build():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    root = bpy.data.objects.new("aw139", None)
+    bpy.context.collection.objects.link(root)
+
+    livery = livery_material(root)
+    glass = material("glass", (0.015, 0.02, 0.03, 1), rough=0.18, coat=0.3)
+    frame = material("frame", RED, rough=0.3)
+    dark = material("dark", (0.025, 0.025, 0.028, 1), rough=0.5)
+    metal = material("metal", (0.32, 0.33, 0.35, 1), rough=0.35, metal=0.6)
+    white = material("white", (0.85, 0.85, 0.85, 1), rough=0.4)
+    tyre = material("tyre", (0.02, 0.02, 0.02, 1), rough=0.8, coat=0)
+    blade = material("blade", (0.06, 0.06, 0.07, 1), rough=0.5, alpha=0.32)
+    tail_blade = material("tail_blade", (0.5, 0.48, 0.47, 1), rough=0.5, alpha=0.3)
+    for m in (blade, tail_blade):
+        m.blend_method = "BLEND" if hasattr(m, "blend_method") else None
+
+    def body_prof(u):
+        return (interp(BODY_TOP, u), interp(BODY_BOTTOM, u), interp(BODY_HALF_WIDTH, u),
+                interp(BODY_SHAPE, u), interp(BODY_ROOF_TAPER, u))
+
+    us = np.concatenate([np.linspace(0.005, 1.0, 30), np.linspace(1.03, 13.75, 160)])
+    loft("fuselage", us, body_prof, livery, segs=96).parent = root
+
+    def cowl_prof(u):
+        return (interp(COWL_TOP, u, 0.08), COWL_BOTTOM, interp(COWL_HALF_WIDTH, u, 0.08), 2.6, 0.3)
+
+    loft("cowling", np.linspace(2.67, 8.6, 90), cowl_prof, livery).parent = root
+
+    # Glass: windscreen, cockpit door windows, four cabin windows a side, each in a red frame.
+    windscreen(glass, root)
+    for side in (1, -1):
+        side_patch("door_window_frame", rounded_rect(2.16, 2.8, 1.16, 1.9, 0.07, slant=0.18), frame, 0.008, side, root)
+        side_patch("door_window", rounded_rect(2.2, 2.76, 1.2, 1.86, 0.05, slant=0.18), glass, 0.016, side, root)
+        for u0 in (2.95, 3.6, 4.27, 4.92):
+            side_patch("window_frame", rounded_rect(u0 - 0.05, u0 + 0.55, 1.17, 1.9, 0.15), frame, 0.008, side, root)
+            side_patch("window", rounded_rect(u0, u0 + 0.5, 1.22, 1.85, 0.12), glass, 0.016, side, root)
+        # 118 badge and the dark engine air grille
+        side_patch("badge_118", rounded_rect(5.62, 5.9, 1.08, 1.42, 0.02), white, 0.012, side, root)
+        g = 0.69
+        box("grille", (side * g, 6.25, 2.68), (0.04, 0.35, 0.45), dark, root)
+        # engine exhausts at the back of the cowling, pointing out and back
+        cylinder("exhaust", (side * 0.6, 7.55, 2.62), 0.16, 0.3, dark, root,
+                 rot=(0, math.radians(90), math.radians(side * -25)))
+        # sponsons with the main wheels and the snow skis
+        sp = loft("sponson", np.linspace(5.0, 7.0, 24),
+                  lambda u: (0.74 - 0.2 * ((u - 6) / 1.0) ** 2, 0.34 + 0.1 * ((u - 6) / 1.0) ** 2,
+                             0.3 * math.sqrt(max(1 - ((u - 6) / 1.02) ** 2, 0.02)), 2.4, 0.2), livery, segs=32)
+        sp.location.x = side * 1.1
+        sp.parent = root
+        cylinder("main_wheel", (side * 1.45, 6.05, 0.22), 0.22, 0.17, tyre, root, rot=(0, math.radians(90), 0))
+        cylinder("main_hub", (side * 1.45, 6.05, 0.22), 0.1, 0.19, metal, root, rot=(0, math.radians(90), 0))
+        box("main_leg", (side * 1.35, 6.05, 0.4), (0.08, 0.12, 0.4), metal, root)
+        box("main_ski", (side * 1.45, 6.1, 0.03), (0.38, 1.25, 0.05), white, root, bevel=0.02)
+        box("nose_ski", (side * 0.14, 1.75, 0.03), (0.26, 0.9, 0.05), white, root, bevel=0.02)
+        cylinder("nose_wheel", (side * 0.13, 1.72, 0.2), 0.19, 0.13, tyre, root, rot=(0, math.radians(90), 0))
+        # horizontal stabiliser with its end plates
+        box("stabiliser", (side * 1.12, 12.05, 2.18), (1.95, 0.55, 0.09), livery, root, bevel=0.03)
+        box("endplate", (side * 2.08, 12.12, 2.2), (0.06, 0.5, 0.45), livery, root, bevel=0.02)
+    box("nose_leg", (0, 1.72, 0.38), (0.08, 0.1, 0.36), metal, root)
+
+    # Rescue hoist on the right side above the cabin door.
+    cylinder("hoist", (-1.0, 3.35, 2.42), 0.16, 0.95, livery, root, rot=(math.radians(90), 0, 0))
+    box("hoist_arm", (-0.75, 3.35, 2.32), (0.5, 0.18, 0.12), metal, root)
+
+    fin(livery, root)
+    tu, tz, tr = TAIL_ROTOR
+    cylinder("tail_gearbox", (0.17, tu, tz), 0.14, 0.32, livery, root, rot=(0, math.radians(90), 0))
+    tail = bpy.data.objects.new("tail_rotor", None)
+    bpy.context.collection.objects.link(tail)
+    tail.location = (0.36, tu, tz)
+    tail.parent = root
+    for k in range(4):
+        a = k * math.pi / 2 + math.radians(30)
+        box("tail_blade", (0, math.cos(a) * tr / 2, math.sin(a) * tr / 2), (0.03, tr, 0.2), tail_blade, tail,
+            rot=(a, 0, 0))
+
+    # Mast, hub and the semi-transparent main blades (the render script turns "rotor").
+    cylinder("mast", (0, MAST_U, 3.2), 0.13, 0.7, metal, root)
+    cylinder("hub", (0, MAST_U, HUB_Z), 0.5, 0.14, metal, root, verts=40)
+    cylinder("hub_cap", (0, MAST_U, HUB_Z + 0.12), 0.22, 0.14, frame, root)
+    rotor = bpy.data.objects.new("rotor", None)
+    bpy.context.collection.objects.link(rotor)
+    rotor.location = (0, MAST_U, HUB_Z + 0.04)
+    rotor.parent = root
+    for k in range(5):
+        a = k * 2 * math.pi / 5
+        box("blade", (math.cos(a) * ROTOR_RADIUS / 2, math.sin(a) * ROTOR_RADIUS / 2, 0),
+            (ROTOR_RADIUS - 0.4, BLADE_CHORD, 0.05), blade, rotor, rot=(0, 0, a))
+    return root
+
+
+def main() -> None:
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    out = Path(argv[0] if argv else "aw139.blend").resolve()
+    build()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out))
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()
