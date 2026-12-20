@@ -4,6 +4,7 @@ import { InputManager } from './engine/InputManager.ts';
 import type { GameId } from './engine/assets/AssetLoader.ts';
 import { parseGameParam } from './ui/GamePicker.ts';
 import { startUpdateCheck } from './ui/UpdateCheck.ts';
+import { installBackButtonGuard } from './ui/BackButtonGuard.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 // No ?game= in the link: open on the split title screen and let the player pick there.
@@ -25,6 +26,7 @@ function startGame(gameId: GameId | null): void {
   const input = new InputManager({ deadzone: 0.15, stageWidth: 512, stageHeight: 330 });
   const shell = new GameShell(root, input, gameId);
   input.attachStageElement(shell.stageCanvas);
+  installBackButtonGuard(input);
 
   let lastTime = performance.now();
 
