@@ -44,6 +44,17 @@ TILE = 192  # input tile size; keeps memory flat on the 512x330 backgrounds
 # Tiny bitmaps that the score blows up far beyond their size (the tornado's beach ball is
 # 16x16 and reaches 128x100 on stage): run the model twice, for 16x.
 TWO_PASSES = {"bermuda": {"3_342__TORNAD_4"}}
+# Bitmaps whose art runs into the top edge, then gets stretched far taller on stage: the
+# cargo ship's spray (CRUMPU~1, 128x64, drawn up to 180 px tall in level 5) showed a flat,
+# cut-off top. Fade alpha in over this fraction of the height so it ends like spray does.
+FADE_TOP = {"3_115__CRUMPU_1": 0.35}
+
+
+def fade_top(img: Image.Image, frac: float) -> Image.Image:
+    a = np.asarray(img.convert("RGBA")).copy()
+    t = np.clip(np.arange(a.shape[0]) / (a.shape[0] * frac), 0, 1)
+    a[..., 3] = (a[..., 3] * (t * t * (3 - 2 * t))[:, None] + 0.5).astype(np.uint8)
+    return Image.fromarray(a, "RGBA")
 
 
 def fetch(name: str) -> Path:
@@ -178,6 +189,8 @@ def process(sess, src: Path, dst: Path, two_passes: bool = False) -> int:
         out = upscale_rgba(sess, img)
         if scale != 4:
             out = out.resize((w * scale, h * scale), Image.LANCZOS)
+    if src.stem in FADE_TOP:
+        out = fade_top(out, FADE_TOP[src.stem])
     dst.parent.mkdir(parents=True, exist_ok=True)
     out.save(dst, "WEBP", quality=WEBP_QUALITY, method=6, alpha_quality=100)
     return scale
