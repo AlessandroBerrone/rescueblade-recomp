@@ -22,6 +22,8 @@ CUFF_END = 0.2        # root cuff fairs into the full chord here
 TIP_START = 0.9       # the swept tip starts here
 YELLOW_FROM = 0.935   # painted tip
 LE_STRIP = 0.1        # leading-edge strip, fraction of the chord
+# The AW139's blades are white on top with two red bands before the yellow tip (r / R).
+AW139_TOP_BANDS = ((0.48, 0.58), (0.67, 0.77))
 TWIST_ROOT, TWIST_TIP = 6.0, -3.0   # degrees, about the quarter chord
 SPAN_STATIONS = 60
 PROFILE_POINTS = 14
@@ -43,11 +45,13 @@ def _mat(name, colour, alpha, metal=0.0, rough=0.45):
 
 def materials(alpha=0.55):
     """Blade paint, leading-edge strip, yellow tip, hub metal (semi-transparent like the
-    original spinning blades)."""
+    original spinning blades), and the white and red paint of a painted upper surface."""
     return (_mat("rotor_blade", (0.035, 0.035, 0.04, 1), alpha),
             _mat("rotor_le_strip", (0.42, 0.43, 0.45, 1), alpha, metal=0.8, rough=0.3),
             _mat("rotor_tip", (0.85, 0.55, 0.0, 1), min(1.0, alpha + 0.25)),
-            _mat("rotor_hub", (0.3, 0.31, 0.33, 1), 1.0, metal=0.7, rough=0.35))
+            _mat("rotor_hub", (0.3, 0.31, 0.33, 1), 1.0, metal=0.7, rough=0.35),
+            _mat("rotor_top_white", (0.8, 0.8, 0.8, 1), min(1.0, alpha + 0.15)),
+            _mat("rotor_top_red", (0.62, 0.015, 0.02, 1), min(1.0, alpha + 0.15)))
 
 
 def _profile():
@@ -82,7 +86,9 @@ def _station(r):
     return le, chord, thick, droop, twist
 
 
-def blade_mesh(name, radius, mats, clockwise=False):
+def blade_mesh(name, radius, mats, clockwise=False, top_bands=None):
+    """One blade along +x. With top_bands, the upper surface is white with red bands at those
+    (r0, r1) spans; otherwise the whole blade is dark."""
     prof = _profile()
     n = len(prof)
     verts, faces, face_mats = [], [], []
@@ -104,7 +110,16 @@ def blade_mesh(name, radius, mats, clockwise=False):
             a, b = s * n + i, s * n + (i + 1) % n
             faces.append((a, b, b + n, a + n))
             cx = (prof[i][0] + prof[(i + 1) % n][0]) / 2
-            face_mats.append(2 if r_mid > YELLOW_FROM else (1 if cx < LE_STRIP else 0))
+            upper = i < PROFILE_POINTS - 1
+            if r_mid > YELLOW_FROM:
+                mi = 2
+            elif cx < LE_STRIP:
+                mi = 1
+            elif upper and top_bands is not None:
+                mi = 5 if any(r0 <= r_mid < r1 for r0, r1 in top_bands) else 4
+            else:
+                mi = 0
+            face_mats.append(mi)
     # end caps
     faces.append(tuple(reversed(range(n))))
     face_mats.append(0)
@@ -115,7 +130,7 @@ def blade_mesh(name, radius, mats, clockwise=False):
         faces = [tuple(reversed(f)) for f in faces]
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
-    for m in mats[:3]:
+    for m in mats:  # index 3 (hub metal) unused on the blade; keeps 4 and 5 for the top paint
         me.materials.append(m)
     for poly, mi in zip(me.polygons, face_mats):
         poly.material_index = mi
@@ -123,7 +138,8 @@ def blade_mesh(name, radius, mats, clockwise=False):
     return me
 
 
-def add_rotor(name, location, radius, blades, phase=0.0, hub=True, alpha=0.55, parent=None, clockwise=False):
+def add_rotor(name, location, radius, blades, phase=0.0, hub=True, alpha=0.55, parent=None, clockwise=False,
+              top_bands=None):
     """An empty named `name` at `location` holding the blades (and a hub), ready to be turned
     about its z axis. Returns the empty."""
     mats = materials(alpha)
@@ -132,7 +148,7 @@ def add_rotor(name, location, radius, blades, phase=0.0, hub=True, alpha=0.55, p
     rotor.location = location
     if parent is not None:
         rotor.parent = parent
-    me = blade_mesh(f"{name}_blade", radius, mats, clockwise)
+    me = blade_mesh(f"{name}_blade", radius, mats, clockwise, top_bands)
     for k in range(blades):
         ob = bpy.data.objects.new(f"{name}_blade", me)
         bpy.context.collection.objects.link(ob)

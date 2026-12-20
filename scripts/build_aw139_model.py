@@ -481,10 +481,12 @@ def build(livery_name="yellow"):
             rot=(a, 0, 0))
 
     # Mast, the red hub cap and the main rotor: five blades shaped after Alessandro's AW139 blade
-    # model, with the hub and grips (the render script turns "rotor").
+    # model, white on top with two red bands and a yellow tip, with the hub and grips (the render
+    # script turns "rotor").
     cylinder("mast", (0, MAST_U, 3.2), 0.13, 0.7, metal, root)
     cylinder("hub_cap", (0, MAST_U, HUB_Z + 0.12), 0.22, 0.14, hub_red, root)
-    rotor_blades.add_rotor("rotor", (0, MAST_U, HUB_Z + 0.04), ROTOR_RADIUS, 5, parent=root)
+    rotor_blades.add_rotor("rotor", (0, MAST_U, HUB_Z + 0.04), ROTOR_RADIUS, 5, parent=root,
+                           top_bands=rotor_blades.AW139_TOP_BANDS)
     return root
 
 
