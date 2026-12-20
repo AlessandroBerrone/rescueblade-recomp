@@ -1,5 +1,6 @@
 import type { BehaviorFactory, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import { wrapWorldX } from './coreBehaviors.ts';
+import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
 
 export function registerHazardBehaviors(map: Map<string, BehaviorFactory>): void {
   const rad = Math.PI / 180;
@@ -555,9 +556,9 @@ export function registerHazardBehaviors(map: Map<string, BehaviorFactory>): void
               if (lumpHeight === 6.25) ctx.puppetSound(4, 9);
               snowBlow.locH = sp.locH;
               snowBlow.locV = sp.locV - 12;
-            } else if (dx < sp.width && dy < sp.height / 2) {
+            } else if (easyGrab() ? inEasyGrabBox(dx, dy, sp.width, sp.height / 2) : dx < sp.width && dy < sp.height / 2) {
               grabCount++;
-              if (grabCount >= 2 && g.gCableItem === 0 && g.gCableLength >= 50) {
+              if ((easyGrab() || grabCount >= 2) && g.gCableItem === 0 && g.gCableLength >= 50) {
                 state = 'GRABBED';
                 g.gCableItem = 1;
               }

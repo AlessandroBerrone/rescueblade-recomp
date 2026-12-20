@@ -1,4 +1,5 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
+import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
 import { wrapWorldX } from './coreBehaviors.ts';
 
 export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>): void {
@@ -516,6 +517,11 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
       exitFrame(ctx, sp) {
         const g = ctx.globals;
         if (g.gPaused !== 0) return;
+        const grabOnCable = () => {
+          sp.vars.survivorState = 'ONCABLE';
+          ctx.puppetSound(4, 63 + Number(cableGuy.vars.speechCounter ?? 1));
+          g.gCableItem = 1;
+        };
         const st = sp.vars.survivorState;
         if (st === 'ONGROUND') {
           if (targetSpriteNum === sp.spriteNum) {
@@ -534,17 +540,22 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
             }
             thisMember += frameDir;
             sp.member = thisMember;
+            if (!easyGrab()) {
+              const dx = Math.abs(sp.locH - cableGuy.locH);
+              const dy = Math.abs(sp.locV - cableGuy.locV);
+              if (dx < thisWidth && dy < thisHalfHeight) {
+                grabCount++;
+                if (grabCount >= 2 && g.gCableItem === 0 && g.gCableLength >= 50) grabOnCable();
+              } else {
+                grabCount = 0;
+              }
+            }
+          }
+          if (easyGrab()) {
             const dx = Math.abs(sp.locH - cableGuy.locH);
             const dy = Math.abs(sp.locV - cableGuy.locV);
-            if (dx < thisWidth && dy < thisHalfHeight) {
-              grabCount++;
-              if (grabCount >= 2 && g.gCableItem === 0 && g.gCableLength >= 50) {
-                sp.vars.survivorState = 'ONCABLE';
-                ctx.puppetSound(4, 63 + Number(cableGuy.vars.speechCounter ?? 1));
-                g.gCableItem = 1;
-              }
-            } else {
-              grabCount = 0;
+            if (inEasyGrabBox(dx, dy, thisWidth, thisHalfHeight) && g.gCableItem === 0 && g.gCableLength >= 50) {
+              grabOnCable();
             }
           }
         } else if (st === 'ONCABLE') {
