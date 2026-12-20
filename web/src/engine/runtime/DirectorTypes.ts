@@ -89,6 +89,8 @@ export interface MovieGlobals {
   gWaterFlow: number;
   gCopterTile: number;
   gGuyDoom: string | null;
+  /** Not in the original: the helicopter blew up on hitting the ground with 100% damage. */
+  gCopterWrecked: boolean;
   // Bermuda Triangle extras
   gCoconuts: number;
   gCoconutList: SpriteInstance[];

@@ -81,6 +81,114 @@ export class FxTextures implements FxTextureSource, StatusTextureSource {
     return tex;
   }
 
+  public glow(): TextureEntry {
+    return this.cached('glow', () =>
+      this.draw(64, 64, (g) => {
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(255, 255, 235, 1)');
+        grad.addColorStop(0.25, 'rgba(255, 230, 140, 0.8)');
+        grad.addColorStop(0.6, 'rgba(255, 150, 40, 0.3)');
+        grad.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+      }),
+    );
+  }
+
+  /** Overlapping soft blobs, so a ball of fire or smoke has a lumpy, billowing edge. */
+  private billow(g: CanvasRenderingContext2D, size: number, seed: number, stops: [number, string][]): void {
+    let a = seed;
+    const rnd = () => {
+      a = (a * 16807) % 2147483647;
+      return a / 2147483647;
+    };
+    const c = size / 2;
+    const lumps: [number, number, number][] = [[c, c, size * 0.3]];
+    for (let i = 0; i < 9; i++) {
+      const ang = (i / 9) * Math.PI * 2 + rnd() * 0.5;
+      const d = size * (0.13 + rnd() * 0.08);
+      lumps.push([c + Math.cos(ang) * d, c + Math.sin(ang) * d, size * (0.15 + rnd() * 0.08)]);
+    }
+    for (const [x, y, r] of lumps) {
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      for (const [o, col] of stops) grad.addColorStop(o, col);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  public fireball(): TextureEntry {
+    return this.cached('fireball', () =>
+      this.draw(64, 64, (g) => {
+        this.billow(g, 64, 7, [
+          [0, 'rgba(255, 150, 30, 1)'],
+          [0.7, 'rgba(225, 70, 10, 0.95)'],
+          [1, 'rgba(150, 30, 5, 0)'],
+        ]);
+        // The hot core.
+        const core = g.createRadialGradient(32, 30, 0, 32, 30, 18);
+        core.addColorStop(0, 'rgba(255, 255, 220, 1)');
+        core.addColorStop(0.45, 'rgba(255, 225, 90, 0.95)');
+        core.addColorStop(1, 'rgba(255, 170, 40, 0)');
+        g.fillStyle = core;
+        g.fillRect(0, 0, 64, 64);
+      }),
+    );
+  }
+
+  public smoke(): TextureEntry {
+    return this.cached('smoke', () =>
+      this.draw(64, 64, (g) => {
+        this.billow(g, 64, 99, [
+          [0, 'rgba(48, 44, 42, 0.95)'],
+          [0.6, 'rgba(62, 58, 56, 0.75)'],
+          [1, 'rgba(80, 76, 74, 0)'],
+        ]);
+      }),
+    );
+  }
+
+  public debris(variant: number): TextureEntry {
+    const v = variant % 3;
+    return this.cached(`debris:${v}`, () => {
+      // 0: a rotor blade, 1: a jagged pale panel of the hull, 2: a dark chunk.
+      const [w, h] = v === 0 ? [20, 4] : [12, 10];
+      return this.draw(w, h, (g) => {
+        g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(20, 18, 16, 0.9)';
+        g.lineWidth = 1;
+        g.beginPath();
+        if (v === 0) {
+          g.rect(1, 1, w - 2, h - 2);
+          g.fillStyle = '#3a3a3a';
+        } else {
+          const pts = v === 1 ? [[1, 3], [6, 1], [11, 2], [10, 7], [7, 9], [2, 8]] : [[2, 1], [9, 2], [11, 6], [6, 9], [1, 7]];
+          g.moveTo(pts[0][0], pts[0][1]);
+          for (const [x, y] of pts.slice(1)) g.lineTo(x, y);
+          g.closePath();
+          g.fillStyle = v === 1 ? '#d6d2ca' : '#2b2826';
+        }
+        g.fill();
+        g.stroke();
+      });
+    });
+  }
+
+  public droplet(): TextureEntry {
+    return this.cached('droplet', () =>
+      this.draw(8, 8, (g) => {
+        const grad = g.createRadialGradient(4, 4, 0, 4, 4, 4);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        grad.addColorStop(0.6, 'rgba(235, 245, 255, 0.9)');
+        grad.addColorStop(1, 'rgba(220, 235, 255, 0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 8, 8);
+      }),
+    );
+  }
+
   private cached(key: string, make: () => TextureEntry): TextureEntry {
     let tex = this.misc.get(key);
     if (!tex) {

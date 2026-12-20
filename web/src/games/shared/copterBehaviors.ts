@@ -92,6 +92,24 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
     };
 
 
+    /**
+     * Not in the original, where the wrecked helicopter just drops and sits on the ground
+     * or the sea until the level restarts: Alessandro asked for it to blow up. It goes
+     * off where it hits, vanishes into the fireball, and the world stops scrolling.
+     */
+    const explode = (ctx: MovieRuntimeContext, sp: SpriteInstance, onWater: boolean) => {
+      const g = ctx.globals;
+      gameState = 'WRECKED';
+      g.gCopterWrecked = true;
+      g.gXVel = 0;
+      g.gXOffset = 0;
+      sp.visible = false;
+      copterShadow.visible = false;
+      ctx.cue('explosion', xpos, ypos + 6, onWater ? 1 : 0);
+      ctx.puppetSound(HIT_CHANNEL, 27);
+      if (onWater) ctx.puppetSound(3, 10);
+    };
+
     const doGroundHeight = (ctx: MovieRuntimeContext, sp: SpriteInstance) => {
       const g = ctx.globals;
       const cnt = g.gTileIDList.length || 1;
@@ -119,6 +137,11 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
 
       copterShadow.locH = sp.locH;
       copterShadow.locV = 280 - hLeft - groundDiff * localXPercent;
+
+      if (diff >= 0 && g.gDamagePercent >= 100) {
+        explode(ctx, sp, tempID === 0 || tempID === 2 || tempID === 3);
+        return;
+      }
 
       if (diff >= 0) {
         switch (tempID) {
@@ -220,6 +243,9 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         xOffset = 0;
         prevXvel = 0;
         gameState = 'FLY';
+        g.gCopterWrecked = false;
+        sp.visible = true;
+        copterShadow.visible = true;
         g.gPaused = 0;
         mapXPos = 256 - 64 - xpos + (g.gTileIDList.length / 2) * 128;
         g.gCopterTile = 0;
@@ -245,6 +271,10 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         g.gCoconutList = [];
       },
       exitFrame(ctx, sp) {
+        if (ctx.globals.gPaused === 0 && gameState === 'WRECKED') {
+          ctx.globals.gXVel = 0;
+          ctx.globals.gXOffset = 0;
+        }
         if (ctx.globals.gPaused !== 0 || gameState !== 'FLY') return;
         doKeys(ctx, sp);
         const g = ctx.globals;
@@ -284,8 +314,15 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
    * shows again as soon as the winch pays out. Only the drawing changes: his position
    * at the hook and every pick-up check stay as they were.
    */
-  const stowInCabin = (guy: SpriteInstance, cable: SpriteInstance, cableLength: number) => {
+  const stowInCabin = (guy: SpriteInstance, cable: SpriteInstance, cableLength: number, wrecked = false) => {
     const inside = cableLength <= 0 && Number(guy.vars.sharkCounter ?? 0) < 150;
+    // When the helicopter blows up the cable snaps: a cable guy who was out falls
+    // free (and is no longer hidden even once the cable length is gone).
+    if (wrecked) {
+      if (!guy.vars.cutLoose) guy.visible = !inside;
+      cable.visible = false;
+      return;
+    }
     guy.visible = !inside;
     cable.visible = !inside;
   };
@@ -414,6 +451,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         stowInCabin(sp, cable, 0);
         cableGuyBubbles.locZ = -1002;
         sp.vars.sharkCounter = 0;
+        sp.vars.cutLoose = undefined;
         sp.vars.hurt = 0;
         frameDir = 1;
         sp.vars.speechCounter = ctx.random(7);
@@ -423,7 +461,9 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
       exitFrame(ctx, sp) {
         const g = ctx.globals;
         if (g.gPaused !== 0) return;
-        const spaceDown = ctx.getInput().actions.action.isPressed;
+        const wrecked = g.gCopterWrecked;
+        if (wrecked && sp.vars.cutLoose === undefined) sp.vars.cutLoose = sp.visible;
+        const spaceDown = !wrecked && ctx.getInput().actions.action.isPressed;
         xpos += g.gXVel + g.gXOffset;
         let xvel = Number(sp.vars.Xvel ?? 0);
         let yvel = Number(sp.vars.Yvel ?? 0);
@@ -465,7 +505,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         const yy = copter.locV - (ypos + yvel);
         const hh = Math.hypot(xx, yy) || 1e-6;
         const diffLen = g.gCableLength - hh;
-        if (diffLen < 0) {
+        if (diffLen < 0 && !wrecked) {
           xvel -= (xx / hh) * diffLen;
           yvel -= (yy / hh) * diffLen;
         }
@@ -491,7 +531,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
           if (ctx.bundle.gameId === 'rescueblade' && g.gLevel === 8) thisMember = 198;
           sp.member = thisMember;
         }
-        stowInCabin(sp, cable, g.gCableLength);
+        stowInCabin(sp, cable, g.gCableLength, wrecked);
       },
     };
   });
