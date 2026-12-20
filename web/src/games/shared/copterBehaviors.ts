@@ -275,6 +275,19 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
   });
 
 
+  /**
+   * Not in the original: there the cable guy hangs from the hook even with the winch
+   * fully up, so the copter takes off with him dangling outside. Alessandro asked for
+   * him to ride inside instead. With no cable out he is hidden (in the cabin), and he
+   * shows again as soon as the winch pays out. Only the drawing changes: his position
+   * at the hook and every pick-up check stay as they were.
+   */
+  const stowInCabin = (guy: SpriteInstance, cable: SpriteInstance, cableLength: number) => {
+    const inside = cableLength <= 0 && Number(guy.vars.sharkCounter ?? 0) < 150;
+    guy.visible = !inside;
+    cable.visible = !inside;
+  };
+
   map.set('CableGuy', () => {
     let thisMember = 0;
     let copter!: SpriteInstance;
@@ -391,6 +404,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         cableGuyOverlay.locZ = 1001;
         cable.locZ = 101;
         sp.locZ = 102;
+        stowInCabin(sp, cable, 0);
         cableGuyBubbles.locZ = -1002;
         sp.vars.sharkCounter = 0;
         frameDir = 1;
@@ -469,6 +483,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
           if (ctx.bundle.gameId === 'rescueblade' && g.gLevel === 8) thisMember = 198;
           sp.member = thisMember;
         }
+        stowInCabin(sp, cable, g.gCableLength);
       },
     };
   });
