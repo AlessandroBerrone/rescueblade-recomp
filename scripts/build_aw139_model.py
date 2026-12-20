@@ -71,7 +71,7 @@ LIVERIES = {
 # and how far out from the centre line the skin must be (so the decal stays on the sides).
 DECALS = Path(__file__).resolve().parent / "aw139_decals"
 LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
-         ("118-piemonte.png", 5.87, 1.42, 0.36, 0.36, 0.5)]
+         ("118-piemonte.png", 5.96, 1.54, 0.56, 0.56, 0.5)]
 HAT_BOTTOM = 2.62
 # Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
 DOORS = [(2.1, 2.86, 0.62, 2.1), (4.18, 5.62, 0.62, 2.12)]
