@@ -1,5 +1,26 @@
 import { computeQuadProjectiveFactors, computeSpriteCorners, sortSpritesForRender } from './quadMath.ts';
 import { DIRECTOR_INK, type Point2D, type Quad2D, type RenderSprite, type TextureEntry } from './types.ts';
+import { cleanKeyedHd, cleanKeyedLowRes, type Rgb } from './KeyedEdges.ts';
+
+type ImageSource = HTMLImageElement | ImageBitmap | OffscreenCanvas;
+interface KeySource {
+  source: ImageSource;
+  /** HD textures: the original bitmap's entry, whose outline the HD art follows. */
+  lowRes?: TextureEntry;
+}
+
+function readPixels(source: ImageSource): { data: Uint8ClampedArray; width: number; height: number } | null {
+  const width = 'naturalWidth' in source ? source.naturalWidth : source.width;
+  const height = 'naturalHeight' in source ? source.naturalHeight : source.height;
+  if (!width || !height || typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(source, 0, 0);
+  return { data: ctx.getImageData(0, 0, width, height).data, width, height };
+}
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -147,6 +168,11 @@ export class WebGL2StageRenderer {
   private readonly vertexData = new Float32Array(6 * 5);
   private readonly whiteFallbackTex: WebGLTexture;
   private readonly ownedTextures = new Set<WebGLTexture>();
+  /** Pixels of the bitmaps that a keying ink may draw, for their cleaned copies. */
+  private readonly keySources = new WeakMap<TextureEntry, KeySource>();
+  private readonly keyedCache = new WeakMap<TextureEntry, Map<string, WebGLTexture | null>>();
+  /** Draw keyed sprites (ink 36/8) with their white anti-aliasing ring taken out. */
+  public cleanKeyedEdges = true;
   private readonly anisotropy: { ext: EXT_texture_filter_anisotropic; max: number } | null;
 
   private readonly uStageSize: WebGLUniformLocation;
@@ -254,7 +280,7 @@ export class WebGL2StageRenderer {
     regX: number,
     regY: number,
     hasAlpha: boolean,
-    hd?: { logicalWidth: number; logicalHeight: number }
+    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry }
   ): TextureEntry {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -280,14 +306,88 @@ export class WebGL2StageRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     this.ownedTextures.add(tex);
 
+    let entry: TextureEntry;
     if (hd) {
       // Report the member's own size, so sprite rects, collisions and reg points are
       // exactly those of the original bitmap; only the sampled image is sharper.
-      return { texture: tex, width: hd.logicalWidth, height: hd.logicalHeight, regX, regY, hasAlpha, hd: true };
+      entry = { texture: tex, width: hd.logicalWidth, height: hd.logicalHeight, regX, regY, hasAlpha, hd: true };
+    } else {
+      const w = 'naturalWidth' in source ? source.naturalWidth : source.width;
+      const h = 'naturalHeight' in source ? source.naturalHeight : source.height;
+      entry = { texture: tex, width: w, height: h, regX, regY, hasAlpha };
     }
-    const w = 'naturalWidth' in source ? source.naturalWidth : source.width;
-    const h = 'naturalHeight' in source ? source.naturalHeight : source.height;
-    return { texture: tex, width: w, height: h, regX, regY, hasAlpha };
+    if (!hasAlpha && !(source instanceof HTMLCanvasElement)) {
+      this.keySources.set(entry, { source, lowRes: hd?.lowRes });
+    }
+    return entry;
+  }
+
+  /**
+   * The bitmap as drawn by a keying ink (36, or 8 without alpha): keyed pixels transparent
+   * and the anti-aliased white ring around the sprite unmixed (see KeyedEdges.ts). Built on
+   * first use for each key colour; null when the source pixels are not available.
+   */
+  private keyedTexture(entry: TextureEntry, key: readonly [number, number, number]): WebGLTexture | null {
+    const src = this.keySources.get(entry);
+    if (!src) return null;
+    const id = key.join(',');
+    let cache = this.keyedCache.get(entry);
+    if (!cache) {
+      cache = new Map();
+      this.keyedCache.set(entry, cache);
+    }
+    const hit = cache.get(id);
+    if (hit !== undefined) return hit;
+    let tex: WebGLTexture | null = null;
+    try {
+      tex = this.buildKeyedTexture(entry, src, key);
+    } catch (err) {
+      console.warn('Keyed edge cleanup failed', err);
+    }
+    cache.set(id, tex);
+    return tex;
+  }
+
+  private buildKeyedTexture(entry: TextureEntry, src: KeySource, key: Rgb): WebGLTexture | null {
+    let pixels: Uint8ClampedArray;
+    let w: number;
+    let h: number;
+    if (entry.hd) {
+      const lowSrc = src.lowRes ? this.keySources.get(src.lowRes) : undefined;
+      if (!lowSrc) return null;
+      const low = readPixels(lowSrc.source);
+      const hi = readPixels(src.source);
+      if (!low || !hi) return null;
+      const cleanLow = cleanKeyedLowRes(low.data, low.width, low.height, key);
+      pixels = cleanKeyedHd(hi.data, hi.width, hi.height, cleanLow, low.width, low.height, key);
+      w = hi.width;
+      h = hi.height;
+    } else {
+      const low = readPixels(src.source);
+      if (!low) return null;
+      pixels = cleanKeyedLowRes(low.data, low.width, low.height, key).data;
+      w = low.width;
+      h = low.height;
+    }
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (entry.hd) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if (this.anisotropy) {
+        gl.texParameterf(gl.TEXTURE_2D, this.anisotropy.ext.TEXTURE_MAX_ANISOTROPY_EXT, this.anisotropy.max);
+      }
+    } else {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    this.ownedTextures.add(tex);
+    return tex;
   }
 
   public setRenderScale(scale: number): void {
@@ -437,16 +537,20 @@ export class WebGL2StageRenderer {
         gl.blendFunc(gl.SRC_ALPHA, blendMode === 1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
       }
 
+      const key = sp.keyColor ?? WHITE;
+      const keying = sp.ink === DIRECTOR_INK.BG_TRANSPARENT || (sp.ink === DIRECTOR_INK.MATTE && !sp.texture.hasAlpha);
+      const keyed = keying && this.cleanKeyedEdges ? this.keyedTexture(sp.texture, key) : null;
+
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, sp.texture.texture);
+      gl.bindTexture(gl.TEXTURE_2D, keyed ?? sp.texture.texture);
 
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, sp.maskTexture?.texture ?? this.whiteFallbackTex);
 
       gl.uniform1f(this.uAlpha, Math.max(0, Math.min(100, sp.blend)) / 100);
-      gl.uniform1i(this.uInk, sp.ink);
+      // A cleaned keyed texture carries its transparency in alpha: draw it as plain Copy.
+      gl.uniform1i(this.uInk, keyed ? DIRECTOR_INK.COPY : sp.ink);
       gl.uniform1i(this.uHasAlpha, sp.texture.hasAlpha ? 1 : 0);
-      const key = sp.keyColor ?? WHITE;
       gl.uniform3f(this.uKeyColor, key[0] / 255, key[1] / 255, key[2] / 255);
       gl.uniform1i(this.uSoftKey, sp.texture.hd ? 1 : 0);
       gl.uniform1i(this.uBilinear, bilinear ? 1 : 0);

@@ -167,6 +167,7 @@ export function loadHdBitmaps(bundle: LoadedGameBundle, renderer: WebGL2StageRen
               renderer.createImageTexture(img, bmp.regPoint[0], bmp.regPoint[1], bmp.hasAlpha, {
                 logicalWidth: bmp.width,
                 logicalHeight: bmp.height,
+                lowRes: bundle.originalTexturesByKey?.get(key),
               })
             );
           })
