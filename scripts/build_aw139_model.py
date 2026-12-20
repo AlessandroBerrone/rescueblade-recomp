@@ -9,7 +9,8 @@ cross-sections traced off the side and top views, and the livery (body colour, r
 cheat line from the nose to the tail, red rotor fairing and fin cap, red-framed windows)
 is painted by a shader in the model's own coordinates. The same shader lays the operator's
 logos on both sides, as on the real helicopters: AirGreen in white on the red rotor fairing
-and the 118 Piemonte sticker on the cabin behind the sliding door (scripts/aw139_decals/).
+and the 118 Piemonte sticker and the round Elisoccorso HEMS badge of the Piedmont Region on
+the cabin behind the sliding door (scripts/aw139_decals/; the badge is cut out of a photo).
 
 Model axes match the HH-65 model the render script was written for: nose towards -y,
 z up, left (port) side towards +x, metres, ground at z = 0. The main rotor is an empty
@@ -71,7 +72,8 @@ LIVERIES = {
 # and how far out from the centre line the skin must be (so the decal stays on the sides).
 DECALS = Path(__file__).resolve().parent / "aw139_decals"
 LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
-         ("118-piemonte.png", 5.96, 1.54, 0.56, 0.56, 0.5)]
+         ("118-piemonte.png", 5.96, 1.54, 0.56, 0.56, 0.5),
+         ("hems-piemonte.png", 6.62, 1.63, 0.6, 0.6, 0.5)]
 HAT_BOTTOM = 2.62
 # Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
 DOORS = [(2.1, 2.86, 0.62, 2.1), (4.18, 5.62, 0.62, 2.12)]
