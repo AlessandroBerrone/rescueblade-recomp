@@ -11,11 +11,18 @@ extracted/<game>/assets/bitmaps_hd/ with hd.json entries.
 The model is not in the repository: "SA365 Dolphin USCG" from CadNav
 (https://www.cadnav.com/3d-models/model-35917.html, non-commercial licence), converted
 from 3ds Max to .blend with the io_scene_max importer, with its texture
-SA365-Dolphin-USCG.BMP next to it. The model's textured rotor disc is replaced by thin,
-semi-transparent blades, which read like the spinning blades of the original frames.
+SA365-Dolphin-USCG.BMP next to it. The model's textured rotor disc is replaced by
+semi-transparent blades (scripts/rotor_blades.py, shaped after an AW139 blade model), which
+read like the spinning blades of the original frames.
+
+With --skin NAME the frames are an alternative helicopter the player can pick in the game:
+they go to extracted/<game>/assets/bitmaps_hd/skins/NAME/ with entries in skins.json. Such a
+model (for example the AW139 built by scripts/build_aw139_model.py) brings its own painted
+materials and an empty named "rotor" holding the main blades, so the HH-65 clean-up is skipped.
 
 Needs: pip install bpy pillow
 Run from the repository root:  python scripts/render_copter_model.py path/to/hh65.blend [--preview DIR]
+                               python scripts/render_copter_model.py aw139.blend --skin aw139
 """
 
 from __future__ import annotations
@@ -106,22 +113,11 @@ def fix_materials(ob, blend_dir: Path) -> None:
 
 
 def add_blades(z: float, radius: float):
-    m = bpy.data.materials.new("blade")
-    m.use_nodes = True
-    p = m.node_tree.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value = (0.08, 0.08, 0.09, 1)
-    p.inputs["Alpha"].default_value = 0.3
-    rotor = bpy.data.objects.new("rotor", None)
-    bpy.context.collection.objects.link(rotor)
-    for k in range(4):
-        a = k * math.pi / 2
-        bpy.ops.mesh.primitive_cube_add(location=(math.cos(a) * radius / 2, math.sin(a) * radius / 2, z),
-                                        rotation=(0, 0, a))
-        b = bpy.context.active_object
-        b.scale = (radius / 2, 0.018, 0.003)
-        b.data.materials.append(m)
-        b.parent = rotor
-    return rotor
+    """The HH-65's four main blades, shaped like the AW139 blades (scripts/rotor_blades.py), with
+    their grips around the model's rotor head, turning clockwise."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import rotor_blades
+    return rotor_blades.add_rotor("rotor", (0, 0, z), radius, 4, clockwise=True)
 
 
 def main() -> None:
@@ -131,6 +127,7 @@ def main() -> None:
     ap.add_argument("--preview", help="write frames here instead of the asset folders")
     ap.add_argument("--frames", nargs="*", type=int, help="only these members (1-42)")
     ap.add_argument("--tone", help="try a tone: sat,value,sky,sun[,look]")
+    ap.add_argument("--skin", help="write the frames as this alternative helicopter (see skins.json)")
     args = ap.parse_args(argv)
     if args.tone:
         global TEX_SAT, TEX_VALUE, SKY_STRENGTH, SUN_ENERGY, LOOK
@@ -141,16 +138,28 @@ def main() -> None:
 
     blend = Path(args.blend).resolve()
     bpy.ops.wm.open_mainfile(filepath=str(blend))
-    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
-    for ob in meshes:
-        remove_rotor_disc(ob)
-        fix_materials(ob, blend.parent)
+    rotor = bpy.data.objects.get("rotor")
+
+    def in_rotor(ob) -> bool:
+        while ob is not None:
+            if ob is rotor:
+                return True
+            ob = ob.parent
+        return False
+
+    meshes = [o for o in bpy.data.objects if o.type == "MESH" and not in_rotor(o)]
+    if rotor is None:
+        for ob in meshes:
+            remove_rotor_disc(ob)
+            fix_materials(ob, blend.parent)
 
     # Model axes: nose towards -y, z up, main rotor mast on the z axis.
+    bpy.context.view_layer.update()
     pts = [ob.matrix_world @ v.co for ob in meshes for v in ob.data.vertices]
     nose_y, tail_y = min(p.y for p in pts), max(p.y for p in pts)
     bottom_z, top_z = min(p.z for p in pts), max(p.z for p in pts)
-    rotor = add_blades(z=top_z - 0.07, radius=1.18)
+    if rotor is None:
+        rotor = add_blades(z=top_z - 0.07, radius=1.18)
 
     # Scale from the original body length; pivot where the original body box puts the reg point.
     units_per_px = (tail_y - nose_y) / (ORIG_TAIL_X - ORIG_NOSE_X)
@@ -209,7 +218,7 @@ def main() -> None:
         cam_ob.location = (40 * math.cos(el) * math.cos(az), 40 * math.cos(el) * math.sin(az), 40 * math.sin(el))
         cam_ob.rotation_euler = (math.pi / 2 - el, 0, az + math.pi / 2)
         sun_ob.rotation_euler = (math.radians(40), 0, az + math.pi / 2 - math.radians(25))
-        rotor.rotation_euler = (0, 0, math.radians(20 + pose * 45))
+        rotor.rotation_euler = (0, 0, math.radians(20 + pose * (36 if args.skin else 45)))
         name = next((ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps").glob(f"3_{member:03d}__*.png")).stem
         out = Path(args.preview) / f"{name}.png" if args.preview else Path("/tmp") / f"copter_{name}.png"
         sc.render.filepath = str(out)
@@ -221,12 +230,16 @@ def main() -> None:
     from PIL import Image
     for game in GAMES:
         assets = ROOT / "extracted" / game / "assets"
-        index = json.loads((assets / "hd.json").read_text())
+        index_file = assets / ("skins.json" if args.skin else "hd.json")
+        index = json.loads(index_file.read_text()) if index_file.exists() else {}
+        table = index.setdefault(args.skin, {}) if args.skin else index
+        folder = f"bitmaps_hd/skins/{args.skin}" if args.skin else "bitmaps_hd"
+        (assets / folder).mkdir(parents=True, exist_ok=True)
         for name, out in outs:
-            dst = assets / "bitmaps_hd" / f"{name}.webp"
+            dst = assets / folder / f"{name}.webp"
             Image.open(out).save(dst, "WEBP", quality=92, method=6, alpha_quality=100)
-            index[f"bitmaps/{name}.png"] = {"file": f"bitmaps_hd/{dst.name}", "scale": SCALE}
-        (assets / "hd.json").write_text(json.dumps(index, indent=1, sort_keys=True) + "\n")
+            table[f"bitmaps/{name}.png"] = {"file": f"{folder}/{dst.name}", "scale": SCALE}
+        index_file.write_text(json.dumps(index, indent=1, sort_keys=True) + "\n")
         print(f"{game}: {len(outs)} helicopter frames")
 
 

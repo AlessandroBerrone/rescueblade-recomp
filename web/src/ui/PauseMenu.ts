@@ -3,28 +3,32 @@ import type { TextStyles } from '../engine/render/textLayout.ts';
 import type { TextTextureCache } from '../engine/render/TextTextureCache.ts';
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../engine/render/types.ts';
 
+import { copterMenuLabel, nextCopter, type CopterId } from './CopterPrefs.ts';
 import { clampVolume } from './MusicPrefs.ts';
 
 export type PauseChoice = 'resume' | 'menu' | 'title';
-type ItemId = PauseChoice | 'music' | 'volume';
+type ItemId = PauseChoice | 'music' | 'volume' | 'copter';
 
 /** The music settings the menu shows and changes (GameShell saves and applies them). */
 export interface PauseSettings {
   levelMusic: boolean;
   /** 0..100 in steps of 10. */
   musicVolume: number;
+  /** The helicopter the player flies (GameShell swaps its frames). */
+  copter?: CopterId;
 }
 
 const VOLUME_STEP = 10;
 
 /** Written in the game's own menu style, like "<< TITLE SELECTION" on the level menu. */
-const ITEMS: readonly ItemId[] = ['resume', 'music', 'volume', 'menu', 'title'];
+const ITEMS: readonly ItemId[] = ['resume', 'music', 'volume', 'copter', 'menu', 'title'];
 
 function itemLabel(id: ItemId, s: PauseSettings): string {
   switch (id) {
     case 'resume': return 'RESUME';
     case 'music': return `MUSIC IN LEVELS: ${s.levelMusic ? 'ON' : 'OFF'}`;
     case 'volume': return `MUSIC VOLUME: ${s.musicVolume}%`;
+    case 'copter': return `HELICOPTER: ${copterMenuLabel(s.copter ?? 'hh65')}`;
     case 'menu': return 'LEVEL MENU';
     case 'title': return 'TITLE SELECTION';
   }
@@ -35,9 +39,9 @@ const STAGE_H = 330;
 const ITEM_W = 320;
 const ITEM_H = 34;
 const ITEM_X = (STAGE_W - ITEM_W) / 2;
-const ITEM_TOP = 104;
-const ITEM_GAP = 40;
-const HEADER = { x: ITEM_X, y: 44, w: ITEM_W, h: 50 };
+const ITEM_TOP = 96;
+const ITEM_GAP = 36;
+const HEADER = { x: ITEM_X, y: 38, w: ITEM_W, h: 50 };
 const Z = 9000;
 
 const itemStyle = (size: number, lineSpacing: number): TextStyles => ({
@@ -64,7 +68,7 @@ export function pauseItemAt(x: number, y: number): number {
 
 /**
  * The menu drawn over a level while the game is paused (P / Esc / Start / ❚❚): resume,
- * turn the music on in levels and set its volume, go back to the level menu, or go back to
+ * turn the music on in levels and set its volume, pick the helicopter, go back to the level menu, or go back to
  * the split start screen. Arrows, D-pad or stick move between items, left / right change a
  * setting, Space / Enter / A picks one, and the mouse or a tap picks directly (on the volume,
  * the left half of the line lowers it and the right half raises it).
@@ -110,7 +114,7 @@ export class PauseMenu {
     if (state.actions.up.justPressed) this.focus = (this.focus - 1 + n) % n;
     if (state.actions.down.justPressed) this.focus = (this.focus + 1) % n;
     const id = ITEMS[this.focus];
-    if (id === 'music' || id === 'volume') {
+    if (id === 'music' || id === 'volume' || id === 'copter') {
       if (state.actions.left.justPressed) return this.pick(id, -1, false);
       if (state.actions.right.justPressed) return this.pick(id, 1, false);
     }
@@ -124,6 +128,8 @@ export class PauseMenu {
   private pick(id: ItemId, dir: -1 | 1, wrap: boolean): PauseChoice | 'setting' {
     if (id === 'music') {
       this.settings.levelMusic = !this.settings.levelMusic;
+    } else if (id === 'copter') {
+      this.settings.copter = nextCopter(this.settings.copter ?? 'hh65', dir);
     } else if (id === 'volume') {
       const v = this.settings.musicVolume + dir * VOLUME_STEP;
       // Confirm alone steps up and wraps to 0 after 100; arrows and taps stop at the ends.
