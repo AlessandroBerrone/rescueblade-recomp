@@ -121,4 +121,6 @@ export interface MovieRuntimeContext {
   random(max: number): number;
   angleGrind(ox: number, oy: number, tx: number, ty: number): number;
   getInput(): import('../InputManager.ts').InputState;
+  /** Shows a visual cue for something the player would otherwise only hear (FeedbackFx). */
+  cue(kind: import('./FeedbackFx.ts').FeedbackKind, x: number, y: number, value?: number): void;
 }

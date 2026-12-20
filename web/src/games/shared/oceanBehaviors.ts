@@ -11,6 +11,7 @@ export function registerOceanBehaviors(map: Map<string, BehaviorFactory>): void 
     let loopWidth = 0;
     let sway = 0;
     let bellRung = false;
+    let washTick = 0;
     let ptr = 0;
     const swell: number[] = [];
     return {
@@ -36,7 +37,11 @@ export function registerOceanBehaviors(map: Map<string, BehaviorFactory>): void 
         if (xpos > 0 && xpos < 512) {
           if (Math.abs(copter.locH - sp.locH) < 20) {
             const yd = copter.locV - sp.locV;
-            if (yd > -150 && yd < -60) sway += 0.16;
+            if (yd > -150 && yd < -60) {
+              sway += 0.16;
+              // The rotor wash on the water: shows the buoy is being pushed without the sound.
+              if (++washTick % 3 === 1) ctx.cue('wash', xpos, ypos);
+            }
           }
         }
         sway = (sway - sp.rotation * 0.01) * 0.99;
@@ -46,6 +51,8 @@ export function registerOceanBehaviors(map: Map<string, BehaviorFactory>): void 
           ctx.puppetSound(4, 26);
           g.gScore += 100;
           g.gFlyingPoints = 100;
+          ctx.cue('ring', xpos, ypos);
+          ctx.cue('points', xpos, ypos - 70, 100);
         }
         ptr = (ptr + 1) % 90;
         sp.locH = xpos;

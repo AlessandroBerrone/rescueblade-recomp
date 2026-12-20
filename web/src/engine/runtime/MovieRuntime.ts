@@ -16,6 +16,7 @@ import {
 } from './DirectorTypes.ts';
 import { angleGrind, createInitialGlobals, directorRandom } from './MovieGlobals.ts';
 import { earnedLockOut } from './LevelUnlock.ts';
+import { FeedbackFx, type FeedbackKind, type FxTextureSource } from './FeedbackFx.ts';
 import { blendPose, capturePose, type SpritePose } from './MotionSmoothing.ts';
 import { tilesNeeded, wideMargin } from './WideView.ts';
 import {
@@ -71,6 +72,8 @@ export class MovieRuntime implements MovieRuntimeContext {
   private prevPosesEpoch = -1;
   /** How far the display is into the next tick (0..1); 1 draws the current poses. */
   private renderAlpha = 1;
+  /** Visual cues for sounds (Bell Buoy rocking and ringing, points scored). */
+  public readonly fx = new FeedbackFx();
 
   constructor(
     public readonly bundle: LoadedGameBundle,
@@ -317,6 +320,17 @@ export class MovieRuntime implements MovieRuntimeContext {
     return angleGrind(ox, oy, tx, ty);
   }
 
+  public cue(kind: FeedbackKind, x: number, y: number, value?: number): void {
+    this.fx.spawn(kind, x, y, value);
+  }
+
+  /** The cues' sprites, at the same in-between position as the sprites they follow. */
+  public cueSprites(tex: FxTextureSource): RenderSprite[] {
+    if (this.fx.count === 0) return [];
+    const blending = this.renderAlpha < 1 && this.prevPosesEpoch === this.frameEpoch;
+    return this.fx.sprites(tex, blending ? this.renderAlpha : 1);
+  }
+
   public getInput(): InputState {
     return this.latestInput;
   }
@@ -326,6 +340,7 @@ export class MovieRuntime implements MovieRuntimeContext {
       for (const b of sp.behaviors) b.endSprite?.(this, sp);
     }
     this.sprites.clear();
+    this.fx.clear();
     this.frameEpoch++;
     this.frameScript = null;
     this.lastRolloverSprite = 0;
@@ -519,6 +534,7 @@ export class MovieRuntime implements MovieRuntimeContext {
       }
     }
     this.frameScript?.exitFrame?.(this, this.sprite(0));
+    if (this.globals.gPaused === 0 && this.fx.count > 0) this.fx.tick(this.globals.gXVel + this.globals.gXOffset);
 
     const nextFrame =
       this.pendingGoto !== null

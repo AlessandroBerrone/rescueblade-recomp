@@ -940,6 +940,8 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
                   ctx.puppetSound(3, 8);
                   g.gScore += 100;
                   g.gFlyingPoints = 100;
+                  const copter = ctx.sprite(4);
+                  ctx.cue('points', copter.locH, copter.locV - 34, 100);
                 }
               } else if (tileVisitList.length === 1) {
                 tileVisitList = [];

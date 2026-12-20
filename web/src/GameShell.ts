@@ -17,6 +17,7 @@ import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
 import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/LevelUnlock.ts';
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
+import { FxTextures } from './engine/render/FxTextures.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
@@ -72,6 +73,7 @@ export class GameShell {
   private title: SplitTitle | null = null;
   private menuBack: MenuBackButton | null = null;
   private pauseMenu: PauseMenu | null = null;
+  private fxTextures: FxTextures | null = null;
   private readonly music: PauseSettings = { levelMusic: readLevelMusic(), musicVolume: readMusicVolume() };
   private wasPaused = false;
 
@@ -652,6 +654,8 @@ export class GameShell {
       }
       this.runtime.updateFixedTimestep(dtSec, gameInput);
       const sprites = this.runtime.toRenderSprites();
+      this.fxTextures ??= new FxTextures(this.renderer);
+      sprites.push(...this.runtime.cueSprites(this.fxTextures));
       if (onMenu) sprites.push(...this.menuBack.sprites(state, backFocused));
       const nowPaused =
         isLevelSection(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) &&
