@@ -11,9 +11,10 @@ cheat line from the nose to the tail, red rotor fairing and fin cap, red-framed 
 is painted by a shader in the model's own coordinates. The same shader lays the operator's
 logos on both sides, as on the real helicopters (scripts/aw139_decals/). Piedmont: AirGreen
 in white on the red rotor fairing, and the 118 Piemonte sticker and the round Elisoccorso
-HEMS badge of the Piedmont Region (cut out of a photo) on the cabin behind the sliding door.
+HEMS badge of the Piedmont Region (cut out of a photo) on the cabin behind the sliding door,
+and the registration on the tail boom (I-NOST on the yellow one, I-GREE on the white one).
 Vigili del Fuoco: "VIGILI DEL FUOCO" along the white band, "VF 149" on the tail boom and the
-115 badge on the cowling (drawn by scripts/make_vvf_decals.py).
+115 badge on the cowling. The lettering is drawn by scripts/make_aw139_lettering.py.
 
 Model axes match the HH-65 model the render script was written for: nose towards -y,
 z up, left (port) side towards +x, metres, ground at z = 0. The main rotor is an empty
@@ -75,7 +76,7 @@ PIEMONTE_LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
                   ("hems-piemonte.png", 6.62, 1.63, 0.6, 0.6, 0.5)]
 VVF_LOGOS = [("vvf-name.png", 5.53, 1.005, 2.65, 0.21, 0.5),
              ("vvf-registration.png", 9.35, 1.82, 1.24, 0.25, 0.25),
-             ("vvf-115.png", 4.55, 2.6, 0.65, 0.2, 0.25)]
+             ("vvf-115.png", 4.55, 2.6, 0.59, 0.22, 0.25)]
 # Vigili del Fuoco: red above this line (white nose, white tail boom), a thin red line low
 # on the white band that follows the boom just above its underside, red belly below.
 VVF_UPPER = [(0, 3.0), (1.1, 3.0), (1.35, 1.13), (6.6, 1.13), (7.4, 1.6), (8.8, 2.6), (13.75, 3.0)]
@@ -87,10 +88,10 @@ VVF_STRIPE = [(0, .72), (1.0, .82), (2.5, .86), (7.4, .86), (8.43, 1.22), (9.3, 
 LIVERIES = {
     "yellow": {"body": YELLOW, "upper": None, "stripe": (STRIPE, STRIPE_HALF, RED),
                "belly": (BELLY_GAP, 99.0), "hat": (RED, 2.62), "tips_from": 1.55, "frame": RED,
-               "logos": PIEMONTE_LOGOS},
+               "logos": PIEMONTE_LOGOS + [("reg-i-nost.png", 9.6, 2.15, 1.11, 0.24, 0.2)]},
     "white": {"body": WHITE, "upper": None, "stripe": (STRIPE, STRIPE_HALF, GREEN),
               "belly": (BELLY_GAP, 7.9), "hat": (RED, 2.62), "tips_from": 1.55, "frame": RED,
-              "logos": PIEMONTE_LOGOS},
+              "logos": PIEMONTE_LOGOS + [("reg-i-gree.png", 9.6, 2.15, 1.1, 0.24, 0.2)]},
     "vvf": {"body": WHITE, "upper": (VVF_UPPER, RED), "stripe": (VVF_STRIPE, 0.02, RED),
             "belly": (0.07, 8.0), "hat": (WHITE, 2.86), "tips_from": 0.4, "frame": DARK,
             "logos": VVF_LOGOS},

@@ -1,10 +1,12 @@
-"""Draws the lettering of the Vigili del Fuoco AW139 (the Italian fire service) as decals
-for scripts/build_aw139_model.py --livery vvf: "VIGILI DEL FUOCO" in red along the white
-band, the registration "VF 149" with the Italian roundel on the tail boom, and the white
-"115" emergency-number badge on the engine cowling.
+"""Draws the lettering of the AW139 liveries as decals for scripts/build_aw139_model.py:
+the tail registrations of the two Piedmont air ambulances (I-NOST in red on the yellow one,
+I-GREE in green on the white one), and for the Vigili del Fuoco (the Italian fire service)
+"VIGILI DEL FUOCO" in red along the white band and the registration "VF 149" with the
+Italian roundel on the tail boom. (The white 115 badge, vvf-115.png, is Alessandro's own
+picture of it with the red background taken out.)
 
 Needs: pip install pillow, and the FreeSans Bold font (fonts-freefont-ttf on Debian/Ubuntu).
-Run from the repository root:  python scripts/make_vvf_decals.py
+Run from the repository root:  python scripts/make_aw139_lettering.py
 """
 
 from __future__ import annotations
@@ -64,29 +66,15 @@ def registration() -> Image.Image:
     return img.crop(img.getbbox())
 
 
-def badge_115() -> Image.Image:
-    f = ImageFont.truetype(FONT, int(H * 1.4))
-    r = H * 0.55
-    w = 2 * r + H * 0.2 + f.getlength("115") + 24
-    img = Image.new("RGBA", (int(w), int(H * 1.6)), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    base = int(H * 1.3)
-    cx, cy = 12 + r, base - H / 2
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=WHITE, width=int(H * 0.12))
-    # a small flame in the ring, as on the fire service's badge
-    d.polygon([(cx, cy - r * 0.6), (cx + r * 0.32, cy + r * 0.1), (cx, cy + r * 0.45),
-               (cx - r * 0.32, cy + r * 0.1)], fill=WHITE)
-    d.text((12 + 2 * r + H * 0.2, base), "115", font=f, fill=WHITE, anchor="ls")
-    return img.crop(img.getbbox())
-
-
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     name = text_strip([("VIGILI ", 1.0, RED, 18), ("DEL ", 0.72, RED, 18), ("FUOCO", 1.0, RED, 18)])
     name.save(OUT / "vvf-name.png")
     registration().save(OUT / "vvf-registration.png")
-    badge_115().save(OUT / "vvf-115.png")
-    for p in ("vvf-name.png", "vvf-registration.png", "vvf-115.png"):
+    # colours of the livery: the yellow one's red, the white one's green cheat line
+    text_strip([("I-NOST", 1.0, (176, 20, 22, 255), 6)]).save(OUT / "reg-i-nost.png")
+    text_strip([("I-GREE", 1.0, (14, 110, 80, 255), 6)]).save(OUT / "reg-i-gree.png")
+    for p in ("vvf-name.png", "vvf-registration.png", "reg-i-nost.png", "reg-i-gree.png"):
         im = Image.open(OUT / p)
         print(p, im.size, f"aspect {im.width / im.height:.2f}")
 
