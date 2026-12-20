@@ -34,6 +34,9 @@ from pathlib import Path
 import bpy
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rotor_blades  # noqa: E402
+
 # Traced from the three-view drawing: u = metres aft of the nose, z = metres above ground.
 BODY_TOP = [(0, .86), (.1, 1.0), (.34, 1.06), (.71, 1.22), (.96, 1.32), (1.25, 1.42), (1.57, 1.69),
             (1.81, 1.94), (2.06, 2.11), (2.43, 2.23), (2.92, 2.28), (6.35, 2.28), (7.57, 2.33),
@@ -54,7 +57,7 @@ COWL_HALF_WIDTH = [(2.67, .15), (3.0, .5), (4.0, .68), (6.0, .7), (7.0, .64), (8
 COWL_BOTTOM = 2.05
 
 MAST_U, HUB_Z = 4.63, 3.58
-ROTOR_RADIUS, BLADE_CHORD = 6.9, 0.55
+ROTOR_RADIUS = 6.9
 TAIL_ROTOR = (13.0, 3.77, 1.35)  # u, z, radius
 
 # Livery: the cheat line's centre along the fuselage, and the red belly below it.
@@ -416,10 +419,7 @@ def build(livery_name="yellow"):
     metal = material("metal", (0.32, 0.33, 0.35, 1), rough=0.35, metal=0.6)
     white = material("white", (0.85, 0.85, 0.85, 1), rough=0.4)
     tyre = material("tyre", (0.02, 0.02, 0.02, 1), rough=0.8, coat=0)
-    blade = material("blade", (0.06, 0.06, 0.07, 1), rough=0.5, alpha=0.32)
     tail_blade = material("tail_blade", (0.5, 0.48, 0.47, 1), rough=0.5, alpha=0.3)
-    for m in (blade, tail_blade):
-        m.blend_method = "BLEND" if hasattr(m, "blend_method") else None
 
     def body_prof(u):
         return (interp(BODY_TOP, u), interp(BODY_BOTTOM, u), interp(BODY_HALF_WIDTH, u),
@@ -480,18 +480,11 @@ def build(livery_name="yellow"):
         box("tail_blade", (0, math.cos(a) * tr / 2, math.sin(a) * tr / 2), (0.03, tr, 0.2), tail_blade, tail,
             rot=(a, 0, 0))
 
-    # Mast, hub and the semi-transparent main blades (the render script turns "rotor").
+    # Mast, the red hub cap and the main rotor: five blades shaped after Alessandro's AW139 blade
+    # model, with the hub and grips (the render script turns "rotor").
     cylinder("mast", (0, MAST_U, 3.2), 0.13, 0.7, metal, root)
-    cylinder("hub", (0, MAST_U, HUB_Z), 0.5, 0.14, metal, root, verts=40)
     cylinder("hub_cap", (0, MAST_U, HUB_Z + 0.12), 0.22, 0.14, hub_red, root)
-    rotor = bpy.data.objects.new("rotor", None)
-    bpy.context.collection.objects.link(rotor)
-    rotor.location = (0, MAST_U, HUB_Z + 0.04)
-    rotor.parent = root
-    for k in range(5):
-        a = k * 2 * math.pi / 5
-        box("blade", (math.cos(a) * ROTOR_RADIUS / 2, math.sin(a) * ROTOR_RADIUS / 2, 0),
-            (ROTOR_RADIUS - 0.4, BLADE_CHORD, 0.05), blade, rotor, rot=(0, 0, a))
+    rotor_blades.add_rotor("rotor", (0, MAST_U, HUB_Z + 0.04), ROTOR_RADIUS, 5, parent=root)
     return root
 
 

@@ -11,8 +11,9 @@ extracted/<game>/assets/bitmaps_hd/ with hd.json entries.
 The model is not in the repository: "SA365 Dolphin USCG" from CadNav
 (https://www.cadnav.com/3d-models/model-35917.html, non-commercial licence), converted
 from 3ds Max to .blend with the io_scene_max importer, with its texture
-SA365-Dolphin-USCG.BMP next to it. The model's textured rotor disc is replaced by thin,
-semi-transparent blades, which read like the spinning blades of the original frames.
+SA365-Dolphin-USCG.BMP next to it. The model's textured rotor disc is replaced by
+semi-transparent blades (scripts/rotor_blades.py, shaped after an AW139 blade model), which
+read like the spinning blades of the original frames.
 
 With --skin NAME the frames are an alternative helicopter the player can pick in the game:
 they go to extracted/<game>/assets/bitmaps_hd/skins/NAME/ with entries in skins.json. Such a
@@ -112,22 +113,11 @@ def fix_materials(ob, blend_dir: Path) -> None:
 
 
 def add_blades(z: float, radius: float):
-    m = bpy.data.materials.new("blade")
-    m.use_nodes = True
-    p = m.node_tree.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value = (0.08, 0.08, 0.09, 1)
-    p.inputs["Alpha"].default_value = 0.3
-    rotor = bpy.data.objects.new("rotor", None)
-    bpy.context.collection.objects.link(rotor)
-    for k in range(4):
-        a = k * math.pi / 2
-        bpy.ops.mesh.primitive_cube_add(location=(math.cos(a) * radius / 2, math.sin(a) * radius / 2, z),
-                                        rotation=(0, 0, a))
-        b = bpy.context.active_object
-        b.scale = (radius / 2, 0.018, 0.003)
-        b.data.materials.append(m)
-        b.parent = rotor
-    return rotor
+    """The HH-65's four main blades, shaped like the AW139 blades (scripts/rotor_blades.py), with
+    their grips around the model's rotor head, turning clockwise."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import rotor_blades
+    return rotor_blades.add_rotor("rotor", (0, 0, z), radius, 4, clockwise=True)
 
 
 def main() -> None:
