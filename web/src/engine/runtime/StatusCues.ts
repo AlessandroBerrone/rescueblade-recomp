@@ -1,6 +1,7 @@
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../render/types.ts';
 import type { MovieGlobals, SpriteInstance } from './DirectorTypes.ts';
 import type { FeedbackFx } from './FeedbackFx.ts';
+import { HURT_LIMIT } from './CableGuyCare.ts';
 
 /**
  * Visual cues read from the game state after every tick, for events the original only
@@ -8,7 +9,9 @@ import type { FeedbackFx } from './FeedbackFx.ts';
  * - points scored anywhere ("getPoints" and friends) rise as "+N" over the helicopter;
  * - damage taken flashes the screen edges red, stronger for bigger hits;
  * - the cable guy's time in the sea (his sharkCounter: at 150 the shark, or the ice,
- *   gets him the next time he leaves the water) shows as an air bar over his head;
+ *   gets him the next time he leaves the water) shows as an air bar over his head,
+ *   also while he gets his breath back ("Cable Guy: Realistico", CableGuyCare.ts);
+ * - with that option, his knocks on the ground show as a "HURT" bar above it;
  * - refuelling on the helipad shows "FUEL nn%" under the helicopter.
  */
 export interface StatusTextureSource {
@@ -43,8 +46,11 @@ export class StatusCues {
   private flash = 0;
   private prevFlash = 0;
   private shark = 0;
-  /** Ticks the air bar stays up after the counter last went up. */
+  /** Ticks the air bar stays up after the counter last changed. */
   private airShow = 0;
+  private hurt = 0;
+  /** Ticks the hurt bar stays up after he was last knocked. */
+  private hurtShow = 0;
   private refuelShow = 0;
   private fuel = 0;
   /** Set when a behaviour already showed its own "+N" this tick (buoys, helipads). */
@@ -57,6 +63,8 @@ export class StatusCues {
     this.prevFlash = 0;
     this.shark = 0;
     this.airShow = 0;
+    this.hurt = 0;
+    this.hurtShow = 0;
     this.refuelShow = 0;
     this.pointsShown = false;
   }
@@ -83,9 +91,15 @@ export class StatusCues {
 
     // The cable guy's time under water.
     const sc = Number(cableGuy?.vars.sharkCounter ?? 0);
-    if (sc > this.shark) this.airShow = 45;
+    if (sc !== this.shark) this.airShow = 45;
     else if (this.airShow > 0) this.airShow--;
     this.shark = sc;
+
+    // His knocks on the ground.
+    const hurt = Number(cableGuy?.vars.hurt ?? 0);
+    if (hurt > this.hurt) this.hurtShow = 75;
+    else if (this.hurtShow > 0) this.hurtShow--;
+    this.hurt = hurt;
 
     // Refuelling: the helipad adds 0.8% a tick (a fuel can jumps to 100: that is a "+10").
     const df = g.gfuelPercent - before.fuel;
@@ -95,7 +109,7 @@ export class StatusCues {
   }
 
   public get active(): boolean {
-    return this.flash > 0.01 || this.airShow > 0 || this.refuelShow > 0;
+    return this.flash > 0.01 || this.airShow > 0 || this.hurtShow > 0 || this.refuelShow > 0;
   }
 
   /** `at(num)`: where sprite `num` is drawn this display frame. */
@@ -117,21 +131,32 @@ export class StatusCues {
       push({ texture: tex.edge('right'), locH: 512 - EDGE, locV: 0, width: EDGE, height: 330, locZ: 940, blend, hud: true });
     }
 
-    const guy = this.airShow > 0 ? at(6) : null;
+    const guy = this.airShow > 0 || this.hurtShow > 0 ? at(6) : null;
     if (guy) {
-      const left = Math.max(0, 1 - this.shark / SHARK_LIMIT);
-      const color = left > 0.5 ? '#3ddc5a' : left > 0.25 ? '#ffd23a' : '#ff3b30';
-      // Blinks when nearly out of air.
-      const blink = left <= 0.25 && tick % 10 < 4;
-      const fade = Math.min(1, this.airShow / 10);
       const w = 30;
       const x = guy.x - w / 2;
-      const y = guy.y - 30;
-      const label = tex.label('AIR', '#ffffff');
-      push({ texture: label, locH: x - 9, locV: y + 2.5, width: label.width * 0.5, height: label.height * 0.5, locZ: 960, blend: Math.round(100 * fade) });
-      push({ texture: tex.solid('#0b1a2e'), locH: x - 1, locV: y - 1, width: w + 2, height: 7, locZ: 960, blend: Math.round(85 * fade) });
-      if (left > 0 && !blink) {
-        push({ texture: tex.solid(color), locH: x, locV: y, width: w * left, height: 5, locZ: 961, blend: Math.round(100 * fade) });
+      let y = guy.y - 30;
+      const bar = (name: string, labelColor: string, fill: number, color: string, blink: boolean, shown: number) => {
+        const fade = Math.min(1, shown / 10);
+        const label = tex.label(name, labelColor);
+        push({ texture: label, locH: x - 3 - label.width * 0.25, locV: y + 2.5, width: label.width * 0.5, height: label.height * 0.5, locZ: 960, blend: Math.round(100 * fade) });
+        push({ texture: tex.solid('#0b1a2e'), locH: x - 1, locV: y - 1, width: w + 2, height: 7, locZ: 960, blend: Math.round(85 * fade) });
+        if (fill > 0 && !blink) {
+          push({ texture: tex.solid(color), locH: x, locV: y, width: w * fill, height: 5, locZ: 961, blend: Math.round(100 * fade) });
+        }
+        y -= 10;
+      };
+      if (this.airShow > 0) {
+        const left = Math.max(0, 1 - this.shark / SHARK_LIMIT);
+        const color = left > 0.5 ? '#3ddc5a' : left > 0.25 ? '#ffd23a' : '#ff3b30';
+        // Blinks when nearly out of air.
+        bar('AIR', '#ffffff', left, color, left <= 0.25 && tick % 10 < 4, this.airShow);
+      }
+      if (this.hurtShow > 0) {
+        // Fills up as he takes knocks, like the helicopter's DAMAGE gauge.
+        const taken = Math.min(1, this.hurt / HURT_LIMIT);
+        const color = taken < 0.5 ? '#ffd23a' : taken < 0.75 ? '#ff8a1f' : '#ff3b30';
+        bar('HURT', '#ffb4ae', taken, color, taken >= 0.75 && tick % 10 < 4, this.hurtShow);
       }
     }
 
