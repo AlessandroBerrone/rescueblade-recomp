@@ -73,11 +73,21 @@ function copyExtractedAssets(): Plugin {
 const BUILD_ID = process.env.GITHUB_SHA ?? String(Date.now());
 
 function writeVersionFile(): Plugin {
+  let outDir = '';
   return {
     name: 'write-version-file',
     apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID }) });
+    },
+    // public/sw.js is copied as is; give it this build's id so each deploy gets its own cache.
+    closeBundle() {
+      if (!outDir) return;
+      const sw = path.join(outDir, 'sw.js');
+      if (fs.existsSync(sw)) fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace('__BUILD_ID__', BUILD_ID));
     },
   };
 }

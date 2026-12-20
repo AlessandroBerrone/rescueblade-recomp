@@ -593,3 +593,41 @@ body.touch-mode #gs-touch-layout {
   color: #9fb3cc;
   font-weight: 400;
 }
+
+/* Shown over the game while its files load (GameShell.loading), so a slow start is not
+   just an empty sky-blue box. It fades in after a moment, so quick switches don't flash. */
+.loading-veil {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(13, 21, 32, 0.88);
+  color: #e6eef8;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+.stage-wrap.is-loading .loading-veil {
+  display: flex;
+  animation: loading-veil-in 0.2s ease-out 0.3s both;
+}
+
+.loading-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #f07a1a;
+  animation: loading-spin 0.8s linear infinite;
+}
+
+@keyframes loading-veil-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes loading-spin {
+  to { transform: rotate(360deg); }
+}
