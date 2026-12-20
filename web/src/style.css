@@ -227,7 +227,8 @@ body.touch-mode .stage-box {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* No safe-area padding: the game runs edge to edge, under the camera cutout too.
+     The on-screen controls (.touch-ui) still keep clear of it. */
   box-sizing: border-box;
 }
 
@@ -237,9 +238,9 @@ body.touch-mode .stage-wrap canvas {
   border-radius: 0;
   cursor: default;
   max-width: none;
-  /* Largest box of the picture's shape (512x330, or wider up to 16:9) that fits the screen. */
+  /* Largest box of the picture's shape (512x330, or wider) that fits the whole screen. */
   width: min(100vw, calc(100vh * var(--stage-aspect, 1.5515)));
-  width: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--stage-aspect, 1.5515)));
+  width: min(100vw, calc(100dvh * var(--stage-aspect, 1.5515)));
   height: auto;
   aspect-ratio: var(--stage-aspect, 1.5515);
 }
