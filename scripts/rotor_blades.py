@@ -183,3 +183,83 @@ def add_rotor(name, location, radius, blades, phase=0.0, hub=True, alpha=0.55, p
             if ob.type == "MESH" and ob.data is not me:
                 ob.data.shade_smooth()
     return rotor
+
+
+# The AW139's tail rotor blades: white, with three red bands and a yellow tip (r / R), and a
+# bare metal root at the hub.
+TAIL_ROOT, TAIL_METAL_TO = 0.1, 0.24
+TAIL_BANDS = ((0.48, 0.56), (0.63, 0.71), (0.78, 0.86))
+TAIL_YELLOW_FROM = 0.93
+
+
+def tail_materials(alpha=0.6):
+    return (_mat("tail_white", (0.8, 0.8, 0.8, 1), alpha),
+            _mat("tail_red", (0.62, 0.015, 0.02, 1), alpha),
+            _mat("tail_tip", (0.85, 0.55, 0.0, 1), alpha),
+            _mat("tail_metal", (0.35, 0.36, 0.38, 1), 1.0, metal=0.7, rough=0.35))
+
+
+def tail_blade_mesh(name, radius, chord, mats, thickness=0.1):
+    """A straight, untwisted tail rotor blade along +x (chord along y), painted all round."""
+    prof = _profile()
+    n = len(prof)
+    edges = {TAIL_ROOT, TAIL_METAL_TO, TAIL_YELLOW_FROM, 1.0}
+    for r0, r1 in TAIL_BANDS:
+        edges |= {r0, r1}
+    rs = sorted(edges | {TAIL_ROOT + (1 - TAIL_ROOT) * i / 30 for i in range(31)})
+    rs = [r for k, r in enumerate(rs) if k == 0 or r - rs[k - 1] > 1e-4]
+    c = chord / radius
+    verts, faces, face_mats = [], [], []
+    for r in rs:
+        for (cx, ht) in prof:
+            verts.append((r * radius, (c / 4 - cx * c) * radius, ht * thickness * c * radius))
+    for s in range(len(rs) - 1):
+        r_mid = (rs[s] + rs[s + 1]) / 2
+        if r_mid < TAIL_METAL_TO:
+            mi = 3
+        elif r_mid > TAIL_YELLOW_FROM:
+            mi = 2
+        else:
+            mi = 1 if any(r0 <= r_mid < r1 for r0, r1 in TAIL_BANDS) else 0
+        for i in range(n):
+            a, b = s * n + i, s * n + (i + 1) % n
+            faces.append((a, b, b + n, a + n))
+            face_mats.append(mi)
+    faces.append(tuple(reversed(range(n))))
+    face_mats.append(3)
+    last = (len(rs) - 1) * n
+    faces.append(tuple(range(last, last + n)))
+    face_mats.append(2)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    for m in mats:
+        me.materials.append(m)
+    for poly, mi in zip(me.polygons, face_mats):
+        poly.material_index = mi
+    me.shade_smooth()
+    return me
+
+
+def add_tail_rotor(name, location, radius, chord, blades, phase=0.0, parent=None, alpha=0.6):
+    """An empty at `location` whose rotor disc faces along the model's x axis (the AW139's tail
+    rotor is on the left side), holding the blades and a small hub. Returns the empty."""
+    mats = tail_materials(alpha)
+    rotor = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(rotor)
+    rotor.location = location
+    rotor.rotation_euler = (0, math.pi / 2, 0)   # local z (the rotor axis) along +x
+    if parent is not None:
+        rotor.parent = parent
+    me = tail_blade_mesh(f"{name}_blade", radius, chord, mats)
+    for k in range(blades):
+        ob = bpy.data.objects.new(f"{name}_blade", me)
+        bpy.context.collection.objects.link(ob)
+        ob.rotation_euler = (0, 0, phase + k * 2 * math.pi / blades)
+        ob.parent = rotor
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=TAIL_ROOT * radius * 1.1, depth=chord * 0.6)
+    hub = bpy.context.active_object
+    hub.name = f"{name}_hub"
+    hub.data.materials.append(mats[3])
+    hub.data.shade_smooth()
+    hub.parent = rotor
+    return rotor

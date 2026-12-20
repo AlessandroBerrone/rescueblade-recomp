@@ -78,7 +78,7 @@ PIEMONTE_LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
                   ("118-piemonte.png", 5.96, 1.64, 0.56, 0.56, 0.5),
                   ("hems-piemonte.png", 6.62, 1.63, 0.6, 0.6, 0.5)]
 VVF_LOGOS = [("vvf-name.png", 5.53, 1.005, 2.65, 0.21, 0.5),
-             ("vvf-registration.png", 9.35, 1.82, 1.24, 0.25, 0.25),
+             ("vvf-registration.png", 9.35, 1.9, 1.24, 0.25, 0.25),
              ("vvf-115.png", 4.55, 2.6, 0.59, 0.22, 0.25)]
 # Vigili del Fuoco: red above this line (white nose, white tail boom), a thin red line low
 # on the white band that follows the boom just above its underside, red belly below.
@@ -419,7 +419,6 @@ def build(livery_name="yellow"):
     metal = material("metal", (0.32, 0.33, 0.35, 1), rough=0.35, metal=0.6)
     white = material("white", (0.85, 0.85, 0.85, 1), rough=0.4)
     tyre = material("tyre", (0.02, 0.02, 0.02, 1), rough=0.8, coat=0)
-    tail_blade = material("tail_blade", (0.5, 0.48, 0.47, 1), rough=0.5, alpha=0.3)
 
     def body_prof(u):
         return (interp(BODY_TOP, u), interp(BODY_BOTTOM, u), interp(BODY_HALF_WIDTH, u),
@@ -471,14 +470,8 @@ def build(livery_name="yellow"):
     fin(livery, root)
     tu, tz, tr = TAIL_ROTOR
     cylinder("tail_gearbox", (0.17, tu, tz), 0.14, 0.32, livery, root, rot=(0, math.radians(90), 0))
-    tail = bpy.data.objects.new("tail_rotor", None)
-    bpy.context.collection.objects.link(tail)
-    tail.location = (0.36, tu, tz)
-    tail.parent = root
-    for k in range(4):
-        a = k * math.pi / 2 + math.radians(30)
-        box("tail_blade", (0, math.cos(a) * tr / 2, math.sin(a) * tr / 2), (0.03, tr, 0.2), tail_blade, tail,
-            rot=(a, 0, 0))
+    # tail rotor on the left side: four white blades with three red bands and a yellow tip
+    rotor_blades.add_tail_rotor("tail_rotor", (0.36, tu, tz), tr, 0.2, 4, phase=math.radians(120), parent=root)
 
     # Mast, the red hub cap and the main rotor: five blades shaped after Alessandro's AW139 blade
     # model, white on top with two red bands and a yellow tip, with the hub and grips (the render
