@@ -77,14 +77,20 @@ DECALS = Path(__file__).resolve().parent / "aw139_decals"
 PIEMONTE_LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
                   ("118-piemonte.png", 5.96, 1.64, 0.56, 0.56, 0.5),
                   ("hems-piemonte.png", 6.62, 1.63, 0.6, 0.6, 0.5)]
-VVF_LOGOS = [("vvf-name.png", 5.53, 1.005, 2.65, 0.21, 0.5),
-             ("vvf-registration.png", 9.35, 1.9, 1.24, 0.25, 0.25),
+# Vigili del Fuoco, after Alessandro's photos of VF 149: "VIGILI DEL FUOCO" behind the cabin
+# windows and "VF 149" just aft of it on the tail boom, on one line that rises about 7 degrees
+# towards the tail along the white band, with the thin red line under both. (The registration
+# sits a little higher and steeper, where the boom's underside sweeps up.)
+VVF_LOGOS = [("vvf-name.png", 7.0, 1.255, 3.0, 0.271, 0.3, 7),
+             ("vvf-registration.png", 9.3, 1.73, 1.31, 0.321, 0.25, 10),
              ("vvf-115.png", 4.55, 2.6, 0.59, 0.22, 0.25)]
-# Vigili del Fuoco: red above this line (white nose, white tail boom), a thin red line low
-# on the white band that follows the boom just above its underside, red belly below.
-VVF_UPPER = [(0, 3.0), (1.1, 3.0), (1.35, 1.13), (6.6, 1.13), (7.4, 1.6), (8.8, 2.6), (13.75, 3.0)]
-VVF_STRIPE = [(0, .72), (1.0, .82), (2.5, .86), (7.4, .86), (8.43, 1.22), (9.3, 1.42), (10.27, 1.68),
-              (11.25, 1.92), (12.23, 2.1), (13.75, 2.25)]
+# Vigili del Fuoco: red above this line (white nose, white tail boom, a red point along the top
+# of the boom), a thin red line on the white band under the lettering that then follows the
+# boom just above its underside, red belly below.
+VVF_UPPER = [(0, 3.0), (1.1, 3.0), (1.35, 1.36), (5.55, 1.36), (8.5, 1.8), (10.0, 2.1), (10.6, 2.45),
+             (13.75, 3.0)]
+VVF_STRIPE = [(0, .72), (1.0, .82), (2.5, .86), (5.5, .86), (8.5, 1.228), (9.29, 1.44), (10.27, 1.69),
+              (11.25, 1.93), (12.23, 2.1), (13.75, 2.25)]
 # body colour; optional red upper part; cheat line (curve, half width, colour); the gap down to
 # the red belly and where the belly ends towards the tail (u); the rotor fairing on the cowling
 # (colour, lowest z); how far out the stabiliser is red; window frames; logos
@@ -273,15 +279,20 @@ def livery_material(ref, livery):
     L.new(math_node("MULTIPLY", math_node("MULTIPLY", lines, side), 0.75), shade.inputs["Factor"])
     # logos: image textures mapped from (u, z), mirrored on the right side so they read forwards
     sign = math_node("SIGN", x)
-    for file, uc, zc, w, h, xmin in livery["logos"]:
+    for file, uc, zc, w, h, xmin, *tilt in livery["logos"]:
+        # an optional tilt (degrees) turns the decal so its baseline rises towards the tail
+        t = math.radians(tilt[0]) if tilt else 0.0
+        du, dz = math_node("SUBTRACT", u, uc), math_node("SUBTRACT", z, zc)
+        du_t = math_node("ADD", math_node("MULTIPLY", du, math.cos(t)), math_node("MULTIPLY", dz, math.sin(t)))
+        dz_t = math_node("SUBTRACT", math_node("MULTIPLY", dz, math.cos(t)), math_node("MULTIPLY", du, math.sin(t)))
         img = bpy.data.images.load(str(DECALS / file))
         img.pack()
         tex = N.new("ShaderNodeTexImage")
         tex.image = img
         tex.extension = "CLIP"
         tex.interpolation = "Cubic"
-        uvx = math_node("ADD", math_node("MULTIPLY", math_node("DIVIDE", math_node("SUBTRACT", u, uc), w), sign), 0.5)
-        uvy = math_node("ADD", math_node("DIVIDE", math_node("SUBTRACT", z, zc), h), 0.5)
+        uvx = math_node("ADD", math_node("MULTIPLY", math_node("DIVIDE", du_t, w), sign), 0.5)
+        uvy = math_node("ADD", math_node("DIVIDE", dz_t, h), 0.5)
         uv = N.new("ShaderNodeCombineXYZ")
         L.new(uvx, uv.inputs[0])
         L.new(uvy, uv.inputs[1])
