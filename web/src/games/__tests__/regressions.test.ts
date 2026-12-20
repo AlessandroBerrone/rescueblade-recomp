@@ -390,6 +390,36 @@ describe('graphics check fixes', () => {
   });
 });
 
+describe('widened view ground', () => {
+  it('keeps every tile of a ring together when a sprite after the ring stops the copter mid-tick', async () => {
+    const { setWideMargin } = await import('../../engine/runtime/WideView.ts');
+    setWideMargin(140);
+    try {
+      const { rt, input } = createHeadlessRuntime('rescueblade');
+      enterLevelGameplay(rt, input, 4);
+      // Level 4's yellow helicopter (sprite 80) zeroes gXVel when it rams the copter, as the
+      // seagulls do; here it does so on every tick while the copter tries to fly right.
+      rt.sprite(80).behaviors.push({ name: 'TestStopCopter', spriteNum: 80, exitFrame(ctx) { ctx.globals.gXVel = 0; } });
+      for (let t = 0; t < 120; t++) {
+        const copter = rt.sprite(4);
+        copter.vars.tiltAngle = -25;
+        if (copter.locV > 120) copter.vars.Yvel = -2;
+        rt.stepTick(input.update());
+      }
+      for (const name of ['QuadTileNear', 'QuadTileFar']) {
+        const xs = rt.getActiveSprites()
+          .filter((sp) => sp.behaviors.some((b) => b.name === name))
+          .map((sp) => sp.locH)
+          .sort((a, b) => a - b);
+        expect(xs.length).toBeGreaterThan(name === 'QuadTileNear' ? 5 : 9);
+        for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeCloseTo(128, 6);
+      }
+    } finally {
+      setWideMargin(0);
+    }
+  });
+});
+
 describe('level 4 oil rig', () => {
   it('scrolls steadily across the screen instead of flashing between two places', () => {
     const { rt, input } = createHeadlessRuntime('rescueblade');

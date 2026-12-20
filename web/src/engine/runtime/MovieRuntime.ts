@@ -71,6 +71,12 @@ export class MovieRuntime implements MovieRuntimeContext {
   private frameEpoch = 0;
   private prevPoses = new Map<number, SpritePose>();
   private prevPosesEpoch = -1;
+  /**
+   * Where a widened view's extra ground tiles run in the tick (see extendTileRings): right
+   * after their own ring, not at their high sprite number. Sprites without an entry run at
+   * their own number.
+   */
+  private runSlot = new Map<number, number>();
   /** How far the display is into the next tick (0..1); 1 draws the current poses. */
   private renderAlpha = 1;
   /** Visual cues for sounds (Bell Buoy rocking and ringing, points scored). */
@@ -365,6 +371,7 @@ export class MovieRuntime implements MovieRuntimeContext {
     this.frameScript = null;
     this.lastRolloverSprite = 0;
     this.currentFrame = frameNum;
+    this.runSlot.clear();
 
     const sf = this.bundle.score[frameNum - 1];
     if (!sf) return;
@@ -419,8 +426,7 @@ export class MovieRuntime implements MovieRuntimeContext {
 
     this.extendTileRings();
 
-    const sortedNums = [...this.sprites.keys()].sort((a, b) => a - b);
-    for (const num of sortedNums) {
+    for (const num of this.spritesInRunOrder()) {
       const sp = this.sprites.get(num)!;
       for (const b of sp.behaviors) {
         b.beginSprite?.(this, sp);
@@ -429,10 +435,20 @@ export class MovieRuntime implements MovieRuntimeContext {
   }
 
 
+  /** Sprite numbers in the order their behaviours run each tick. */
+  private spritesInRunOrder(): number[] {
+    const slot = (n: number) => this.runSlot.get(n) ?? n;
+    return [...this.sprites.keys()].sort((a, b) => slot(a) - slot(b));
+  }
+
   /**
    * Widened view: give each ring of ground tiles enough copies of its own tiles to cover
    * the wider screen, so no tile is recycled in sight (see WideView.ts). Copies get high
-   * sprite numbers, after every score sprite, so they run after the sea frame counter.
+   * sprite numbers, free of the score's, but run right after the ring's last score tile:
+   * every tile of a ring must scroll by the same gXVel. Sprites after the ring may change
+   * it within the tick (a seagull or the yellow helicopter hitting the copter stops it
+   * dead), and copies running after them drifted away from the score tiles, leaving a
+   * sky-blue crack between the two groups for the rest of the level.
    */
   private extendTileRings(): void {
     const e = wideMargin();
@@ -455,6 +471,7 @@ export class MovieRuntime implements MovieRuntimeContext {
       let left = tiles[0].locH;
       let right = tiles[tiles.length - 1].locH;
       const original = tiles.length;
+      const lastScoreTile = Math.max(...tiles.map((sp) => sp.spriteNum));
       for (let k = 0; k < count - original; k++) {
         // Alternate sides so the ring stays centred on the stage.
         const x = k % 2 === 0 ? (right += step) : (left -= step);
@@ -469,6 +486,7 @@ export class MovieRuntime implements MovieRuntimeContext {
           behaviors: [factory()],
         };
         this.sprites.set(copy.spriteNum, copy);
+        this.runSlot.set(copy.spriteNum, lastScoreTile + (k + 1) / 1000);
         if (ring.scenery) {
           const scenerySrc = this.sprites.get(src.spriteNum + 5);
           const scenery: SpriteInstance = scenerySrc
@@ -547,8 +565,7 @@ export class MovieRuntime implements MovieRuntimeContext {
 
     const before = snapshot(this.globals);
     const wasPaused = this.globals.gPaused !== 0;
-    const sortedNums = [...this.sprites.keys()].sort((a, b) => a - b);
-    for (const num of sortedNums) {
+    for (const num of this.spritesInRunOrder()) {
       const sp = this.sprites.get(num);
       if (!sp) continue;
       for (const b of sp.behaviors) {
