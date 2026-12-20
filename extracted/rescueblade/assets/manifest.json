@@ -1713,7 +1713,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_023__SANDQU_1.png"
     },
@@ -3230,7 +3230,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_064__HELIPA_1.png"
     },
@@ -3267,7 +3267,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_065__HELIPA_1.png"
     },
@@ -3304,7 +3304,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_066__HQFRON_1.png"
     },
@@ -3341,7 +3341,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_067__HQFRON_1.png"
     },
@@ -3378,7 +3378,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_068__SNOWQU_1.png"
     },
@@ -3415,7 +3415,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_069__BASALT_1.png"
     },
@@ -3452,7 +3452,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/2_070__BASALT_2.png"
     },
@@ -5745,7 +5745,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_044__BLUESK_1.png"
     },
@@ -5782,7 +5782,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_045__unnamed.png"
     },
@@ -5819,7 +5819,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_046__unnamed.png"
     },
@@ -5892,7 +5892,7 @@
         "bpp": 32,
         "flags": 96,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_048__unnamed.png"
     },
@@ -6336,7 +6336,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_060__unnamed.png"
     },
@@ -6447,7 +6447,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_063__unnamed.png"
     },
@@ -6484,7 +6484,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_064__unnamed.png"
     },
@@ -6521,7 +6521,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_065__unnamed.png"
     },
@@ -6558,7 +6558,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_066__unnamed.png"
     },
@@ -6632,7 +6632,7 @@
         "bpp": 32,
         "flags": 32,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_068__unnamed.png"
     },
@@ -6816,7 +6816,7 @@
         "bpp": 32,
         "flags": 65,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_073__Smoke.png"
     },
@@ -7334,7 +7334,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_087__COPTER_1.png"
     },
@@ -7456,7 +7456,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_089__COPTER_2.png"
     },
@@ -7751,7 +7751,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_094__DarkSkyDrop_1.png"
     },
@@ -9646,7 +9646,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_125__unnamed.png"
     },
@@ -9683,7 +9683,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_126__HOSEPL_2.png"
     },
@@ -9720,7 +9720,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_127__unnamed.png"
     },
@@ -10127,7 +10127,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_138__REDMOO_1.png"
     },
@@ -10294,7 +10294,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_142__TRANSF_2.png"
     },
@@ -10331,7 +10331,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_143__TRANSF_1.png"
     },
@@ -11194,7 +11194,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_162__NUCLEA_2.png"
     },
@@ -11823,7 +11823,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_170__ARCTIC_1.png"
     },
@@ -12304,7 +12304,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_183__unnamed.png"
     },
@@ -12341,7 +12341,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_184__unnamed.png"
     },
@@ -12378,7 +12378,7 @@
         "bpp": 32,
         "flags": 64,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_185__unnamed.png"
     },
@@ -13346,7 +13346,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_213__VOLCAN_2.png"
     },
@@ -13420,7 +13420,7 @@
         "bpp": 32,
         "flags": 0,
         "paletteId": -101,
-        "hasAlpha": true
+        "hasAlpha": false
       },
       "file": "bitmaps/3_215__VOLCAN_2.png"
     },

@@ -344,6 +344,18 @@ def parse_vwsc(buf: bytes):
 
 
 
+# Bitmap flags with neither of these bits set mark a member whose ALFA chunk Director
+# ignores ("Use Embedded Alpha" off). Their ALFA planes are leftovers that do not match
+# the picture: applying them left the cable guy, the snow and tentacle survivors, the
+# water nozzle and the fireball mostly see-through. Ink (Background Transparent) does
+# the keying for these members, as in the original.
+ALPHA_FLAG_BITS = 0x10 | 0x80
+
+
+def alpha_is_ignored(flags: int) -> bool:
+    return (flags & ALPHA_FLAG_BITS) == 0
+
+
 def decode_bitmap(spec_raw: bytes, edim_bytes, bitd_bytes, alfa_bytes):
     bpr_raw, top, left, bottom, right = struct.unpack(">Hhhhh", spec_raw[:10])
     reg_y, reg_x = struct.unpack(">hh", spec_raw[18:22])
@@ -425,7 +437,7 @@ def decode_bitmap(spec_raw: bytes, edim_bytes, bitd_bytes, alfa_bytes):
         else:
             raise ValueError(f"Unsupported BITD bpp={bpp}")
 
-    if img is not None and alfa_bytes is not None:
+    if img is not None and alfa_bytes is not None and not alpha_is_ignored(flags):
         # ALFA rows are padded to an even number of bytes (like BITD rows):
         # for odd widths, reading them as w*h shifts every row by one pixel.
         alpha_stride = w + (w & 1)

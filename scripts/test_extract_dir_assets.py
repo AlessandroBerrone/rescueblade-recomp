@@ -13,13 +13,13 @@ from PIL import Image
 import extract_dir_assets as E
 
 
-def bitmap_spec(w: int, h: int, bpp: int = 32) -> bytes:
+def bitmap_spec(w: int, h: int, bpp: int = 32, flags: int = 0) -> bytes:
     # bytesPerRow, top, left, bottom, right, (8 unused), regY, regX, flags, bpp, paletteId
     return (
         struct.pack(">Hhhhh", w * 4, 0, 0, h, w)
         + b"\x00" * 8
         + struct.pack(">hh", 0, 0)
-        + bytes([0, bpp])
+        + bytes([flags, bpp])
         + struct.pack(">i", -101)
     )
 
@@ -34,11 +34,11 @@ def literal_packbits(data: bytes) -> bytes:
 
 
 class DecodeBitmapAlphaTest(unittest.TestCase):
-    def _decode(self, w: int, h: int, alpha_rows: list[bytes]):
+    def _decode(self, w: int, h: int, alpha_rows: list[bytes], flags: int = 0x10):
         jpeg = BytesIO()
         Image.new("RGB", (w, h), (200, 30, 30)).save(jpeg, format="JPEG")
         alfa = literal_packbits(b"".join(alpha_rows))
-        img, meta = E.decode_bitmap(bitmap_spec(w, h), jpeg.getvalue(), None, alfa)
+        img, meta = E.decode_bitmap(bitmap_spec(w, h, flags=flags), jpeg.getvalue(), None, alfa)
         return img, meta
 
     def test_odd_width_alpha_rows_are_padded_to_even(self):
@@ -52,6 +52,19 @@ class DecodeBitmapAlphaTest(unittest.TestCase):
         rows = [bytes([1, 2]), bytes([3, 4])]
         img, _ = self._decode(2, 2, rows)
         self.assertEqual(list(img.getchannel("A").getdata()), [1, 2, 3, 4])
+
+    def test_alpha_is_ignored_when_the_member_does_not_use_it(self):
+        # The cable guy (Gfx 46, flags 0x40) carries an ALFA plane Director never applies.
+        for flags in (0x00, 0x20, 0x40, 0x41, 0x60):
+            img, meta = self._decode(2, 2, [bytes([0, 0]), bytes([0, 0])], flags=flags)
+            self.assertFalse(meta["hasAlpha"], flags)
+            self.assertEqual(list(img.getchannel("A").getdata()), [255] * 4)
+
+    def test_alpha_is_kept_when_the_member_uses_it(self):
+        for flags in (0x10, 0x80, 0x90, 0xC0, 0xD0):
+            img, meta = self._decode(2, 2, [bytes([0, 9]), bytes([0, 0])], flags=flags)
+            self.assertTrue(meta["hasAlpha"], flags)
+            self.assertEqual(list(img.getchannel("A").getdata()), [0, 9, 0, 0])
 
 
 class DecodeBitmap32Test(unittest.TestCase):
