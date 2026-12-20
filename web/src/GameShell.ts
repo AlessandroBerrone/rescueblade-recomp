@@ -24,7 +24,7 @@ import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPr
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
-import { fitAspect, readWidePref, STAGE_ASPECT, writeWidePref } from './ui/ScreenFit.ts';
+import { fitAspect, nextScreenMode, readScreenMode, screenModeLabel, STAGE_ASPECT, writeScreenMode } from './ui/ScreenFit.ts';
 import { readSmoothPref, writeSmoothPref } from './engine/runtime/MotionSmoothing.ts';
 
 export class GameShell {
@@ -38,7 +38,7 @@ export class GameShell {
   private loading = false;
   private hdHud = true;
   private hdGraphics = readGraphicsPref();
-  private widescreen = readWidePref();
+  private screenMode = readScreenMode();
   private smoothMotion = readSmoothPref();
 
   private readonly statusEl: HTMLElement;
@@ -86,7 +86,7 @@ export class GameShell {
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
             <button id="gs-smooth" type="button" title="Fluido: disegna il movimento anche tra un fotogramma e l'altro del gioco (30 al secondo), più morbido sugli schermi a 60 Hz e oltre">Movimento: Fluido</button>
-            <button id="gs-wide" type="button" title="A schermo intero: allarga il gioco fino al 16:9 o tieni la forma originale con le bande nere">Schermo: 16:9</button>
+            <button id="gs-wide" type="button" title="A schermo intero: 16:9 allarga il gioco fino al 16:9, Pieno riempie anche schermi più larghi (telefoni 20:9, monitor 21:9), Originale tiene la forma originale con le bande nere">Schermo: 16:9</button>
             <button id="gs-home" type="button" title="Torna alla schermata iniziale per scegliere il gioco">Cambia gioco</button>
             <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
             <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
@@ -257,15 +257,14 @@ export class GameShell {
 
     const wideBtn = root.querySelector<HTMLButtonElement>('#gs-wide')!;
     const showWide = () => {
-      wideBtn.textContent = `Schermo: ${this.widescreen ? '16:9' : 'Originale'}`;
-      wideBtn.setAttribute('aria-pressed', String(this.widescreen));
+      wideBtn.textContent = `Schermo: ${screenModeLabel(this.screenMode)}`;
     };
     showWide();
     wideBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       wideBtn.blur(); // keep Space/Enter going to the game, not to this button
-      this.widescreen = !this.widescreen;
-      writeWidePref(this.widescreen);
+      this.screenMode = nextScreenMode(this.screenMode);
+      writeScreenMode(this.screenMode);
       showWide();
       this.applyScreenFit();
     });
@@ -367,14 +366,36 @@ export class GameShell {
 
   /**
    * Full screen (and the phone layout, which always fills the screen) widens the picture
-   * to the screen's shape, up to 16:9, when "Schermo: 16:9" is on. The windowed game keeps 512x330.
+   * to the screen's shape: up to 16:9 with "Schermo: 16:9", up to 21:9 with "Schermo: Pieno".
+   * The windowed game keeps 512x330.
    */
   private applyScreenFit(): void {
     const fs = document.fullscreenElement === this.stageCanvas || document.fullscreenElement === this.stageWrap;
     const fills = fs || this.touchControls !== null;
-    const aspect = fills ? fitAspect(window.innerWidth, window.innerHeight, this.widescreen) : STAGE_ASPECT;
+    let aspect = STAGE_ASPECT;
+    if (fills) {
+      const [w, h] = this.availableScreenSize();
+      aspect = fitAspect(w, h, this.screenMode);
+    }
     this.renderer.setStretchX(aspect / STAGE_ASPECT);
     document.documentElement.style.setProperty('--stage-aspect', String(aspect));
+  }
+
+  /**
+   * Room the picture can take. On phones the stage box keeps clear of the camera cutout and
+   * rounded corners (safe-area padding), so a 20:9 screen offers a little less than 20:9.
+   */
+  private availableScreenSize(): [number, number] {
+    const box = this.touchControls ? this.stageWrap.querySelector<HTMLElement>('.stage-box') : null;
+    if (box && box.clientWidth > 0 && box.clientHeight > 0) {
+      const cs = getComputedStyle(box);
+      const px = (v: string) => Number.parseFloat(v) || 0;
+      return [
+        box.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight),
+        box.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom),
+      ];
+    }
+    return [window.innerWidth, window.innerHeight];
   }
 
   private async switchGame(gameId: GameId): Promise<void> {

@@ -1,17 +1,35 @@
 /**
- * How the 512x330 game fills a full screen. "16:9" widens the picture up to a 16:9 shape
- * (a 16:9 monitor or phone is filled edge to edge, a wider one keeps thin bars), "Originale"
- * keeps the original shape with black bars at the sides. The choice is remembered.
+ * How the 512x330 game fills a full screen:
+ * - "16:9" widens the picture up to a 16:9 shape (16:9 and 16:10 screens are filled edge to
+ *   edge, wider ones keep bars at the sides);
+ * - "Pieno" widens it to any screen shape up to 21:9 (phones like the Pixel 9a at 20:9,
+ *   ultrawide monitors), at the cost of a stronger horizontal stretch;
+ * - "Originale" keeps the original shape with black bars at the sides.
+ * The choice is remembered.
  */
 
 export const STAGE_ASPECT = 512 / 330;
 export const WIDE_ASPECT = 16 / 9;
+/** Widest shape "Pieno" follows: a little past 21:9 (2.33), so 3440x1440 monitors are filled. */
+export const FULL_ASPECT = 2.4;
 const PREF_KEY = 'rc_widescreen';
 
-/** Shape of the picture for a screen of viewW x viewH: never narrower than the original, never wider than 16:9. */
-export function fitAspect(viewW: number, viewH: number, wide: boolean): number {
-  if (!wide || viewW <= 0 || viewH <= 0) return STAGE_ASPECT;
-  return Math.max(STAGE_ASPECT, Math.min(WIDE_ASPECT, viewW / viewH));
+export type ScreenMode = 'wide' | 'full' | 'orig';
+
+/** Button order: 16:9 → Pieno → Originale → 16:9. */
+export function nextScreenMode(mode: ScreenMode): ScreenMode {
+  return mode === 'wide' ? 'full' : mode === 'full' ? 'orig' : 'wide';
+}
+
+export function screenModeLabel(mode: ScreenMode): string {
+  return mode === 'wide' ? '16:9' : mode === 'full' ? 'Pieno' : 'Originale';
+}
+
+/** Shape of the picture for a screen of viewW x viewH: never narrower than the original, never wider than the mode allows. */
+export function fitAspect(viewW: number, viewH: number, mode: ScreenMode): number {
+  if (mode === 'orig' || viewW <= 0 || viewH <= 0) return STAGE_ASPECT;
+  const max = mode === 'full' ? FULL_ASPECT : WIDE_ASPECT;
+  return Math.max(STAGE_ASPECT, Math.min(max, viewW / viewH));
 }
 
 /**
@@ -46,17 +64,18 @@ export function canvasContentRect(el: HTMLElement): { left: number; top: number;
   return rect;
 }
 
-export function readWidePref(): boolean {
+export function readScreenMode(): ScreenMode {
   try {
-    return localStorage.getItem(PREF_KEY) !== '0';
+    const v = localStorage.getItem(PREF_KEY);
+    return v === '0' ? 'orig' : v === '2' ? 'full' : 'wide';
   } catch {
-    return true;
+    return 'wide';
   }
 }
 
-export function writeWidePref(on: boolean): void {
+export function writeScreenMode(mode: ScreenMode): void {
   try {
-    localStorage.setItem(PREF_KEY, on ? '1' : '0');
+    localStorage.setItem(PREF_KEY, mode === 'orig' ? '0' : mode === 'full' ? '2' : '1');
   } catch {
     // Private mode: the choice just isn't remembered.
   }
