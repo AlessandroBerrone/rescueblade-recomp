@@ -72,7 +72,7 @@ DARK = (0.03, 0.03, 0.035, 1)
 # and how far out from the centre line the skin must be (so the decal stays on the sides).
 DECALS = Path(__file__).resolve().parent / "aw139_decals"
 PIEMONTE_LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
-                  ("118-piemonte.png", 5.96, 1.54, 0.56, 0.56, 0.5),
+                  ("118-piemonte.png", 5.96, 1.64, 0.56, 0.56, 0.5),
                   ("hems-piemonte.png", 6.62, 1.63, 0.6, 0.6, 0.5)]
 VVF_LOGOS = [("vvf-name.png", 5.53, 1.005, 2.65, 0.21, 0.5),
              ("vvf-registration.png", 9.35, 1.82, 1.24, 0.25, 0.25),
