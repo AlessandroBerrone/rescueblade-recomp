@@ -297,6 +297,33 @@ describe('score channel sprite properties', () => {
   });
 });
 
+describe('cable guy at take-off', () => {
+  for (const [gameId, level] of [['rescueblade', 2], ['bermuda', 1]] as const) {
+    it(`rides inside the copter until the winch pays out (${gameId} level ${level})`, () => {
+      const { rt, input } = createHeadlessRuntime(gameId);
+      rt.stepTick(input.update());
+      enterLevelGameplay(rt, input, level);
+      for (let t = 0; t < 5; t++) rt.stepTick(input.update());
+      const guy = rt.sprite(6);
+      const cable = rt.sprite(5);
+      expect(rt.globals.gCableLength).toBe(0);
+      expect(guy.visible).toBe(false);
+      expect(cable.visible).toBe(false);
+
+      guy.vars.cableState = 'GODOWN';
+      for (let t = 0; t < 10; t++) rt.stepTick(input.update());
+      expect(rt.globals.gCableLength).toBeGreaterThan(0);
+      expect(guy.visible).toBe(true);
+      expect(cable.visible).toBe(true);
+
+      guy.vars.cableState = 'GOUP';
+      for (let t = 0; t < 20; t++) rt.stepTick(input.update());
+      expect(rt.globals.gCableLength).toBe(0);
+      expect(guy.visible).toBe(false);
+    });
+  }
+});
+
 describe('near ground tiles', () => {
   it('starts the five near strips on consecutive map tiles, like Lingo integer()', () => {
     const { rt, input } = createHeadlessRuntime('rescueblade');
