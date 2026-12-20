@@ -4,10 +4,17 @@ import { lingoInteger, MENU_FOCUS_BACK } from '../../engine/runtime/MovieGlobals
 import { effectiveLockOut, setUnlockAll } from '../../engine/runtime/LevelUnlock.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
 
+/**
+ * Loops a world x the way every Lingo script does: two `if`s in a row, not if/else.
+ * The order matters when the window is narrower than the loop, as for the level 4
+ * oil rig (loopX = loopWidth - its start x = 458, loop 1408): a sprite past loopX is
+ * pulled back by one and pushed again by the other, so it stays where it is. With
+ * if/else it jumped between x and x - loopWidth every tick and flashed on screen.
+ */
 export function wrapWorldX(x: number, loopX: number, loopWidth: number): number {
   if (loopWidth <= 0) return x;
-  if (x > loopX) return x - loopWidth;
-  if (x < -loopX) return x + loopWidth;
+  if (x > loopX) x -= loopWidth;
+  if (x < -loopX) x += loopWidth;
   return x;
 }
 
