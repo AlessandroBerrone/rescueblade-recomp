@@ -79,12 +79,14 @@ export function onPicture(el: HTMLElement, clientX: number, clientY: number): bo
   return clientX >= r.left && clientX <= r.left + r.width && clientY >= r.top && clientY <= r.top + r.height;
 }
 
-export function readScreenMode(): ScreenMode {
+/** Saved choice; with none, phones and tablets start on "Pieno", desktops on "16:9". */
+export function readScreenMode(touch = false): ScreenMode {
+  const fallback: ScreenMode = touch ? 'full' : 'wide';
   try {
     const v = localStorage.getItem(PREF_KEY);
-    return v === '0' ? 'orig' : v === '2' ? 'full' : 'wide';
+    return v === '0' ? 'orig' : v === '2' ? 'full' : v === '1' ? 'wide' : fallback;
   } catch {
-    return 'wide';
+    return fallback;
   }
 }
 

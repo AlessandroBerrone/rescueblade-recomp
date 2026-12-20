@@ -61,3 +61,20 @@ describe('contentRect', () => {
     expect(contentRect(rect, 512 / 330)).toEqual(rect);
   });
 });
+
+describe('readScreenMode', () => {
+  it('starts phones on Pieno and desktops on 16:9 when nothing is saved', async () => {
+    const store = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    const { readScreenMode, writeScreenMode } = await import('../ScreenFit.ts');
+    expect(readScreenMode(true)).toBe('full');
+    expect(readScreenMode(false)).toBe('wide');
+    writeScreenMode('wide');
+    expect(readScreenMode(true)).toBe('wide');
+    writeScreenMode('orig');
+    expect(readScreenMode(true)).toBe('orig');
+  });
+});

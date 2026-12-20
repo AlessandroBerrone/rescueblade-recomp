@@ -39,7 +39,7 @@ export class GameShell {
   private loading = false;
   private hdHud = true;
   private hdGraphics = readGraphicsPref();
-  private screenMode = readScreenMode();
+  private screenMode = readScreenMode(wantsTouchControls());
   private smoothMotion = readSmoothPref();
 
   private readonly statusEl: HTMLElement;
