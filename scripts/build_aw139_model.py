@@ -106,7 +106,9 @@ LIVERIES = {
             "logos": VVF_LOGOS},
 }
 # Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
-DOORS = [(2.1, 2.86, 0.62, 2.1), (4.18, 5.62, 0.62, 2.12)]
+DOORS = [(2.1, 2.86, 0.62, 2.1), (3.64, 5.34, 0.62, 2.12)]
+# Cabin windows (u0, u1) as on the three-view: one behind the cockpit door, two in the sliding door.
+CABIN_WINDOWS = [(2.97, 3.45), (3.78, 4.42), (4.57, 5.2)]
 LINE = 0.009
 
 
@@ -443,14 +445,14 @@ def build(livery_name="yellow"):
 
     loft("cowling", np.linspace(2.67, 8.6, 90), cowl_prof, livery).parent = root
 
-    # Glass: windscreen, cockpit door windows, four cabin windows a side, each in a frame.
+    # Glass: windscreen, cockpit door windows, three cabin windows a side, each in a frame.
     windscreen(glass, root)
     for side in (1, -1):
         side_patch("door_window_frame", rounded_rect(2.16, 2.8, 1.16, 1.9, 0.07, slant=0.18), frame, 0.008, side, root)
         side_patch("door_window", rounded_rect(2.2, 2.76, 1.2, 1.86, 0.05, slant=0.18), glass, 0.016, side, root)
-        for u0 in (2.95, 3.6, 4.27, 4.92):
-            side_patch("window_frame", rounded_rect(u0 - 0.05, u0 + 0.55, 1.17, 1.9, 0.15), frame, 0.008, side, root)
-            side_patch("window", rounded_rect(u0, u0 + 0.5, 1.22, 1.85, 0.12), glass, 0.016, side, root)
+        for u0, u1 in CABIN_WINDOWS:
+            side_patch("window_frame", rounded_rect(u0 - 0.05, u1 + 0.05, 1.17, 1.97, 0.15), frame, 0.008, side, root)
+            side_patch("window", rounded_rect(u0, u1, 1.22, 1.92, 0.12), glass, 0.016, side, root)
         # the dark engine air grille
         g = 0.69
         box("grille", (side * g, 6.25, 2.68), (0.04, 0.35, 0.45), dark, root)
