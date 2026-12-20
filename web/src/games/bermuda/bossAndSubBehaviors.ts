@@ -3,6 +3,7 @@ import type { Quad2D } from '../../engine/render/types.ts';
 import { HIT_CHANNEL, wrapWorldX } from '../shared/coreBehaviors.ts';
 import { lingoInteger } from '../../engine/runtime/MovieGlobals.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
+import { WinchButton } from '../shared/winchInput.ts';
 import { breathe, knock } from '../../engine/runtime/CableGuyCare.ts';
 
 export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFactory>): void {
@@ -727,6 +728,7 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
     let photoFlash!: SpriteInstance; let cableGuyOverlay!: SpriteInstance; let cableGuyBubbles!: SpriteInstance;
     let prevSpace = false; let xpos = 0; let ypos = 0; let mapXPos = 0;
     let prevGroundID = -1; let frameDir = 1; let winchWait = 0; let oofCount = 1; let photoCounter = 0;
+    const winchButton = new WinchButton();
     return {
       name: 'SubmarineCableGuy',
       spriteNum: 0,
@@ -740,12 +742,12 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
         mapXPos = 256 - 64 - 5 - xpos + (ctx.globals.gTileIDList.length / 2) * 128;
         prevGroundID = -1; cableGuyOverlay.locZ = 1001; cable.locZ = 101; sp.locZ = 102; cableGuyBubbles.locZ = -1002;
         sp.vars.sharkCounter = 0; sp.vars.hurt = 0; frameDir = 1; sp.vars.speechCounter = ctx.random(7);
-        winchWait = 0; oofCount = 1; photoCounter = 0; sp.vars.takingPhoto = 0;
+        winchWait = 0; oofCount = 1; photoCounter = 0; sp.vars.takingPhoto = 0; winchButton.reset();
       },
       exitFrame(ctx, sp) {
         const g = ctx.globals;
         if (g.gPaused !== 0) return;
-        const spaceDown = ctx.getInput().actions.action.isPressed;
+        const spaceDown = winchButton.read(ctx.getInput().actions.action.isPressed);
         xpos += g.gXVel + g.gXOffset;
         sp.vars.takingPhoto = 0; photoFlash.blend = 0;
         if (spaceDown && g.gCoconuts > 0) {

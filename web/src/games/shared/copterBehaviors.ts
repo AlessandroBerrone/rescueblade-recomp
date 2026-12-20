@@ -2,6 +2,7 @@ import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../..
 import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
 import { breathe, knock } from '../../engine/runtime/CableGuyCare.ts';
 import { HIT_CHANNEL, SOUND_CHANNELS, wrapWorldX } from './coreBehaviors.ts';
+import { WinchButton } from './winchInput.ts';
 
 export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>): void {
   map.set('Copter', () => {
@@ -341,6 +342,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
     let frameDir = 1;
     let winchWait = 0;
     let oofCount = 1;
+    const winchButton = new WinchButton();
 
     const doGroundHeight1 = (ctx: MovieRuntimeContext, sp: SpriteInstance) => {
       const g = ctx.globals;
@@ -457,13 +459,14 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         sp.vars.speechCounter = ctx.random(7);
         winchWait = 0;
         oofCount = 1;
+        winchButton.reset();
       },
       exitFrame(ctx, sp) {
         const g = ctx.globals;
         if (g.gPaused !== 0) return;
         const wrecked = g.gCopterWrecked;
         if (wrecked && sp.vars.cutLoose === undefined) sp.vars.cutLoose = sp.visible;
-        const spaceDown = !wrecked && ctx.getInput().actions.action.isPressed;
+        const spaceDown = winchButton.read(!wrecked && ctx.getInput().actions.action.isPressed);
         xpos += g.gXVel + g.gXOffset;
         let xvel = Number(sp.vars.Xvel ?? 0);
         let yvel = Number(sp.vars.Yvel ?? 0);

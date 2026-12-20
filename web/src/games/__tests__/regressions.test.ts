@@ -324,6 +324,40 @@ describe('cable guy at take-off', () => {
   }
 });
 
+describe('cable guy after TAKE OFF with the A button', () => {
+  it('does not lower the winch when the A that started the level is let go', () => {
+    // On a phone A is both "confirm" (TAKE OFF) and the winch.
+    const { rt, input } = createHeadlessRuntime('rescueblade');
+    rt.stepTick(input.update());
+    rt.globals.gLevel = 2;
+    rt.go('Level2');
+    rt.stepTick(input.update());
+    const gameplay = frameOfLabel(rt, 'Level2') + 1;
+    const pressA = (down: boolean) => {
+      input.touch.setAction('action', down);
+      input.touch.setAction('confirm', down);
+    };
+    for (let t = 0; t < 300 && rt.currentFrame !== gameplay; t++) {
+      pressA(true);
+      rt.stepTick(input.update());
+    }
+    expect(rt.currentFrame).toBe(gameplay);
+    for (let t = 0; t < 3; t++) rt.stepTick(input.update());
+    pressA(false);
+    for (let t = 0; t < 30; t++) rt.stepTick(input.update());
+    expect(rt.globals.gCableLength).toBe(0);
+    expect(rt.sprite(6).visible).toBe(false);
+
+    // A fresh tap in flight still lowers the winch.
+    pressA(true);
+    rt.stepTick(input.update());
+    pressA(false);
+    for (let t = 0; t < 10; t++) rt.stepTick(input.update());
+    expect(rt.globals.gCableLength).toBeGreaterThan(0);
+    expect(rt.sprite(6).visible).toBe(true);
+  });
+});
+
 describe('near ground tiles', () => {
   it('starts the five near strips on consecutive map tiles, like Lingo integer()', () => {
     const { rt, input } = createHeadlessRuntime('rescueblade');
