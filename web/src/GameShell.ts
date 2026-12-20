@@ -177,6 +177,8 @@ export class GameShell {
     this.updateGraphicsButton();
 
     this.sound.setMusicVolume(this.music.musicVolume / 100);
+    // No music or effects while the app sits in the background.
+    document.addEventListener('visibilitychange', () => this.sound.setBackground(document.hidden));
     void this.sound.loadMusic(`${import.meta.env.BASE_URL}audio/menu-theme.mp3`, MENU_THEME_SEC);
     this.bindUI(root);
     this.applyScreenFit();

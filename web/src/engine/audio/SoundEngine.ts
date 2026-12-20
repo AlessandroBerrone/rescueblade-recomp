@@ -24,6 +24,7 @@ export interface AudioContextLike {
   readonly currentTime: number;
   readonly destination: AudioNode;
   resume(): Promise<void>;
+  suspend?(): Promise<void>;
   decodeAudioData(audioData: ArrayBuffer): Promise<AudioBuffer>;
   createBufferSource(): AudioBufferSourceNode;
   createGain(): GainNode;
@@ -45,6 +46,8 @@ export class SoundEngine {
   private musicWanted = false;
   private musicLoopSec = 0;
   private musicVolume = 1;
+  /** The page is hidden (app sent to the background): keep every sound silent. */
+  private backgrounded = false;
 
   constructor(createContext?: () => AudioContextLike) {
     this.createCtx =
@@ -74,9 +77,21 @@ export class SoundEngine {
 
   public async unlock(): Promise<void> {
     const ctx = this.ensureContext();
-    if (ctx && ctx.state === 'suspended') {
+    if (ctx && ctx.state === 'suspended' && !this.backgrounded) {
       await ctx.resume();
     }
+  }
+
+  /**
+   * Hidden page (home button, another app, screen off): suspend the whole audio context,
+   * so music and effects stop with the picture; visible again: carry on where they were.
+   */
+  public setBackground(hidden: boolean): void {
+    this.backgrounded = hidden;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (hidden) void ctx.suspend?.().catch(() => {});
+    else if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
   }
 
   public setMasterVolume(vol: number): void {
@@ -294,7 +309,7 @@ export class SoundEngine {
     if (!asset) return;
     const st = this.getOrCreateChannel(channel);
     if (!st) return;
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && this.ctx.state === 'suspended' && !this.backgrounded) {
       void this.ctx.resume();
     }
     this.startChannelNode(st, asset, 0);
