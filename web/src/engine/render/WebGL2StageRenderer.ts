@@ -134,6 +134,7 @@ export class WebGL2StageRenderer {
   public readonly stageHeight: number;
   private renderScale: number;
   /** Horizontal widening of the picture (1 = original shape), e.g. to fill a 16:9 screen. */
+  /** How much wider than 512x330 the view is (1 = original): the scene shows more at the sides. */
   private stretchX = 1;
 
   private readonly canvas: HTMLCanvasElement;
@@ -291,7 +292,7 @@ export class WebGL2StageRenderer {
     this.resizeBuffer();
   }
 
-  /** Widens the drawing buffer by `factor`; the stage is drawn stretched across it. */
+  /** Widens the view by `factor`: the stage keeps its shape, centred, with more of the scene to each side. */
   public setStretchX(factor: number): void {
     const next = Math.max(1, Math.min(2, factor));
     if (Math.abs(next - this.stretchX) < 1e-4) return;
@@ -336,7 +337,8 @@ export class WebGL2StageRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     gl.useProgram(this.program);
-    gl.uniform2f(this.uStageSize, this.stageWidth, this.stageHeight);
+    const widen = this.stretchX > 1;
+    gl.uniform2f(this.uStageSize, widen ? this.stageWidth * this.stretchX : this.stageWidth, this.stageHeight);
     gl.uniform1i(this.uTex, 0);
     gl.uniform1i(this.uMaskTex, 1);
     gl.bindVertexArray(this.vao);
@@ -363,14 +365,31 @@ export class WebGL2StageRenderer {
         quad: sp.quad,
       });
 
-      if (sp.hud && this.stretchX > 1) corners = this.unstretchHud(corners);
-      const [p0, p1, p2, p3] = corners;
+      if (widen) corners = this.widenCorners(corners, Boolean(sp.hud));
+      let [p0, p1, p2, p3] = corners;
       const [q0, q1, q2, q3] = sp.quad
         ? computeQuadProjectiveFactors(p0, p1, p2, p3)
         : ([1, 1, 1, 1] as const);
 
-      const u0 = sp.flipH ? 1 : 0;
-      const u1 = sp.flipH ? 0 : 1;
+      let u0 = sp.flipH ? 1 : 0;
+      let u1 = sp.flipH ? 0 : 1;
+      // A full-width backdrop (sky, storm, underwater) is only 512 wide: carry its edge
+      // colours out to the widened sides, so the sky goes on instead of a flat panel.
+      if (widen && !sp.quad && !sp.hud && !sp.rotation && isBackdrop(corners, this.stageWidth, this.stretchX)) {
+        const L = p0.x;
+        const R = p1.x;
+        const left = 0;
+        const right = this.stageWidth * this.stretchX;
+        const du = u1 - u0;
+        const nu0 = u0 + ((left - L) / (R - L)) * du;
+        const nu1 = u0 + ((right - L) / (R - L)) * du;
+        u0 = nu0;
+        u1 = nu1;
+        p0 = { x: left, y: p0.y };
+        p3 = { x: left, y: p3.y };
+        p1 = { x: right, y: p1.y };
+        p2 = { x: right, y: p2.y };
+      }
       const v0 = sp.flipV ? 1 : 0;
       const v1 = sp.flipV ? 0 : 1;
 
@@ -428,17 +447,16 @@ export class WebGL2StageRenderer {
     gl.bindVertexArray(null);
   }
 
-  /**
-   * The widened picture would widen the HUD too. Squeeze a HUD sprite back by the stretch
-   * around the edge it belongs to (left third: left edge, right third: right edge, else
-   * the centre), so it keeps its shape and the pieces of one gauge stay together.
-   */
-  private unstretchHud(corners: Quad2D): Quad2D {
-    const cx = (corners[0].x + corners[1].x + corners[2].x + corners[3].x) / 4;
-    const w = this.stageWidth;
-    const anchor = cx < w / 3 ? 0 : cx > (w * 2) / 3 ? w : w / 2;
-    const k = 1 / this.stretchX;
-    const at = (p: Point2D): Point2D => ({ x: anchor + (p.x - anchor) * k, y: p.y });
+  /** Scene moves right by the extra margin; HUD pieces stick to their screen edge. */
+  private widenCorners(corners: Quad2D, hud: boolean): Quad2D {
+    const e = (this.stageWidth * (this.stretchX - 1)) / 2;
+    let dx = e;
+    if (hud) {
+      const cx = (corners[0].x + corners[1].x + corners[2].x + corners[3].x) / 4;
+      const w = this.stageWidth;
+      dx = cx < w / 3 ? 0 : cx > (w * 2) / 3 ? 2 * e : e;
+    }
+    const at = (p: Point2D): Point2D => ({ x: p.x + dx, y: p.y });
     return [at(corners[0]), at(corners[1]), at(corners[2]), at(corners[3])];
   }
 
@@ -454,3 +472,10 @@ export class WebGL2StageRenderer {
   }
 }
 
+
+/** A plain sprite spanning the whole original stage width (after the widen shift). */
+export function isBackdrop(c: Quad2D, stageWidth: number, stretchX: number): boolean {
+  const e = (stageWidth * (stretchX - 1)) / 2;
+  const axisAligned = c[0].y === c[1].y && c[2].y === c[3].y && c[0].x === c[3].x && c[1].x === c[2].x;
+  return axisAligned && c[0].x <= e + 1 && c[1].x >= e + stageWidth - 1;
+}

@@ -1,17 +1,37 @@
 /**
- * How the 512x330 game fills a full screen. "16:9" widens the picture up to a 16:9 shape
- * (a 16:9 monitor or phone is filled edge to edge, a wider one keeps thin bars), "Originale"
- * keeps the original shape with black bars at the sides. The choice is remembered.
+ * How the 512x330 game fills a full screen. Nothing is stretched: a wider screen shows more
+ * of the scene at the sides (the sky backdrop is carried out to the edges), the HUD sits
+ * on the screen's edges.
+ * - "16:9" widens the view up to a 16:9 shape (16:9 and 16:10 screens are filled edge to
+ *   edge, wider ones keep bars at the sides);
+ * - "Pieno" widens it to any screen shape up to 2.4:1 (phones like the Pixel 9a at 20:9,
+ *   21:9 ultrawide monitors);
+ * - "Originale" keeps the original shape with black bars at the sides.
+ * The choice is remembered.
  */
 
 export const STAGE_ASPECT = 512 / 330;
 export const WIDE_ASPECT = 16 / 9;
+/** Widest shape "Pieno" follows: a little past 21:9 (2.33), so 3440x1440 monitors are filled. */
+export const FULL_ASPECT = 2.4;
 const PREF_KEY = 'rc_widescreen';
 
-/** Shape of the picture for a screen of viewW x viewH: never narrower than the original, never wider than 16:9. */
-export function fitAspect(viewW: number, viewH: number, wide: boolean): number {
-  if (!wide || viewW <= 0 || viewH <= 0) return STAGE_ASPECT;
-  return Math.max(STAGE_ASPECT, Math.min(WIDE_ASPECT, viewW / viewH));
+export type ScreenMode = 'wide' | 'full' | 'orig';
+
+/** Button order: 16:9 → Pieno → Originale → 16:9. */
+export function nextScreenMode(mode: ScreenMode): ScreenMode {
+  return mode === 'wide' ? 'full' : mode === 'full' ? 'orig' : 'wide';
+}
+
+export function screenModeLabel(mode: ScreenMode): string {
+  return mode === 'wide' ? '16:9' : mode === 'full' ? 'Pieno' : 'Originale';
+}
+
+/** Shape of the picture for a screen of viewW x viewH: never narrower than the original, never wider than the mode allows. */
+export function fitAspect(viewW: number, viewH: number, mode: ScreenMode): number {
+  if (mode === 'orig' || viewW <= 0 || viewH <= 0) return STAGE_ASPECT;
+  const max = mode === 'full' ? FULL_ASPECT : WIDE_ASPECT;
+  return Math.max(STAGE_ASPECT, Math.min(max, viewW / viewH));
 }
 
 /**
@@ -37,26 +57,40 @@ export function contentRect(
   };
 }
 
-/** The canvas's on-screen picture box, from its drawing buffer's shape. */
+/**
+ * The on-screen box of the original 512x330 stage inside the canvas. A widened view
+ * keeps the stage centred and adds scene at the sides, so this is the canvas box (or, in
+ * full screen, the picture box) cut to the stage's shape around its centre.
+ */
 export function canvasContentRect(el: HTMLElement): { left: number; top: number; width: number; height: number } {
+  return contentRect(el.getBoundingClientRect(), STAGE_ASPECT);
+}
+
+/** The whole picture the canvas shows on screen (stage plus any widened sides). */
+export function canvasPictureRect(el: HTMLElement): { left: number; top: number; width: number; height: number } {
   const rect = el.getBoundingClientRect();
-  if (el instanceof HTMLCanvasElement && el.width > 0 && el.height > 0) {
-    return contentRect(rect, el.width / el.height);
-  }
+  if (el instanceof HTMLCanvasElement && el.width > 0 && el.height > 0) return contentRect(rect, el.width / el.height);
   return rect;
 }
 
-export function readWidePref(): boolean {
+/** True when a client point is on the picture, widened sides included. */
+export function onPicture(el: HTMLElement, clientX: number, clientY: number): boolean {
+  const r = canvasPictureRect(el);
+  return clientX >= r.left && clientX <= r.left + r.width && clientY >= r.top && clientY <= r.top + r.height;
+}
+
+export function readScreenMode(): ScreenMode {
   try {
-    return localStorage.getItem(PREF_KEY) !== '0';
+    const v = localStorage.getItem(PREF_KEY);
+    return v === '0' ? 'orig' : v === '2' ? 'full' : 'wide';
   } catch {
-    return true;
+    return 'wide';
   }
 }
 
-export function writeWidePref(on: boolean): void {
+export function writeScreenMode(mode: ScreenMode): void {
   try {
-    localStorage.setItem(PREF_KEY, on ? '1' : '0');
+    localStorage.setItem(PREF_KEY, mode === 'orig' ? '0' : mode === 'full' ? '2' : '1');
   } catch {
     // Private mode: the choice just isn't remembered.
   }
