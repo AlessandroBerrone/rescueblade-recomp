@@ -1,4 +1,5 @@
 import type { BehaviorFactory, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
+import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
 import { HIT_CHANNEL, wrapWorldX } from './coreBehaviors.ts';
 
 /** While a fire burns the helicopter, CopterHit sounds every half second (30 Hz ticks). */
@@ -563,9 +564,9 @@ export function registerHazardBehaviors(map: Map<string, BehaviorFactory>): void
               if (lumpHeight === 6.25) ctx.puppetSound(4, 9);
               snowBlow.locH = sp.locH;
               snowBlow.locV = sp.locV - 12;
-            } else if (dx < sp.width && dy < sp.height / 2) {
+            } else if (easyGrab() ? inEasyGrabBox(dx, dy, sp.width, sp.height / 2) : dx < sp.width && dy < sp.height / 2) {
               grabCount++;
-              if (grabCount >= 2 && g.gCableItem === 0 && g.gCableLength >= 50) {
+              if ((easyGrab() || grabCount >= 2) && g.gCableItem === 0 && g.gCableLength >= 50) {
                 state = 'GRABBED';
                 g.gCableItem = 1;
               }
