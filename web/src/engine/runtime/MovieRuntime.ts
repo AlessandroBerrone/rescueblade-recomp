@@ -17,6 +17,7 @@ import {
 import { angleGrind, createInitialGlobals, directorRandom } from './MovieGlobals.ts';
 import { earnedLockOut } from './LevelUnlock.ts';
 import { FeedbackFx, type FeedbackKind, type FxTextureSource } from './FeedbackFx.ts';
+import { snapshot, StatusCues, type StatusTextureSource } from './StatusCues.ts';
 import { blendPose, capturePose, type SpritePose } from './MotionSmoothing.ts';
 import { tilesNeeded, wideMargin } from './WideView.ts';
 import {
@@ -74,6 +75,9 @@ export class MovieRuntime implements MovieRuntimeContext {
   private renderAlpha = 1;
   /** Visual cues for sounds (Bell Buoy rocking and ringing, points scored). */
   public readonly fx = new FeedbackFx();
+  /** Cues read from the game state: points, damage, the cable guy's air, refuelling. */
+  public readonly status = new StatusCues();
+  private cueTick = 0;
 
   constructor(
     public readonly bundle: LoadedGameBundle,
@@ -322,13 +326,28 @@ export class MovieRuntime implements MovieRuntimeContext {
 
   public cue(kind: FeedbackKind, x: number, y: number, value?: number): void {
     this.fx.spawn(kind, x, y, value);
+    if (kind === 'points') this.status.pointsShown = true;
   }
 
   /** The cues' sprites, at the same in-between position as the sprites they follow. */
-  public cueSprites(tex: FxTextureSource): RenderSprite[] {
-    if (this.fx.count === 0) return [];
+  public cueSprites(tex: FxTextureSource & StatusTextureSource): RenderSprite[] {
+    if (this.fx.count === 0 && !this.status.active) return [];
     const blending = this.renderAlpha < 1 && this.prevPosesEpoch === this.frameEpoch;
-    return this.fx.sprites(tex, blending ? this.renderAlpha : 1);
+    const alpha = blending ? this.renderAlpha : 1;
+    const at = (num: number) => {
+      const sp = this.sprites.get(num);
+      if (!sp || !sp.visible) return null;
+      const prev = blending ? this.prevPoses.get(num) : undefined;
+      const pose = prev ? blendPose(prev, sp, alpha) : null;
+      return pose ? { x: pose.locH, y: pose.locV } : { x: sp.locH, y: sp.locV };
+    };
+    return [...this.fx.sprites(tex, alpha), ...this.status.sprites(tex, at, alpha, this.cueTick)];
+  }
+
+  /** The level's helicopter (or Bermuda's submarine), when this frame is a level in flight. */
+  private flyingCopter(): SpriteInstance | null {
+    const sp = this.sprites.get(4);
+    return sp && sp.behaviors.some((b) => b.name.startsWith('Copter')) ? sp : null;
   }
 
   public getInput(): InputState {
@@ -341,6 +360,7 @@ export class MovieRuntime implements MovieRuntimeContext {
     }
     this.sprites.clear();
     this.fx.clear();
+    this.status.reset();
     this.frameEpoch++;
     this.frameScript = null;
     this.lastRolloverSprite = 0;
@@ -525,6 +545,8 @@ export class MovieRuntime implements MovieRuntimeContext {
       return;
     }
 
+    const before = snapshot(this.globals);
+    const wasPaused = this.globals.gPaused !== 0;
     const sortedNums = [...this.sprites.keys()].sort((a, b) => a - b);
     for (const num of sortedNums) {
       const sp = this.sprites.get(num);
@@ -535,6 +557,11 @@ export class MovieRuntime implements MovieRuntimeContext {
     }
     this.frameScript?.exitFrame?.(this, this.sprite(0));
     if (this.globals.gPaused === 0 && this.fx.count > 0) this.fx.tick(this.globals.gXVel + this.globals.gXOffset);
+    const copter = !wasPaused && this.globals.gPaused === 0 ? this.flyingCopter() : null;
+    if (copter) {
+      this.status.observe(before, this.globals, this.fx, copter, this.sprites.get(6));
+      this.cueTick++;
+    }
 
     const nextFrame =
       this.pendingGoto !== null

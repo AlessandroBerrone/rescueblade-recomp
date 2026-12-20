@@ -1,4 +1,5 @@
 import type { FxTextureSource } from '../runtime/FeedbackFx.ts';
+import type { StatusTextureSource } from '../runtime/StatusCues.ts';
 import { AGENCY_SUBSTITUTE } from './textFonts.ts';
 import type { TextureEntry } from './types.ts';
 import type { WebGL2StageRenderer } from './WebGL2StageRenderer.ts';
@@ -7,21 +8,23 @@ import type { WebGL2StageRenderer } from './WebGL2StageRenderer.ts';
 const SCALE = 4;
 
 /** The textures of the gameplay cues (FeedbackFx), drawn once on canvases. */
-export class FxTextures implements FxTextureSource {
+export class FxTextures implements FxTextureSource, StatusTextureSource {
   private rippleTex: TextureEntry | null = null;
   private wavesTex: TextureEntry | null = null;
   private readonly pointsTex = new Map<number, TextureEntry>();
+  private readonly misc = new Map<string, TextureEntry>();
 
   constructor(private readonly renderer: WebGL2StageRenderer) {}
 
-  private draw(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): TextureEntry {
+  private draw(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, centred = true): TextureEntry {
     const c = document.createElement('canvas');
     c.width = w * SCALE;
     c.height = h * SCALE;
     const g = c.getContext('2d')!;
     g.scale(SCALE, SCALE);
     paint(g);
-    return this.renderer.createImageTexture(c, w / 2, h / 2, true, { logicalWidth: w, logicalHeight: h });
+    const [rx, ry] = centred ? [w / 2, h / 2] : [0, 0];
+    return this.renderer.createImageTexture(c, rx, ry, true, { logicalWidth: w, logicalHeight: h });
   }
 
   public ripple(): TextureEntry {
@@ -76,5 +79,62 @@ export class FxTextures implements FxTextureSource {
       this.pointsTex.set(value, tex);
     }
     return tex;
+  }
+
+  private cached(key: string, make: () => TextureEntry): TextureEntry {
+    let tex = this.misc.get(key);
+    if (!tex) {
+      tex = make();
+      this.misc.set(key, tex);
+    }
+    return tex;
+  }
+
+  public edge(side: 'top' | 'bottom' | 'left' | 'right'): TextureEntry {
+    return this.cached(`edge:${side}`, () => {
+      const vertical = side === 'top' || side === 'bottom';
+      const [w, h] = vertical ? [16, 64] : [64, 16];
+      return this.draw(w, h, (g) => {
+        const grad =
+          side === 'top' ? g.createLinearGradient(0, 0, 0, h)
+          : side === 'bottom' ? g.createLinearGradient(0, h, 0, 0)
+          : side === 'left' ? g.createLinearGradient(0, 0, w, 0)
+          : g.createLinearGradient(w, 0, 0, 0);
+        grad.addColorStop(0, 'rgba(230, 20, 20, 0.95)');
+        grad.addColorStop(0.45, 'rgba(230, 20, 20, 0.35)');
+        grad.addColorStop(1, 'rgba(230, 20, 20, 0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, w, h);
+      }, false);
+    });
+  }
+
+  public solid(color: string): TextureEntry {
+    return this.cached(`solid:${color}`, () =>
+      this.draw(4, 4, (g) => {
+        g.fillStyle = color;
+        g.fillRect(0, 0, 4, 4);
+      }, false),
+    );
+  }
+
+  public label(text: string, color: string): TextureEntry {
+    return this.cached(`label:${color}:${text}`, () => {
+      const font = `700 20px "${AGENCY_SUBSTITUTE}", "Agency FB", sans-serif`;
+      const m = document.createElement('canvas').getContext('2d')!;
+      m.font = font;
+      const w = Math.ceil(m.measureText(text).width) + 8;
+      return this.draw(w, 24, (g) => {
+        g.font = font;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(10, 30, 60, 0.85)';
+        g.lineWidth = 4;
+        g.strokeText(text, w / 2, 13);
+        g.fillStyle = color;
+        g.fillText(text, w / 2, 13);
+      });
+    });
   }
 }
