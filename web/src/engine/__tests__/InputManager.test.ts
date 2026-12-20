@@ -83,6 +83,16 @@ describe('InputManager', () => {
     expect(s.actions.action).toEqual({ isPressed: false, justPressed: false, justReleased: true });
   });
 
+  it('a touch outside the controls hands the device back from the gamepad until it is used again', () => {
+    let pad: Gamepad | null = makeMockGamepad({ axes: [0, 0], pressedButtons: [0] });
+    const mgr = new InputManager({ deadzone: 0.15, getGamepads: () => [pad] });
+    expect(mgr.update().lastActiveDevice).toBe('gamepad');
+    mgr.noteActiveDevice('touch');
+    expect(mgr.update().lastActiveDevice).toBe('touch'); // button still held: no change, stays touch
+    pad = makeMockGamepad({ axes: [0.8, 0] });
+    expect(mgr.update().lastActiveDevice).toBe('gamepad');
+  });
+
   it('polls gamepad stick with radial deadzone and D-Pad axes cleanly', () => {
     let pad: Gamepad | null = makeMockGamepad({ axes: [0.08, -0.09] });
     const mgr = new InputManager({ deadzone: 0.15, getGamepads: () => [pad] });

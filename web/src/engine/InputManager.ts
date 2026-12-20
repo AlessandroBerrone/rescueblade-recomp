@@ -100,6 +100,14 @@ export class InputManager {
     this.gamepad.setDeadzone(deadzone);
   }
 
+  /**
+   * Marks a device as the one in use without any action, e.g. a finger touching the screen
+   * outside the controls, so the on-screen controls come back after a controller hid them.
+   */
+  public noteActiveDevice(device: InputDeviceKind): void {
+    this.lastActiveDevice = device;
+  }
+
   public getDeadzone(): number {
     return this.gamepad.getDeadzone();
   }
