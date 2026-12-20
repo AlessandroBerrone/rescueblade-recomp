@@ -1,5 +1,6 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
+import { breathe, knock } from '../../engine/runtime/CableGuyCare.ts';
 import { HIT_CHANNEL, SOUND_CHANNELS, wrapWorldX } from './coreBehaviors.ts';
 import { WinchButton } from './winchInput.ts';
 
@@ -350,6 +351,10 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
               ctx.puppetSound(4, 44 + oofCount);
             }
           }
+          if (knock(sp, prevGroundID === -1, xvel, yvel, tempID === 4)) {
+            ctx.puppetSound(1, 24);
+            g.gGuyDoom = 'KNOCKOUT';
+          }
           yvel -= diff;
           xvel *= 0.5;
         } else if (tempID === 2 || tempID === 3) {
@@ -380,6 +385,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         }
         prevGroundID = -1;
       }
+      breathe(sp, prevGroundID, 150);
       sp.vars.Xvel = xvel;
       sp.vars.Yvel = yvel;
     };
@@ -410,6 +416,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         stowInCabin(sp, cable, 0);
         cableGuyBubbles.locZ = -1002;
         sp.vars.sharkCounter = 0;
+        sp.vars.hurt = 0;
         frameDir = 1;
         sp.vars.speechCounter = ctx.random(7);
         winchWait = 0;
@@ -1029,6 +1036,13 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
             missionState = 'FAILED';
             sp.locH = 78; sp.locV = 32;
             sp.text = 'MISSION FAILED\nYou froze your cableGuy!';
+          }
+          // Not in the original: "Cable Guy: Realistico" (CableGuyCare.ts).
+          if (g.gGuyDoom === 'KNOCKOUT') {
+            g.gLevelResult = 'KNOCKOUT';
+            missionState = 'FAILED';
+            sp.locH = 78; sp.locV = 32;
+            sp.text = 'MISSION FAILED\nYou knocked out your cableGuy!';
           }
         } else if (missionState === 'FAILED') {
           if (sp.blend < 100) sp.blend += 5;

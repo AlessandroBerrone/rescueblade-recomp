@@ -482,3 +482,21 @@ describe('level 4 oil rig', () => {
     }
   });
 });
+
+describe('terrain scenery size', () => {
+  it('draws level 6 cooling towers at their own 128x160 size, so the workers stand on top', () => {
+    const { rt, input } = createHeadlessRuntime('rescueblade');
+    rt.stepTick(input.update());
+    enterLevelGameplay(rt, input, 6);
+    rt.stepTick(input.update());
+
+    const scenery = [50, 51, 52, 53, 54].map((n) => rt.sprite(n));
+    const tower = scenery.find((sp) => sp.member === 148);
+    expect(tower).toBeDefined();
+    expect([tower!.width, tower!.height]).toEqual([128, 160]);
+    for (const sp of scenery) {
+      const bmp = rt.bundle.membersByKey.get(`${sp.castLib}:${sp.member}`)?.bitmap;
+      expect([sp.width, sp.height]).toEqual([bmp!.width, bmp!.height]);
+    }
+  });
+});

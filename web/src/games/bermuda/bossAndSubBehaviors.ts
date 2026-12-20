@@ -4,6 +4,7 @@ import { HIT_CHANNEL, wrapWorldX } from '../shared/coreBehaviors.ts';
 import { lingoInteger } from '../../engine/runtime/MovieGlobals.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
 import { WinchButton } from '../shared/winchInput.ts';
+import { breathe, knock } from '../../engine/runtime/CableGuyCare.ts';
 
 export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFactory>): void {
   const rad = Math.PI / 180;
@@ -740,7 +741,7 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
         sp.vars.Xvel = 0; sp.vars.Yvel = 0; sp.locH = xpos; sp.locV = ypos;
         mapXPos = 256 - 64 - 5 - xpos + (ctx.globals.gTileIDList.length / 2) * 128;
         prevGroundID = -1; cableGuyOverlay.locZ = 1001; cable.locZ = 101; sp.locZ = 102; cableGuyBubbles.locZ = -1002;
-        sp.vars.sharkCounter = 0; frameDir = 1; sp.vars.speechCounter = ctx.random(7);
+        sp.vars.sharkCounter = 0; sp.vars.hurt = 0; frameDir = 1; sp.vars.speechCounter = ctx.random(7);
         winchWait = 0; oofCount = 1; photoCounter = 0; sp.vars.takingPhoto = 0; winchButton.reset();
       },
       exitFrame(ctx, sp) {
@@ -820,6 +821,7 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
             if ((prevGroundID === -1 || (tid !== 4 && Math.abs(xvel) > 0.5)) && !ctx.soundBusy(4)) {
               oofCount = oofCount >= 12 ? 1 : oofCount + 1; ctx.puppetSound(4, 44 + oofCount);
             }
+            if (knock(sp, prevGroundID === -1, xvel, yvel, tid === 4)) { ctx.puppetSound(1, 24); g.gGuyDoom = 'KNOCKOUT'; }
             yvel -= diff; xvel *= 0.5;
           }
           prevGroundID = tid;
@@ -834,6 +836,7 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
           }
           prevGroundID = -1;
         }
+        breathe(sp, prevGroundID, 150);
         sp.vars.Xvel = xvel; sp.vars.Yvel = yvel;
         if (Number(sp.vars.sharkCounter ?? 0) >= 150) {
           thisMember += frameDir;

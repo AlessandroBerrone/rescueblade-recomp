@@ -64,4 +64,21 @@ describe('StatusCues', () => {
     tick((g) => (g.gfuelPercent += 0.8), guy);
     expect(cues.sprites(fakeTex, at).length).toBe(1);
   });
+
+  it('keeps the air bar up while he gets his breath back, and shows his knocks as a HURT bar above it', () => {
+    const { cues, tick } = setup();
+    const guy = { spriteNum: 6, locH: 240, locV: 270, vars: { sharkCounter: 60, hurt: 0 } } as unknown as SpriteInstance;
+    const at = (n: number) => (n === 6 ? { x: 240, y: 270 } : null);
+    tick(() => {}, guy);
+    for (let i = 0; i < 60; i++) tick(() => (guy.vars.sharkCounter = Math.max(0, Number(guy.vars.sharkCounter) - 1)), guy);
+    const full = cues.sprites(fakeTex, at); // breathing again: the bar is full and still showing
+    expect(full.length).toBe(3);
+    expect(full[2].width).toBeCloseTo(30);
+    for (let i = 0; i < 50; i++) tick(() => {}, guy);
+    expect(cues.sprites(fakeTex, at)).toEqual([]);
+    tick(() => (guy.vars.hurt = 40), guy);
+    const hurt = cues.sprites(fakeTex, at);
+    expect(hurt.length).toBe(3);
+    expect(hurt[2].width).toBeCloseTo(30 * 0.4);
+  });
 });
