@@ -11,6 +11,17 @@ import { ringBounds } from '../../engine/runtime/WideView.ts';
  * pulled back by one and pushed again by the other, so it stays where it is. With
  * if/else it jumped between x and x - loopWidth every tick and flashed on screen.
  */
+/** Stage px of soft edge added above a near sea tile (HD only). */
+export const NEAR_SEA_FEATHER_PX = 6;
+
+/**
+ * The movie used puppet sound channels 1-4. Channel 5 is ours: the helicopter's hit
+ * sound (CopterHit) played on channel 3, so the hose, refuelling or a points jingle on
+ * that channel silenced every crash. On its own channel a hit is always heard.
+ */
+export const HIT_CHANNEL = 5;
+export const SOUND_CHANNELS = 5;
+
 export function wrapWorldX(x: number, loopX: number, loopWidth: number): number {
   if (loopWidth <= 0) return x;
   if (x > loopX) x -= loopWidth;
@@ -50,10 +61,10 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     keyDown(ctx) {
       if (ctx.globals.gPaused === 1) {
         ctx.globals.gPaused = 0;
-        for (let ch = 1; ch <= 4; ch++) ctx.soundControl(ch, 'play');
+        for (let ch = 1; ch <= SOUND_CHANNELS; ch++) ctx.soundControl(ch, 'play');
       } else {
         ctx.globals.gPaused = 1;
-        for (let ch = 1; ch <= 4; ch++) ctx.soundControl(ch, 'pause');
+        for (let ch = 1; ch <= SOUND_CHANNELS; ch++) ctx.soundControl(ch, 'pause');
       }
     },
   }));
@@ -774,6 +785,9 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         { x: lingoInteger(xL + (xL - 256)), y: 330 },
       ];
       sp.member = tileMember(thisTileID, g.gSeaFrame, false);
+      // The swell (level 5: 15 px) lifts the near sea over the far row, and the near
+      // tile's top edge cut straight across it like a flat-topped wave. Soften it.
+      sp.featherTopPx = thisTileID === 0 ? NEAR_SEA_FEATHER_PX : 0;
       scenerySprite.member = sceneryMemberFor(sceneryID);
       scenerySprite.locH = sp.locH;
       if (thisPickup) {

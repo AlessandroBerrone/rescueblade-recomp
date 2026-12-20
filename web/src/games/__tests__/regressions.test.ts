@@ -297,6 +297,33 @@ describe('score channel sprite properties', () => {
   });
 });
 
+describe('cable guy at take-off', () => {
+  for (const [gameId, level] of [['rescueblade', 2], ['bermuda', 1]] as const) {
+    it(`rides inside the copter until the winch pays out (${gameId} level ${level})`, () => {
+      const { rt, input } = createHeadlessRuntime(gameId);
+      rt.stepTick(input.update());
+      enterLevelGameplay(rt, input, level);
+      for (let t = 0; t < 5; t++) rt.stepTick(input.update());
+      const guy = rt.sprite(6);
+      const cable = rt.sprite(5);
+      expect(rt.globals.gCableLength).toBe(0);
+      expect(guy.visible).toBe(false);
+      expect(cable.visible).toBe(false);
+
+      guy.vars.cableState = 'GODOWN';
+      for (let t = 0; t < 10; t++) rt.stepTick(input.update());
+      expect(rt.globals.gCableLength).toBeGreaterThan(0);
+      expect(guy.visible).toBe(true);
+      expect(cable.visible).toBe(true);
+
+      guy.vars.cableState = 'GOUP';
+      for (let t = 0; t < 20; t++) rt.stepTick(input.update());
+      expect(rt.globals.gCableLength).toBe(0);
+      expect(guy.visible).toBe(false);
+    });
+  }
+});
+
 describe('near ground tiles', () => {
   it('starts the five near strips on consecutive map tiles, like Lingo integer()', () => {
     const { rt, input } = createHeadlessRuntime('rescueblade');
@@ -360,6 +387,36 @@ describe('graphics check fixes', () => {
     const rect = rt.getSpriteRect(backdrop);
     expect(rect.top).toBeLessThanOrEqual(80);
     expect(rect.bottom).toBeGreaterThanOrEqual(255);
+  });
+});
+
+describe('widened view ground', () => {
+  it('keeps every tile of a ring together when a sprite after the ring stops the copter mid-tick', async () => {
+    const { setWideMargin } = await import('../../engine/runtime/WideView.ts');
+    setWideMargin(140);
+    try {
+      const { rt, input } = createHeadlessRuntime('rescueblade');
+      enterLevelGameplay(rt, input, 4);
+      // Level 4's yellow helicopter (sprite 80) zeroes gXVel when it rams the copter, as the
+      // seagulls do; here it does so on every tick while the copter tries to fly right.
+      rt.sprite(80).behaviors.push({ name: 'TestStopCopter', spriteNum: 80, exitFrame(ctx) { ctx.globals.gXVel = 0; } });
+      for (let t = 0; t < 120; t++) {
+        const copter = rt.sprite(4);
+        copter.vars.tiltAngle = -25;
+        if (copter.locV > 120) copter.vars.Yvel = -2;
+        rt.stepTick(input.update());
+      }
+      for (const name of ['QuadTileNear', 'QuadTileFar']) {
+        const xs = rt.getActiveSprites()
+          .filter((sp) => sp.behaviors.some((b) => b.name === name))
+          .map((sp) => sp.locH)
+          .sort((a, b) => a - b);
+        expect(xs.length).toBeGreaterThan(name === 'QuadTileNear' ? 5 : 9);
+        for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeCloseTo(128, 6);
+      }
+    } finally {
+      setWideMargin(0);
+    }
   });
 });
 

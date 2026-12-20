@@ -18,6 +18,7 @@ import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
 import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/LevelUnlock.ts';
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
+import { SOUND_CHANNELS } from './games/shared/coreBehaviors.ts';
 import { FxTextures } from './engine/render/FxTextures.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
@@ -672,7 +673,7 @@ export class GameShell {
     const rt = this.runtime!;
     rt.globals.gPaused = 0;
     if (choice === 'resume') {
-      for (let ch = 1; ch <= 4; ch++) rt.soundControl(ch, 'play');
+      for (let ch = 1; ch <= SOUND_CHANNELS; ch++) rt.soundControl(ch, 'play');
       return false;
     }
     if (choice === 'menu') {

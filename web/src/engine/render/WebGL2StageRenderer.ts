@@ -24,6 +24,7 @@ precision highp float;
 in vec3 v_uvq;
 in vec2 v_pos;
 uniform int u_bilinear;
+uniform float u_featherTop;
 uniform vec2 u_q0;
 uniform vec2 u_q1;
 uniform vec2 u_q2;
@@ -60,8 +61,10 @@ vec2 invBilinear(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
 
 void main() {
   vec2 uv = v_uvq.xy / v_uvq.z;
+  float edgeFade = 1.0;
   if (u_bilinear == 1) {
     vec2 st = clamp(invBilinear(v_pos, u_q0, u_q1, u_q2, u_q3), 0.0, 1.0);
+    if (u_featherTop > 0.0) edgeFade = smoothstep(0.0, u_featherTop, st.y);
     uv = vec2(mix(u_uvRange.x, u_uvRange.y, st.x), mix(u_uvRange.z, u_uvRange.w, st.y));
   }
   vec4 texel;
@@ -102,7 +105,7 @@ void main() {
     }
   }
 
-  a *= u_alpha;
+  a *= u_alpha * edgeFade;
   if (a <= 0.002) discard;
   if (u_ink == 37) {
     // Lightest: blended with a MAX equation, so fold the alpha into the colour.
@@ -155,6 +158,7 @@ export class WebGL2StageRenderer {
   private readonly uKeyColor: WebGLUniformLocation;
   private readonly uSoftKey: WebGLUniformLocation;
   private readonly uBilinear: WebGLUniformLocation;
+  private readonly uFeatherTop: WebGLUniformLocation;
   private readonly uQuad: WebGLUniformLocation[];
   private readonly uUvRange: WebGLUniformLocation;
   /**
@@ -205,6 +209,7 @@ export class WebGL2StageRenderer {
     this.uKeyColor = gl.getUniformLocation(prog, 'u_keyColor')!;
     this.uSoftKey = gl.getUniformLocation(prog, 'u_softKey')!;
     this.uBilinear = gl.getUniformLocation(prog, 'u_bilinear')!;
+    this.uFeatherTop = gl.getUniformLocation(prog, 'u_featherTop')!;
     this.uQuad = [0, 1, 2, 3].map((i) => gl.getUniformLocation(prog, `u_q${i}`)!);
     this.uUvRange = gl.getUniformLocation(prog, 'u_uvRange')!;
 
@@ -366,6 +371,18 @@ export class WebGL2StageRenderer {
       });
 
       if (widen) corners = this.widenCorners(corners, Boolean(sp.hud));
+      // Soft top edge (HD only; the original graphics keep the hard one): raise the quad's
+      // top by featherTopPx and fade it in over that strip, so the fade lies over what
+      // is drawn above the quad instead of uncovering the empty stage under its edge.
+      const bilinear = this.bilinearQuads && sp.quad !== null;
+      let featherFrac = 0;
+      const feather = bilinear && sp.texture.hd ? (sp.featherTopPx ?? 0) : 0;
+      if (feather > 0) {
+        const [c0, c1, c2, c3] = corners;
+        corners = [{ x: c0.x, y: c0.y - feather }, { x: c1.x, y: c1.y - feather }, c2, c3];
+        const h = (c3.y - c0.y + c2.y - c1.y) / 2 + feather;
+        featherFrac = h > feather ? feather / h : 0;
+      }
       let [p0, p1, p2, p3] = corners;
       const [q0, q1, q2, q3] = sp.quad
         ? computeQuadProjectiveFactors(p0, p1, p2, p3)
@@ -432,8 +449,8 @@ export class WebGL2StageRenderer {
       const key = sp.keyColor ?? WHITE;
       gl.uniform3f(this.uKeyColor, key[0] / 255, key[1] / 255, key[2] / 255);
       gl.uniform1i(this.uSoftKey, sp.texture.hd ? 1 : 0);
-      const bilinear = this.bilinearQuads && sp.quad !== null;
       gl.uniform1i(this.uBilinear, bilinear ? 1 : 0);
+      gl.uniform1f(this.uFeatherTop, featherFrac);
       if (bilinear) {
         corners.forEach((c, i) => gl.uniform2f(this.uQuad[i], c.x, c.y));
         gl.uniform4f(this.uUvRange, u0, u1, v0, v1);

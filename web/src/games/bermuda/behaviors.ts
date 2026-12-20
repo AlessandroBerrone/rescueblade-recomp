@@ -1,5 +1,5 @@
 import type { BehaviorFactory, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
-import { wrapWorldX } from '../shared/coreBehaviors.ts';
+import { HIT_CHANNEL, wrapWorldX } from '../shared/coreBehaviors.ts';
 
 export function registerBermudaBehaviors(map: Map<string, BehaviorFactory>): void {
   const rad = Math.PI / 180;
@@ -222,7 +222,7 @@ export function registerBermudaBehaviors(map: Map<string, BehaviorFactory>): voi
               yvel = 5; rotVel = 8; copter.vars.Yvel = Number(copter.vars.Yvel ?? 0) - 2;
             }
             xvel *= 0.5;
-            ctx.puppetSound(3, 27);
+            ctx.puppetSound(HIT_CHANNEL, 27);
             g.gDamagePercent += sp.width * 0.25;
           }
         }

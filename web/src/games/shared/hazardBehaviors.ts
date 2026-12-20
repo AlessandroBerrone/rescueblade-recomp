@@ -1,11 +1,15 @@
 import type { BehaviorFactory, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
-import { wrapWorldX } from './coreBehaviors.ts';
 import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
+import { HIT_CHANNEL, wrapWorldX } from './coreBehaviors.ts';
+
+/** While a fire burns the helicopter, CopterHit sounds every half second (30 Hz ticks). */
+const BURN_HIT_TICKS = 15;
 
 export function registerHazardBehaviors(map: Map<string, BehaviorFactory>): void {
   const rad = Math.PI / 180;
 
   map.set('Flames', () => {
+    let burnTick = 0;
     let startMember = 0;
     let thisMember = 1;
     let loopX = 0;
@@ -64,6 +68,10 @@ export function registerHazardBehaviors(map: Map<string, BehaviorFactory>): void
             if (Math.abs(copter.locH - sp.locH) < 80) {
               g.gDamagePercent += 1;
               heightVel += 2;
+              // Not in the movie: burning was silent for the helicopter itself.
+              if (burnTick++ % BURN_HIT_TICKS === 0) ctx.puppetSound(HIT_CHANNEL, 27);
+            } else {
+              burnTick = 0;
             }
             if (Math.abs(cableGuy.locH - sp.locH) < 80 && !ctx.soundBusy(4)) {
               ctx.puppetSound(4, 34 + ouchCount);

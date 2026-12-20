@@ -1,6 +1,6 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
-import { wrapWorldX } from './coreBehaviors.ts';
+import { HIT_CHANNEL, SOUND_CHANNELS, wrapWorldX } from './coreBehaviors.ts';
 
 export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>): void {
   map.set('Copter', () => {
@@ -134,7 +134,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
             if (throttle < 0.8) throttle = 0.8;
             if (diff > 2 || Math.abs(g.gXVel) > 2) {
               g.gDamagePercent += Math.abs(g.gXVel) * 2 + (diff - 2) * 2;
-              if (!ctx.soundBusy(3)) ctx.puppetSound(3, 27);
+              if (!ctx.soundBusy(HIT_CHANNEL)) ctx.puppetSound(HIT_CHANNEL, 27);
             }
             g.gXVel = 0;
             tiltAngle *= 0.8;
@@ -164,7 +164,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
             if (throttle < 0.8) throttle = 0.8;
             if (diff > 2 || Math.abs(g.gXVel) > 3) {
               g.gDamagePercent += Math.abs(g.gXVel) * 2 + (diff - 3) * 2;
-              if (!ctx.soundBusy(3)) ctx.puppetSound(3, 27);
+              if (!ctx.soundBusy(HIT_CHANNEL)) ctx.puppetSound(HIT_CHANNEL, 27);
             }
             g.gfuelPercent = Math.min(100, g.gfuelPercent + 0.8);
             if (g.gfuelPercent < 100 && !ctx.soundBusy(3)) {
@@ -275,6 +275,19 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
     };
   });
 
+
+  /**
+   * Not in the original: there the cable guy hangs from the hook even with the winch
+   * fully up, so the copter takes off with him dangling outside. Alessandro asked for
+   * him to ride inside instead. With no cable out he is hidden (in the cabin), and he
+   * shows again as soon as the winch pays out. Only the drawing changes: his position
+   * at the hook and every pick-up check stay as they were.
+   */
+  const stowInCabin = (guy: SpriteInstance, cable: SpriteInstance, cableLength: number) => {
+    const inside = cableLength <= 0 && Number(guy.vars.sharkCounter ?? 0) < 150;
+    guy.visible = !inside;
+    cable.visible = !inside;
+  };
 
   map.set('CableGuy', () => {
     let thisMember = 0;
@@ -392,6 +405,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         cableGuyOverlay.locZ = 1001;
         cable.locZ = 101;
         sp.locZ = 102;
+        stowInCabin(sp, cable, 0);
         cableGuyBubbles.locZ = -1002;
         sp.vars.sharkCounter = 0;
         frameDir = 1;
@@ -470,6 +484,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
           if (ctx.bundle.gameId === 'rescueblade' && g.gLevel === 8) thisMember = 198;
           sp.member = thisMember;
         }
+        stowInCabin(sp, cable, g.gCableLength);
       },
     };
   });
@@ -1016,7 +1031,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
           if (sp.blend < 100) sp.blend += 5;
           missionCounter++;
           if (missionCounter >= 200) {
-            for (let ch = 1; ch <= 4; ch++) ctx.puppetSound(ch, 0);
+            for (let ch = 1; ch <= SOUND_CHANNELS; ch++) ctx.puppetSound(ch, 0);
             ctx.go(ctx.currentFrame - 1);
           }
         } else if (missionState === 'COMPLETE') {
@@ -1032,7 +1047,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
               ctx.setPref(g.gGameName, g.gLockOut);
             }
             g.gLevel += 1;
-            for (let ch = 1; ch <= 4; ch++) ctx.puppetSound(ch, 0);
+            for (let ch = 1; ch <= SOUND_CHANNELS; ch++) ctx.puppetSound(ch, 0);
             ctx.go('MenuScreen');
           }
         }
