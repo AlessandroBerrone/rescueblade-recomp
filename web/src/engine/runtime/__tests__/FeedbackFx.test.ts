@@ -7,7 +7,10 @@ import { createBehaviorRegistry } from '../../../games/registry.ts';
 const tex = (w: number, h: number): TextureEntry => ({
   texture: {} as WebGLTexture, width: w, height: h, regX: w / 2, regY: h / 2, hasAlpha: true,
 });
-const fakeTex: FxTextureSource = { ripple: () => tex(64, 20), waves: () => tex(64, 40), points: () => tex(48, 22) };
+const fakeTex: FxTextureSource = {
+  ripple: () => tex(64, 20), waves: () => tex(64, 40), points: () => tex(48, 22),
+  glow: () => tex(64, 64), fireball: () => tex(64, 64), smoke: () => tex(64, 64), debris: (v) => (v === 0 ? tex(20, 4) : tex(12, 10)), droplet: () => tex(8, 8),
+};
 
 describe('FeedbackFx', () => {
   it('scrolls cues with the world from the tick after they appear, then lets them expire', () => {
@@ -27,6 +30,32 @@ describe('FeedbackFx', () => {
     expect(fx.sprites(fakeTex).map((s) => s.locZ)).toEqual([49, 51]);
     for (let i = 0; i < 15; i++) fx.tick(0);
     expect(fx.kinds()).toContain('waves');
+  });
+});
+
+describe('explosion', () => {
+  it('bursts into fire, wreckage and smoke, then smoulders where the wreck lies', () => {
+    const fx = new FeedbackFx();
+    fx.spawn('explosion', 200, 260, 0);
+    expect(fx.kinds()).toEqual(expect.arrayContaining(['flash', 'shock', 'fire', 'debris', 'smoke', 'wreck']));
+    expect(fx.kinds()).not.toContain('drop');
+    for (let i = 0; i < 30; i++) fx.tick(0);
+    expect(fx.kinds()).toEqual(expect.arrayContaining(['smoke', 'fire', 'wreck']));
+    expect(fx.kinds()).not.toContain('flash');
+    // The wreck is invisible itself; only what it gives off is drawn.
+    expect(fx.sprites(fakeTex).length).toBeLessThan(fx.count);
+  });
+
+  it('throws up spray on the sea and keeps moving with the world', () => {
+    const fx = new FeedbackFx();
+    fx.spawn('explosion', 200, 260, 1);
+    expect(fx.kinds()).toContain('drop');
+    fx.tick(0);
+    const before = fx.sprites(fakeTex).find((s) => s.locZ === 103)!.locH;
+    fx.tick(-4);
+    expect(fx.sprites(fakeTex).find((s) => s.locZ === 103)!.locH).toBe(before - 4);
+    for (let i = 0; i < 260; i++) fx.tick(0);
+    expect(fx.count).toBe(0);
   });
 });
 
