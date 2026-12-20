@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
@@ -83,11 +84,27 @@ function writeVersionFile(): Plugin {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID }) });
     },
-    // public/sw.js is copied as is; give it this build's id so each deploy gets its own cache.
+    // public/sw.js is copied as is; give it this build's id, so every deploy ships a new
+    // service worker, and list every file's content hash, so that worker drops from its
+    // cache only the files this deploy changed (see public/sw.js).
     closeBundle() {
       if (!outDir) return;
       const sw = path.join(outDir, 'sw.js');
       if (fs.existsSync(sw)) fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace('__BUILD_ID__', BUILD_ID));
+      const skip = new Set(['sw.js', 'version.json', 'asset-hashes.json', 'index.html']);
+      const hashes: Record<string, string> = {};
+      const walk = (dir: string): void => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else {
+            const rel = path.relative(outDir, full).split(path.sep).join('/');
+            if (!skip.has(rel)) hashes[rel] = createHash('sha1').update(fs.readFileSync(full)).digest('hex').slice(0, 12);
+          }
+        }
+      };
+      walk(outDir);
+      fs.writeFileSync(path.join(outDir, 'asset-hashes.json'), JSON.stringify(hashes));
     },
   };
 }
