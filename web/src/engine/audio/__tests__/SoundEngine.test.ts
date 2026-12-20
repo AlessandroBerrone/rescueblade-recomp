@@ -126,3 +126,39 @@ describe('menu music', () => {
     expect(rec.stopped).toBe(true);
   });
 });
+
+describe('SoundEngine in the background', () => {
+  it('suspends the audio context while hidden and resumes it when visible', async () => {
+    const calls: string[] = [];
+    let state: AudioContextState = 'running';
+    const mock = makeMockAudioContext();
+    const ctx = Object.defineProperties(Object.assign({}, mock.ctx), {
+      state: { get: () => state },
+    }) as AudioContextLike;
+    Object.assign(ctx, {
+      suspend: async () => {
+        calls.push('suspend');
+        state = 'suspended';
+      },
+      resume: async () => {
+        calls.push('resume');
+        state = 'running';
+      },
+    });
+    const snd = new SoundEngine(() => ctx);
+    snd.registerBuffer(8, 'getPOints', { duration: 1.5 } as AudioBuffer, false);
+    await snd.unlock();
+
+    snd.setBackground(true);
+    await Promise.resolve();
+    expect(calls).toEqual(['suspend']);
+    // A sound the game starts while hidden must not wake the context up.
+    snd.puppetSound(3, 8);
+    await snd.unlock();
+    expect(calls).toEqual(['suspend']);
+
+    snd.setBackground(false);
+    await Promise.resolve();
+    expect(calls).toEqual(['suspend', 'resume']);
+  });
+});
