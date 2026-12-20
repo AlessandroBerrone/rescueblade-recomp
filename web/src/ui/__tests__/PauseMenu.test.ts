@@ -105,8 +105,9 @@ describe('pause menu', () => {
     m.update(input(['left']));
     expect(s.copter).toBe('hh65');
     m.update(input(['confirm']));
-    m.update(input([], { x: 256, y: rowY(3), inside: true, justReleased: true }));
-    expect(saved).toEqual(['aw139', 'hh65', 'aw139', 'hh65']);
+    m.update(input([], { x: 400, y: rowY(3), inside: true, justReleased: true }));
+    m.update(input([], { x: 100, y: rowY(3), inside: true, justReleased: true }));
+    expect(saved).toEqual(['aw139', 'hh65', 'aw139', 'aw139w', 'aw139']);
   });
 
   it('closes on B / Backspace but leaves Esc to the game, which already resumes on it', () => {

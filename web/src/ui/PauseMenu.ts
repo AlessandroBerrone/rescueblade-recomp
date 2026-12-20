@@ -3,7 +3,7 @@ import type { TextStyles } from '../engine/render/textLayout.ts';
 import type { TextTextureCache } from '../engine/render/TextTextureCache.ts';
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../engine/render/types.ts';
 
-import { copterLabel, nextCopter, type CopterId } from './CopterPrefs.ts';
+import { copterMenuLabel, nextCopter, type CopterId } from './CopterPrefs.ts';
 import { clampVolume } from './MusicPrefs.ts';
 
 export type PauseChoice = 'resume' | 'menu' | 'title';
@@ -28,7 +28,7 @@ function itemLabel(id: ItemId, s: PauseSettings): string {
     case 'resume': return 'RESUME';
     case 'music': return `MUSIC IN LEVELS: ${s.levelMusic ? 'ON' : 'OFF'}`;
     case 'volume': return `MUSIC VOLUME: ${s.musicVolume}%`;
-    case 'copter': return `HELICOPTER: ${copterLabel(s.copter ?? 'hh65')}`;
+    case 'copter': return `HELICOPTER: ${copterMenuLabel(s.copter ?? 'hh65')}`;
     case 'menu': return 'LEVEL MENU';
     case 'title': return 'TITLE SELECTION';
   }

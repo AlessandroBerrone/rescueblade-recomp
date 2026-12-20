@@ -1,12 +1,13 @@
-"""Builds a 3D model of the AgustaWestland AW139 in the yellow and red livery of the
-Piedmont air ambulance (Elisoccorso 118 Piemonte), for scripts/render_copter_model.py.
+"""Builds a 3D model of the AgustaWestland AW139 in a livery of the Piedmont air ambulance
+(Elisoccorso 118 Piemonte), for scripts/render_copter_model.py: the current yellow one, or
+the earlier white one with a green cheat line (--livery white).
 
 No free model of the AW139 was available, so the model is built here from the
 manufacturer's three-view drawing (overall length 16.66 m, fuselage 13.77 m, main rotor
 13.80 m, height 4.98 m): the fuselage, engine cowling and tail boom are lofted from
-cross-sections traced off the side and top views, and the livery (yellow body, red belly,
-red cheat line from the nose to the tail, red rotor fairing and fin cap, red-framed
-windows) is painted by a shader in the model's own coordinates.
+cross-sections traced off the side and top views, and the livery (body colour, red belly,
+cheat line from the nose to the tail, red rotor fairing and fin cap, red-framed windows)
+is painted by a shader in the model's own coordinates.
 
 Model axes match the HH-65 model the render script was written for: nose towards -y,
 z up, left (port) side towards +x, metres, ground at z = 0. The main rotor is an empty
@@ -14,7 +15,7 @@ named "rotor" with the blades as children, so the render script turns it between
 rotor poses and leaves it out of the body's framing.
 
 Needs: pip install bpy
-Run:  python scripts/build_aw139_model.py out/aw139.blend
+Run:  python scripts/build_aw139_model.py out/aw139.blend [--livery yellow|white]
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ MAST_U, HUB_Z = 4.63, 3.58
 ROTOR_RADIUS, BLADE_CHORD = 6.9, 0.55
 TAIL_ROTOR = (13.0, 3.77, 1.35)  # u, z, radius
 
-# Livery: the red cheat line's centre along the fuselage, and the red belly below it.
+# Livery: the cheat line's centre along the fuselage, and the red belly below it.
 STRIPE = [(0, .72), (1.0, .9), (2.5, 1.0), (5.4, 1.02), (7.2, 1.4), (9.0, 1.75), (11.0, 2.05),
           (13.75, 2.27)]
 STRIPE_HALF = 0.065
@@ -57,6 +58,13 @@ BELLY_GAP = 0.17
 
 YELLOW = (0.82, 0.44, 0.004, 1)
 RED = (0.5, 0.012, 0.008, 1)
+WHITE = (0.72, 0.72, 0.7, 1)
+GREEN = (0.006, 0.22, 0.13, 1)
+# body colour, cheat line colour, and where the red belly ends towards the tail (u)
+LIVERIES = {
+    "yellow": {"body": YELLOW, "stripe": RED, "belly_end": 99.0},
+    "white": {"body": WHITE, "stripe": GREEN, "belly_end": 7.9},
+}
 # Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
 DOORS = [(2.1, 2.86, 0.62, 2.1), (4.18, 5.62, 0.62, 2.12)]
 LINE = 0.009
@@ -133,10 +141,10 @@ def material(name, color, rough=0.35, alpha=1.0, metal=0.0, coat=0.3):
     return m
 
 
-def livery_material(ref):
-    """Yellow paint with the red belly, cheat line, rotor fairing, fin cap and stabiliser tips,
-    worked out from the position in the model (object coordinates of the fuselage)."""
-    m = material("livery", YELLOW, rough=0.32, coat=0.4)
+def livery_material(ref, livery):
+    """Body paint with the cheat line and the red belly, rotor fairing, fin cap and stabiliser
+    tips, worked out from the position in the model (object coordinates of the fuselage)."""
+    m = material("livery", livery["body"], rough=0.32, coat=0.4)
     nt = m.node_tree
     N, L = nt.nodes, nt.links
     p = N["Principled BSDF"]
@@ -172,20 +180,29 @@ def livery_material(ref):
     s = math_node("MULTIPLY", fc.outputs[0], 5.0)
     d = math_node("SUBTRACT", z, s)
     stripe = math_node("LESS_THAN", math_node("ABSOLUTE", d), STRIPE_HALF)
-    belly = math_node("LESS_THAN", d, -BELLY_GAP)
+    # not across the horizontal stabiliser: only on the boom itself back there
+    on_body = math_node("MAXIMUM", math_node("LESS_THAN", math_node("ABSOLUTE", x), 0.7),
+                        math_node("LESS_THAN", u, 10.5))
+    stripe = math_node("MULTIPLY", stripe, on_body)
+    belly = math_node("MULTIPLY", math_node("LESS_THAN", d, -BELLY_GAP),
+                      math_node("LESS_THAN", u, livery["belly_end"]))
     # rotor fairing on the cowling, fin cap, stabiliser tips
     hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, 2.78),
                     math_node("MULTIPLY", math_node("GREATER_THAN", u, 3.5), math_node("LESS_THAN", u, 5.75)))
     fin = math_node("MULTIPLY", math_node("GREATER_THAN", z, 3.3), math_node("GREATER_THAN", u, 11.0))
     tips = math_node("MULTIPLY", math_node("GREATER_THAN", math_node("ABSOLUTE", x), 1.55),
                      math_node("GREATER_THAN", u, 11.0))
-    red = math_node("MAXIMUM", math_node("MAXIMUM", stripe, belly), math_node("MAXIMUM", hat,
-                    math_node("MAXIMUM", fin, tips)))
+    red = math_node("MAXIMUM", math_node("MAXIMUM", belly, hat), math_node("MAXIMUM", fin, tips))
+    reds = N.new("ShaderNodeMix")
+    reds.data_type = "RGBA"
+    L.new(red, reds.inputs["Factor"])
+    reds.inputs["A"].default_value = livery["body"]
+    reds.inputs["B"].default_value = RED
     mix = N.new("ShaderNodeMix")
     mix.data_type = "RGBA"
-    L.new(red, mix.inputs["Factor"])
-    mix.inputs["A"].default_value = YELLOW
-    mix.inputs["B"].default_value = RED
+    L.new(stripe, mix.inputs["Factor"])
+    L.new(reds.outputs["Result"], mix.inputs["A"])
+    mix.inputs["B"].default_value = livery["stripe"]
     # thin dark panel lines round the doors, on the fuselage sides only
     side = math_node("GREATER_THAN", math_node("ABSOLUTE", x), 0.55)
     lines = None
@@ -316,12 +333,12 @@ def fin(mat, parent):
     return ob
 
 
-def build():
+def build(livery_name="yellow"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = bpy.data.objects.new("aw139", None)
     bpy.context.collection.objects.link(root)
 
-    livery = livery_material(root)
+    livery = livery_material(root, LIVERIES[livery_name])
     glass = material("glass", (0.015, 0.02, 0.03, 1), rough=0.18, coat=0.3)
     frame = material("frame", RED, rough=0.3)
     dark = material("dark", (0.025, 0.025, 0.028, 1), rough=0.5)
@@ -410,8 +427,13 @@ def build():
 
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    out = Path(argv[0] if argv else "aw139.blend").resolve()
-    build()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", nargs="?", default="aw139.blend")
+    ap.add_argument("--livery", choices=sorted(LIVERIES), default="yellow")
+    args = ap.parse_args(argv)
+    out = Path(args.out).resolve()
+    build(args.livery)
     out.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out))
     print(f"wrote {out}")
