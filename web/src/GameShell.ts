@@ -390,8 +390,8 @@ export class GameShell {
   }
 
   /**
-   * Room the picture can take. On phones the stage box keeps clear of the camera cutout and
-   * rounded corners (safe-area padding), so a 20:9 screen offers a little less than 20:9.
+   * Room the picture can take: on phones the whole stage box, camera cutout included
+   * (Alessandro wants the game edge to edge, even under the camera).
    */
   private availableScreenSize(): [number, number] {
     const box = this.touchControls ? this.stageWrap.querySelector<HTMLElement>('.stage-box') : null;
