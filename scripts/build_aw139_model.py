@@ -7,7 +7,9 @@ manufacturer's three-view drawing (overall length 16.66 m, fuselage 13.77 m, mai
 13.80 m, height 4.98 m): the fuselage, engine cowling and tail boom are lofted from
 cross-sections traced off the side and top views, and the livery (body colour, red belly,
 cheat line from the nose to the tail, red rotor fairing and fin cap, red-framed windows)
-is painted by a shader in the model's own coordinates.
+is painted by a shader in the model's own coordinates. The same shader lays the operator's
+logos on both sides, as on the real helicopters: AirGreen in white on the red rotor fairing
+and the 118 Piemonte sticker on the cabin behind the sliding door (scripts/aw139_decals/).
 
 Model axes match the HH-65 model the render script was written for: nose towards -y,
 z up, left (port) side towards +x, metres, ground at z = 0. The main rotor is an empty
@@ -65,6 +67,12 @@ LIVERIES = {
     "yellow": {"body": YELLOW, "stripe": RED, "belly_end": 99.0},
     "white": {"body": WHITE, "stripe": GREEN, "belly_end": 7.9},
 }
+# Logos (decals), projected sideways onto both sides: file, centre u and z, width, height,
+# and how far out from the centre line the skin must be (so the decal stays on the sides).
+DECALS = Path(__file__).resolve().parent / "aw139_decals"
+LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
+         ("118-piemonte.png", 5.87, 1.42, 0.36, 0.36, 0.5)]
+HAT_BOTTOM = 2.62
 # Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
 DOORS = [(2.1, 2.86, 0.62, 2.1), (4.18, 5.62, 0.62, 2.12)]
 LINE = 0.009
@@ -187,7 +195,7 @@ def livery_material(ref, livery):
     belly = math_node("MULTIPLY", math_node("LESS_THAN", d, -BELLY_GAP),
                       math_node("LESS_THAN", u, livery["belly_end"]))
     # rotor fairing on the cowling, fin cap, stabiliser tips
-    hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, 2.78),
+    hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, HAT_BOTTOM),
                     math_node("MULTIPLY", math_node("GREATER_THAN", u, 3.5), math_node("LESS_THAN", u, 5.75)))
     fin = math_node("MULTIPLY", math_node("GREATER_THAN", z, 3.3), math_node("GREATER_THAN", u, 11.0))
     tips = math_node("MULTIPLY", math_node("GREATER_THAN", math_node("ABSOLUTE", x), 1.55),
@@ -221,7 +229,30 @@ def livery_material(ref, livery):
     shade.data_type = "RGBA"
     shade.blend_type = "MULTIPLY"
     L.new(math_node("MULTIPLY", math_node("MULTIPLY", lines, side), 0.75), shade.inputs["Factor"])
-    L.new(mix.outputs["Result"], shade.inputs["A"])
+    painted = mix.outputs["Result"]
+    # logos: image textures mapped from (u, z), mirrored on the right side so they read forwards
+    sign = math_node("SIGN", x)
+    for file, uc, zc, w, h, xmin in LOGOS:
+        img = bpy.data.images.load(str(DECALS / file))
+        img.pack()
+        tex = N.new("ShaderNodeTexImage")
+        tex.image = img
+        tex.extension = "CLIP"
+        tex.interpolation = "Cubic"
+        uvx = math_node("ADD", math_node("MULTIPLY", math_node("DIVIDE", math_node("SUBTRACT", u, uc), w), sign), 0.5)
+        uvy = math_node("ADD", math_node("DIVIDE", math_node("SUBTRACT", z, zc), h), 0.5)
+        uv = N.new("ShaderNodeCombineXYZ")
+        L.new(uvx, uv.inputs[0])
+        L.new(uvy, uv.inputs[1])
+        L.new(uv.outputs[0], tex.inputs["Vector"])
+        on_side = math_node("GREATER_THAN", math_node("ABSOLUTE", x), xmin)
+        logo = N.new("ShaderNodeMix")
+        logo.data_type = "RGBA"
+        L.new(math_node("MULTIPLY", tex.outputs["Alpha"], on_side), logo.inputs["Factor"])
+        L.new(painted, logo.inputs["A"])
+        L.new(tex.outputs["Color"], logo.inputs["B"])
+        painted = logo.outputs["Result"]
+    L.new(painted, shade.inputs["A"])
     shade.inputs["B"].default_value = (0.15, 0.15, 0.15, 1)
     L.new(shade.outputs["Result"], p.inputs["Base Color"])
     return m
@@ -370,8 +401,7 @@ def build(livery_name="yellow"):
         for u0 in (2.95, 3.6, 4.27, 4.92):
             side_patch("window_frame", rounded_rect(u0 - 0.05, u0 + 0.55, 1.17, 1.9, 0.15), frame, 0.008, side, root)
             side_patch("window", rounded_rect(u0, u0 + 0.5, 1.22, 1.85, 0.12), glass, 0.016, side, root)
-        # 118 badge and the dark engine air grille
-        side_patch("badge_118", rounded_rect(5.62, 5.9, 1.08, 1.42, 0.02), white, 0.012, side, root)
+        # the dark engine air grille
         g = 0.69
         box("grille", (side * g, 6.25, 2.68), (0.04, 0.35, 0.45), dark, root)
         # engine exhausts at the back of the cowling, pointing out and back
