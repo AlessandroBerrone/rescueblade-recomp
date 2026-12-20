@@ -1,6 +1,7 @@
-"""Builds a 3D model of the AgustaWestland AW139 in a livery of the Piedmont air ambulance
-(Elisoccorso 118 Piemonte), for scripts/render_copter_model.py: the current yellow one, or
-the earlier white one with a green cheat line (--livery white).
+"""Builds a 3D model of the AgustaWestland AW139 for scripts/render_copter_model.py, in a
+livery of the Piedmont air ambulance (Elisoccorso 118 Piemonte): the current yellow one, or
+the earlier white one with a green cheat line (--livery white); or in the red and white of
+the Italian fire service, the Vigili del Fuoco (--livery vvf).
 
 No free model of the AW139 was available, so the model is built here from the
 manufacturer's three-view drawing (overall length 16.66 m, fuselage 13.77 m, main rotor
@@ -8,9 +9,11 @@ manufacturer's three-view drawing (overall length 16.66 m, fuselage 13.77 m, mai
 cross-sections traced off the side and top views, and the livery (body colour, red belly,
 cheat line from the nose to the tail, red rotor fairing and fin cap, red-framed windows)
 is painted by a shader in the model's own coordinates. The same shader lays the operator's
-logos on both sides, as on the real helicopters: AirGreen in white on the red rotor fairing
-and the 118 Piemonte sticker and the round Elisoccorso HEMS badge of the Piedmont Region on
-the cabin behind the sliding door (scripts/aw139_decals/; the badge is cut out of a photo).
+logos on both sides, as on the real helicopters (scripts/aw139_decals/). Piedmont: AirGreen
+in white on the red rotor fairing, and the 118 Piemonte sticker and the round Elisoccorso
+HEMS badge of the Piedmont Region (cut out of a photo) on the cabin behind the sliding door.
+Vigili del Fuoco: "VIGILI DEL FUOCO" along the white band, "VF 149" on the tail boom and the
+115 badge on the cowling (drawn by scripts/make_vvf_decals.py).
 
 Model axes match the HH-65 model the render script was written for: nose towards -y,
 z up, left (port) side towards +x, metres, ground at z = 0. The main rotor is an empty
@@ -18,7 +21,7 @@ named "rotor" with the blades as children, so the render script turns it between
 rotor poses and leaves it out of the body's framing.
 
 Needs: pip install bpy
-Run:  python scripts/build_aw139_model.py out/aw139.blend [--livery yellow|white]
+Run:  python scripts/build_aw139_model.py out/aw139.blend [--livery yellow|white|vvf]
 """
 
 from __future__ import annotations
@@ -63,18 +66,35 @@ YELLOW = (0.82, 0.44, 0.004, 1)
 RED = (0.5, 0.012, 0.008, 1)
 WHITE = (0.72, 0.72, 0.7, 1)
 GREEN = (0.006, 0.22, 0.13, 1)
-# body colour, cheat line colour, and where the red belly ends towards the tail (u)
-LIVERIES = {
-    "yellow": {"body": YELLOW, "stripe": RED, "belly_end": 99.0},
-    "white": {"body": WHITE, "stripe": GREEN, "belly_end": 7.9},
-}
+DARK = (0.03, 0.03, 0.035, 1)
 # Logos (decals), projected sideways onto both sides: file, centre u and z, width, height,
 # and how far out from the centre line the skin must be (so the decal stays on the sides).
 DECALS = Path(__file__).resolve().parent / "aw139_decals"
-LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
-         ("118-piemonte.png", 5.96, 1.54, 0.56, 0.56, 0.5),
-         ("hems-piemonte.png", 6.62, 1.63, 0.6, 0.6, 0.5)]
-HAT_BOTTOM = 2.62
+PIEMONTE_LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
+                  ("118-piemonte.png", 5.96, 1.54, 0.56, 0.56, 0.5),
+                  ("hems-piemonte.png", 6.62, 1.63, 0.6, 0.6, 0.5)]
+VVF_LOGOS = [("vvf-name.png", 5.53, 1.005, 2.65, 0.21, 0.5),
+             ("vvf-registration.png", 9.35, 1.82, 1.24, 0.25, 0.25),
+             ("vvf-115.png", 4.55, 2.6, 0.65, 0.2, 0.25)]
+# Vigili del Fuoco: red above this line (white nose, white tail boom), a thin red line low
+# on the white band that follows the boom just above its underside, red belly below.
+VVF_UPPER = [(0, 3.0), (1.1, 3.0), (1.35, 1.13), (6.6, 1.13), (7.4, 1.6), (8.8, 2.6), (13.75, 3.0)]
+VVF_STRIPE = [(0, .72), (1.0, .82), (2.5, .86), (7.4, .86), (8.43, 1.22), (9.3, 1.42), (10.27, 1.68),
+              (11.25, 1.92), (12.23, 2.1), (13.75, 2.25)]
+# body colour; optional red upper part; cheat line (curve, half width, colour); the gap down to
+# the red belly and where the belly ends towards the tail (u); the rotor fairing on the cowling
+# (colour, lowest z); how far out the stabiliser is red; window frames; logos
+LIVERIES = {
+    "yellow": {"body": YELLOW, "upper": None, "stripe": (STRIPE, STRIPE_HALF, RED),
+               "belly": (BELLY_GAP, 99.0), "hat": (RED, 2.62), "tips_from": 1.55, "frame": RED,
+               "logos": PIEMONTE_LOGOS},
+    "white": {"body": WHITE, "upper": None, "stripe": (STRIPE, STRIPE_HALF, GREEN),
+              "belly": (BELLY_GAP, 7.9), "hat": (RED, 2.62), "tips_from": 1.55, "frame": RED,
+              "logos": PIEMONTE_LOGOS},
+    "vvf": {"body": WHITE, "upper": (VVF_UPPER, RED), "stripe": (VVF_STRIPE, 0.02, RED),
+            "belly": (0.07, 8.0), "hat": (WHITE, 2.86), "tips_from": 0.4, "frame": DARK,
+            "logos": VVF_LOGOS},
+}
 # Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
 DOORS = [(2.1, 2.86, 0.62, 2.1), (4.18, 5.62, 0.62, 2.12)]
 LINE = 0.009
@@ -176,43 +196,59 @@ def livery_material(ref, livery):
                 L.new(v, n.inputs[i])
         return n.outputs[0]
 
-    # stripe centre: a float curve over u / 14, scaled by 5
     un = math_node("DIVIDE", u, 14.0)
-    fc = N.new("ShaderNodeFloatCurve")
-    curve = fc.mapping.curves[0]
-    pts = [(su / 14, sz / 5) for su, sz in STRIPE]
-    curve.points[0].location = pts[0]
-    curve.points[1].location = pts[-1]
-    for pt in pts[1:-1]:
-        curve.points.new(*pt)
-    fc.mapping.update()
-    L.new(un, fc.inputs["Value"])
-    s = math_node("MULTIPLY", fc.outputs[0], 5.0)
-    d = math_node("SUBTRACT", z, s)
-    stripe = math_node("LESS_THAN", math_node("ABSOLUTE", d), STRIPE_HALF)
+
+    def z_curve(table, sharp=False):
+        """A line along the fuselage, z as a function of u: a float curve over u / 14, scaled by 5."""
+        fc = N.new("ShaderNodeFloatCurve")
+        curve = fc.mapping.curves[0]
+        pts = [(su / 14, sz / 5) for su, sz in table]
+        curve.points[0].location = pts[0]
+        curve.points[1].location = pts[-1]
+        for pt in pts[1:-1]:
+            curve.points.new(*pt)
+        if sharp:
+            for pt in curve.points:
+                pt.handle_type = "VECTOR"
+        fc.mapping.update()
+        L.new(un, fc.inputs["Value"])
+        return math_node("MULTIPLY", fc.outputs[0], 5.0)
+
+    def paint(prev, factor, colour):
+        mx = N.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        L.new(factor, mx.inputs["Factor"])
+        if prev is None:
+            mx.inputs["A"].default_value = livery["body"]
+        else:
+            L.new(prev, mx.inputs["A"])
+        mx.inputs["B"].default_value = colour
+        return mx.outputs["Result"]
+
+    stripe_curve, stripe_half, stripe_colour = livery["stripe"]
+    belly_gap, belly_end = livery["belly"]
+    hat_colour, hat_bottom = livery["hat"]
+    d = math_node("SUBTRACT", z, z_curve(stripe_curve))
+    stripe = math_node("LESS_THAN", math_node("ABSOLUTE", d), stripe_half)
     # not across the horizontal stabiliser: only on the boom itself back there
     on_body = math_node("MAXIMUM", math_node("LESS_THAN", math_node("ABSOLUTE", x), 0.7),
                         math_node("LESS_THAN", u, 10.5))
     stripe = math_node("MULTIPLY", stripe, on_body)
-    belly = math_node("MULTIPLY", math_node("LESS_THAN", d, -BELLY_GAP),
-                      math_node("LESS_THAN", u, livery["belly_end"]))
+    belly = math_node("MULTIPLY", math_node("LESS_THAN", d, -belly_gap), math_node("LESS_THAN", u, belly_end))
     # rotor fairing on the cowling, fin cap, stabiliser tips
-    hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, HAT_BOTTOM),
+    hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, hat_bottom),
                     math_node("MULTIPLY", math_node("GREATER_THAN", u, 3.5), math_node("LESS_THAN", u, 5.75)))
     fin = math_node("MULTIPLY", math_node("GREATER_THAN", z, 3.3), math_node("GREATER_THAN", u, 11.0))
-    tips = math_node("MULTIPLY", math_node("GREATER_THAN", math_node("ABSOLUTE", x), 1.55),
-                     math_node("GREATER_THAN", u, 11.0))
-    red = math_node("MAXIMUM", math_node("MAXIMUM", belly, hat), math_node("MAXIMUM", fin, tips))
-    reds = N.new("ShaderNodeMix")
-    reds.data_type = "RGBA"
-    L.new(red, reds.inputs["Factor"])
-    reds.inputs["A"].default_value = livery["body"]
-    reds.inputs["B"].default_value = RED
-    mix = N.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    L.new(stripe, mix.inputs["Factor"])
-    L.new(reds.outputs["Result"], mix.inputs["A"])
-    mix.inputs["B"].default_value = livery["stripe"]
+    tips = math_node("MULTIPLY", math_node("GREATER_THAN", math_node("ABSOLUTE", x), livery["tips_from"]),
+                     math_node("MULTIPLY", math_node("GREATER_THAN", u, 11.0), math_node("LESS_THAN", z, 2.7)))
+    painted = None
+    if livery["upper"]:
+        upper_curve, upper_colour = livery["upper"]
+        painted = paint(painted, math_node("GREATER_THAN", z, z_curve(upper_curve, sharp=True)), upper_colour)
+    painted = paint(painted, belly, RED)
+    painted = paint(painted, hat, hat_colour)
+    painted = paint(painted, math_node("MAXIMUM", fin, tips), RED)
+    painted = paint(painted, stripe, stripe_colour)
     # thin dark panel lines round the doors, on the fuselage sides only
     side = math_node("GREATER_THAN", math_node("ABSOLUTE", x), 0.55)
     lines = None
@@ -231,10 +267,9 @@ def livery_material(ref, livery):
     shade.data_type = "RGBA"
     shade.blend_type = "MULTIPLY"
     L.new(math_node("MULTIPLY", math_node("MULTIPLY", lines, side), 0.75), shade.inputs["Factor"])
-    painted = mix.outputs["Result"]
     # logos: image textures mapped from (u, z), mirrored on the right side so they read forwards
     sign = math_node("SIGN", x)
-    for file, uc, zc, w, h, xmin in LOGOS:
+    for file, uc, zc, w, h, xmin in livery["logos"]:
         img = bpy.data.images.load(str(DECALS / file))
         img.pack()
         tex = N.new("ShaderNodeTexImage")
@@ -373,7 +408,9 @@ def build(livery_name="yellow"):
 
     livery = livery_material(root, LIVERIES[livery_name])
     glass = material("glass", (0.015, 0.02, 0.03, 1), rough=0.18, coat=0.3)
-    frame = material("frame", RED, rough=0.3)
+    frame = material("frame", LIVERIES[livery_name]["frame"], rough=0.3)
+    hub_red = material("hub_red", RED, rough=0.3)
+    hoist = material("hoist", LIVERIES[livery_name]["body"], rough=0.32, coat=0.4)
     dark = material("dark", (0.025, 0.025, 0.028, 1), rough=0.5)
     metal = material("metal", (0.32, 0.33, 0.35, 1), rough=0.35, metal=0.6)
     white = material("white", (0.85, 0.85, 0.85, 1), rough=0.4)
@@ -395,7 +432,7 @@ def build(livery_name="yellow"):
 
     loft("cowling", np.linspace(2.67, 8.6, 90), cowl_prof, livery).parent = root
 
-    # Glass: windscreen, cockpit door windows, four cabin windows a side, each in a red frame.
+    # Glass: windscreen, cockpit door windows, four cabin windows a side, each in a frame.
     windscreen(glass, root)
     for side in (1, -1):
         side_patch("door_window_frame", rounded_rect(2.16, 2.8, 1.16, 1.9, 0.07, slant=0.18), frame, 0.008, side, root)
@@ -427,7 +464,7 @@ def build(livery_name="yellow"):
     box("nose_leg", (0, 1.72, 0.38), (0.08, 0.1, 0.36), metal, root)
 
     # Rescue hoist on the right side above the cabin door.
-    cylinder("hoist", (-1.0, 3.35, 2.42), 0.16, 0.95, livery, root, rot=(math.radians(90), 0, 0))
+    cylinder("hoist", (-1.0, 3.35, 2.42), 0.16, 0.95, hoist, root, rot=(math.radians(90), 0, 0))
     box("hoist_arm", (-0.75, 3.35, 2.32), (0.5, 0.18, 0.12), metal, root)
 
     fin(livery, root)
@@ -445,7 +482,7 @@ def build(livery_name="yellow"):
     # Mast, hub and the semi-transparent main blades (the render script turns "rotor").
     cylinder("mast", (0, MAST_U, 3.2), 0.13, 0.7, metal, root)
     cylinder("hub", (0, MAST_U, HUB_Z), 0.5, 0.14, metal, root, verts=40)
-    cylinder("hub_cap", (0, MAST_U, HUB_Z + 0.12), 0.22, 0.14, frame, root)
+    cylinder("hub_cap", (0, MAST_U, HUB_Z + 0.12), 0.22, 0.14, hub_red, root)
     rotor = bpy.data.objects.new("rotor", None)
     bpy.context.collection.objects.link(rotor)
     rotor.location = (0, MAST_U, HUB_Z + 0.04)

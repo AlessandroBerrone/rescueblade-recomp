@@ -101,7 +101,7 @@ export class GameShell {
             <button id="gs-menu" type="button">Menu</button>
             <button id="gs-unlock" type="button" aria-pressed="false" title="Apre tutti i livelli nel menu senza toccare i progressi salvati (R+I+X lo attiva)">Livelli: Progressi</button>
             <button id="gs-gfx" type="button" title="Grafica originale o ridisegnata in alta risoluzione (tasto G)">Grafica: HD</button>
-            <button id="gs-copter" type="button" title="L'elicottero che piloti: HH-65 della Guardia Costiera (originale) o AW139 dell'Elisoccorso 118 Piemonte, giallo o bianco (anche dal menu di pausa)">Elicottero: HH-65</button>
+            <button id="gs-copter" type="button" title="L'elicottero che piloti: HH-65 della Guardia Costiera (originale), AW139 dell'Elisoccorso 118 Piemonte, giallo o bianco, o AW139 dei Vigili del Fuoco (anche dal menu di pausa)">Elicottero: HH-65</button>
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
