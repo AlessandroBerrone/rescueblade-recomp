@@ -17,6 +17,7 @@ import {
 import { angleGrind, createInitialGlobals, directorRandom } from './MovieGlobals.ts';
 import { earnedLockOut } from './LevelUnlock.ts';
 import { blendPose, capturePose, type SpritePose } from './MotionSmoothing.ts';
+import { tilesNeeded, wideMargin } from './WideView.ts';
 import {
   applyProgress,
   browserStorage,
@@ -381,6 +382,8 @@ export class MovieRuntime implements MovieRuntimeContext {
       this.sprites.set(raw.spriteNum, sp);
     }
 
+    this.extendTileRings();
+
     const sortedNums = [...this.sprites.keys()].sort((a, b) => a - b);
     for (const num of sortedNums) {
       const sp = this.sprites.get(num)!;
@@ -390,6 +393,62 @@ export class MovieRuntime implements MovieRuntimeContext {
     }
   }
 
+
+  /**
+   * Widened view: give each ring of ground tiles enough copies of its own tiles to cover
+   * the wider screen, so no tile is recycled in sight (see WideView.ts). Copies get high
+   * sprite numbers, after every score sprite, so they run after the sea frame counter.
+   */
+  private extendTileRings(): void {
+    const e = wideMargin();
+    if (e <= 0) return;
+    const rings: { name: string; scale: number; scenery: boolean }[] = [
+      { name: 'QuadTileNear', scale: 1, scenery: true },
+      { name: 'QuadTileFar', scale: 0.5, scenery: false },
+      { name: 'UnderSeaQuadTileFar', scale: 0.5, scenery: false },
+    ];
+    let nextNum = 1000;
+    for (const ring of rings) {
+      const tiles = [...this.sprites.values()]
+        .filter((sp) => sp.behaviors.some((b) => b.name === ring.name))
+        .sort((a, b) => a.locH - b.locH);
+      if (tiles.length === 0) continue;
+      const factory = this.behaviorRegistry.get(ring.name);
+      if (!factory) continue;
+      const count = tilesNeeded(tiles.length, e, ring.scale);
+      const step = tiles[0].width;
+      let left = tiles[0].locH;
+      let right = tiles[tiles.length - 1].locH;
+      const original = tiles.length;
+      for (let k = 0; k < count - original; k++) {
+        // Alternate sides so the ring stays centred on the stage.
+        const x = k % 2 === 0 ? (right += step) : (left -= step);
+        const src = tiles[k % 2 === 0 ? original - 1 : 0];
+        const copy: SpriteInstance = {
+          ...src,
+          spriteNum: nextNum,
+          locH: x,
+          locZ: nextNum,
+          quad: null,
+          vars: {},
+          behaviors: [factory()],
+        };
+        this.sprites.set(copy.spriteNum, copy);
+        if (ring.scenery) {
+          const scenerySrc = this.sprites.get(src.spriteNum + 5);
+          const scenery: SpriteInstance = scenerySrc
+            ? { ...scenerySrc, spriteNum: nextNum + 1, locH: x, locZ: nextNum + 1, vars: {}, behaviors: [] }
+            : { ...copy, spriteNum: nextNum + 1, behaviors: [] };
+          this.sprites.set(scenery.spriteNum, scenery);
+          copy.vars.sceneryNum = scenery.spriteNum;
+          nextNum++;
+        }
+        nextNum++;
+        tiles.push(copy);
+      }
+      for (const sp of tiles) sp.vars.tileCount = count;
+    }
+  }
 
   public stepTick(inputState: InputState): void {
     this.inTick = true;

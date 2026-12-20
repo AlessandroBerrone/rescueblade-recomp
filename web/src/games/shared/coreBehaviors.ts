@@ -2,6 +2,7 @@ import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../..
 import type { Quad2D } from '../../engine/render/types.ts';
 import { lingoInteger, MENU_FOCUS_BACK } from '../../engine/runtime/MovieGlobals.ts';
 import { effectiveLockOut, setUnlockAll } from '../../engine/runtime/LevelUnlock.ts';
+import { ringBounds } from '../../engine/runtime/WideView.ts';
 
 export function wrapWorldX(x: number, loopX: number, loopWidth: number): number {
   if (loopWidth <= 0) return x;
@@ -635,15 +636,16 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     let thisHalfWidth = 0;
     let ptr = 1;
     let thisTileID = 0;
+    let ring = 9;
     return {
       name: 'QuadTileFar',
       spriteNum: 0,
       beginSprite(ctx, sp) {
         const g = ctx.globals;
         const cnt = g.gTileIDList.length || 1;
-        rightLoopX = 256 + sp.width * 4.5;
-        leftLoopX = 256 - sp.width * 4.5;
-        loopWidth = 512 + sp.width * 5;
+        // 9 tiles in the score; more when the view is widened (see WideView.ts).
+        ring = Number(sp.vars.tileCount ?? 9);
+        ({ left: leftLoopX, right: rightLoopX, width: loopWidth } = ringBounds(ring, sp.width));
         xpos = sp.locH;
         thisHalfWidth = sp.width / 2;
         sp.locZ = 2;
@@ -659,13 +661,13 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         xpos += g.gXVel + g.gXOffset;
         if (lingoInteger(xpos) > rightLoopX) {
           xpos -= loopWidth;
-          ptr -= 9;
+          ptr -= ring;
           while (ptr < 1) ptr += cnt;
           thisTileID = g.gTileIDList[ptr - 1] ?? 0;
         }
         if (lingoInteger(xpos) < leftLoopX) {
           xpos += loopWidth;
-          ptr += 9;
+          ptr += ring;
           while (ptr > cnt) ptr -= cnt;
           thisTileID = g.gTileIDList[ptr - 1] ?? 0;
         }
@@ -698,6 +700,7 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     let scenerySprite!: SpriteInstance;
     let sceneryID = 0;
     let thisPickup: SpriteInstance | null = null;
+    let ring = 5;
 
     const sceneryMemberFor = (id: number): number => {
       switch (id) {
@@ -783,16 +786,16 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
       beginSprite(ctx, sp) {
         const g = ctx.globals;
         const cnt = g.gTileIDList.length || 1;
-        rightLoopX = 512 + sp.width / 2;
-        leftLoopX = -sp.width / 2;
-        loopWidth = 512 + sp.width;
+        // 5 tiles in the score; more when the view is widened (see WideView.ts).
+        ring = Number(sp.vars.tileCount ?? 5);
+        ({ left: leftLoopX, right: rightLoopX, width: loopWidth } = ringBounds(ring, sp.width));
         xpos = sp.locH;
         thisHalfWidth = sp.width / 2;
         const calc = xpos - 256 - 64 + sp.width / 2;
         ptr = Math.trunc(cnt / 2) + lingoInteger(calc / 128);
         ptr = ((ptr - 1) % cnt + cnt) % cnt + 1;
         thisTileID = g.gTileIDList[ptr - 1] ?? 0;
-        scenerySprite = ctx.sprite(sp.spriteNum + 5);
+        scenerySprite = ctx.sprite(Number(sp.vars.sceneryNum ?? sp.spriteNum + 5));
         sp.locZ = 1000;
         scenerySprite.locZ = 50;
         thisPickup = null;
@@ -806,14 +809,14 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         xpos += g.gXVel + g.gXOffset;
         if (lingoInteger(xpos) > rightLoopX) {
           xpos -= loopWidth;
-          ptr -= 5;
+          ptr -= ring;
           while (ptr < 1) ptr += cnt;
           thisTileID = g.gTileIDList[ptr - 1] ?? 0;
           refreshTileAndPickup(ctx);
         }
         if (lingoInteger(xpos) < leftLoopX) {
           xpos += loopWidth;
-          ptr += 5;
+          ptr += ring;
           while (ptr > cnt) ptr -= cnt;
           thisTileID = g.gTileIDList[ptr - 1] ?? 0;
           refreshTileAndPickup(ctx);
