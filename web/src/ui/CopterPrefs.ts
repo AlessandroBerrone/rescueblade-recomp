@@ -26,6 +26,18 @@ export const COPTERS: readonly { id: CopterId; label: string; menuLabel: string;
   { id: 'aw139vf', label: 'AW139 Vigili del Fuoco', menuLabel: 'AW139 VIGILI DEL FUOCO', drawScale: AW139_DRAW_SCALE },
 ];
 
+/** The original engine loop, cast member 7 "copterengine", started when a level begins. */
+export const ENGINE_SOUND_MEMBER = 7;
+
+/**
+ * Each helicopter's own engine/rotor loop, made by scripts/make_rotor_sound.py: the AW139 with
+ * five blades and a conventional tail rotor, the HH-65 recreated with four blades and its
+ * fenestron's whine (same beat as the original loop, which it replaces).
+ */
+export function copterEngineSound(id: CopterId): string {
+  return id === 'hh65' ? 'audio/hh65-rotor.wav' : 'audio/aw139-rotor.wav';
+}
+
 const COPTER_KEY = 'rc_copter';
 
 function isCopter(v: string | null | undefined): v is CopterId {

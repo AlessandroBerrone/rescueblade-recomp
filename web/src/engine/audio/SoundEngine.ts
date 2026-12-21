@@ -36,6 +36,10 @@ export class SoundEngine {
   private masterGain: GainNode | null = null;
   private readonly channels = new Map<number, ChannelState>();
   private readonly buffers = new Map<number, SoundAsset>();
+  /** Sounds that stand in for a cast member (e.g. the AW139's own engine loop); kept across games. */
+  private readonly overrides = new Map<number, SoundAsset>();
+  private readonly overrideLoads = new Map<string, Promise<AudioBuffer | null>>();
+  private readonly overrideWanted = new Map<number, string | null>();
   private readonly createCtx: () => AudioContextLike;
   private masterVolume = 0.8;
   private muted = false;
@@ -118,6 +122,48 @@ export class SoundEngine {
 
   public registerBuffer(member: number, name: string, buffer: AudioBuffer, loop: boolean): void {
     this.buffers.set(member, { member, name, buffer, loop });
+  }
+
+  /**
+   * Plays the sound at `url` wherever the game asks for cast member `member` (null: the
+   * original again). A looping channel already playing that member switches at once; a
+   * paused one picks it up when it resumes.
+   */
+  public async setSoundOverride(member: number, url: string | null, loop: boolean): Promise<void> {
+    this.overrideWanted.set(member, url);
+    let buffer: AudioBuffer | null = null;
+    if (url) {
+      buffer = await this.loadOverrideBuffer(url);
+      if (this.overrideWanted.get(member) !== url) return; // a later choice won
+    }
+    if (buffer) this.overrides.set(member, { member, name: url ?? '', buffer, loop });
+    else this.overrides.delete(member);
+    for (const st of this.channels.values()) {
+      if (st.member !== member || !st.loop || !st.playing || st.paused) continue;
+      const asset = this.asset(member);
+      if (asset) this.startChannelNode(st, asset, 0);
+    }
+  }
+
+  private loadOverrideBuffer(url: string): Promise<AudioBuffer | null> {
+    let pending = this.overrideLoads.get(url);
+    if (!pending) {
+      const ctx = this.ensureContext();
+      if (!ctx) return Promise.resolve(null);
+      pending = fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((ab) => ctx.decodeAudioData(ab))
+        .catch(() => null);
+      this.overrideLoads.set(url, pending);
+    }
+    return pending;
+  }
+
+  private asset(member: number): SoundAsset | undefined {
+    return this.overrides.get(member) ?? this.buffers.get(member);
   }
 
   public async loadGameSounds(gameId: GameId, manifest: GameManifest): Promise<void> {
@@ -305,7 +351,7 @@ export class SoundEngine {
       this.stop(channel);
       return;
     }
-    const asset = this.buffers.get(memberNum);
+    const asset = this.asset(memberNum);
     if (!asset) return;
     const st = this.getOrCreateChannel(channel);
     if (!st) return;
@@ -347,7 +393,7 @@ export class SoundEngine {
   public play(channel: number): void {
     const st = this.channels.get(channel);
     if (!st || !st.paused || st.member <= 0) return;
-    const asset = this.buffers.get(st.member);
+    const asset = this.asset(st.member);
     if (!asset) return;
     this.startChannelNode(st, asset, st.offsetSec);
   }

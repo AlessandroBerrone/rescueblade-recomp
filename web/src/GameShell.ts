@@ -25,7 +25,16 @@ import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
 import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPrefs.ts';
-import { copterDrawScale, copterLabel, nextCopter, readCopter, writeCopter, type CopterId } from './ui/CopterPrefs.ts';
+import {
+  copterDrawScale,
+  copterEngineSound,
+  copterLabel,
+  ENGINE_SOUND_MEMBER,
+  nextCopter,
+  readCopter,
+  writeCopter,
+  type CopterId,
+} from './ui/CopterPrefs.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
@@ -228,6 +237,7 @@ export class GameShell {
     // No music or effects while the app sits in the background.
     document.addEventListener('visibilitychange', () => this.sound.setBackground(document.hidden));
     void this.sound.loadMusic(`${import.meta.env.BASE_URL}audio/menu-theme.mp3`, MENU_THEME_SEC);
+    this.applyCopterSound(this.copter);
     this.bindUI(root);
     this.applyScreenFit();
     if (initialGame) void this.switchGame(initialGame);
@@ -625,12 +635,19 @@ export class GameShell {
     writeCopter(id);
     this.updateCopterButton();
     setCopterShadowScale(copterDrawScale(id));
+    this.applyCopterSound(id);
     if (id !== 'hh65') {
       const drawScale = copterDrawScale(id);
       await Promise.all([...this.bundles.values()].map((b) => loadCopterSkin(b, this.renderer, id, drawScale)));
     }
     if (this.copter !== id) return;
     for (const bundle of this.bundles.values()) applyTextureModes(bundle, this.textureModes());
+  }
+
+  /** Plays the chosen helicopter's own engine loop in place of the original one. */
+  private applyCopterSound(id: CopterId): void {
+    const url = `${import.meta.env.BASE_URL}${copterEngineSound(id)}`;
+    void this.sound.setSoundOverride(ENGINE_SOUND_MEMBER, url, true);
   }
 
   private toggleGraphics(): void {
