@@ -3,7 +3,7 @@ import { leadingSilenceSec, SoundEngine, type AudioContextLike } from '../SoundE
 
 function makeMockAudioContext() {
   let currentTime = 0;
-  const started: { offset: number; loop: boolean; stopped: boolean }[] = [];
+  const started: { offset: number; loop: boolean; stopped: boolean; buffer: AudioBuffer | null }[] = [];
   const masterGain = { gain: { value: 1 }, connect: () => {} } as unknown as GainNode;
 
   const ctx: AudioContextLike = {
@@ -16,10 +16,15 @@ function makeMockAudioContext() {
     decodeAudioData: async () => ({ duration: 1 } as AudioBuffer),
     createGain: () => masterGain,
     createBufferSource: () => {
-      const rec = { offset: 0, loop: false, stopped: false };
+      const rec = { offset: 0, loop: false, stopped: false, buffer: null as AudioBuffer | null };
       started.push(rec);
       return {
-        buffer: null,
+        set buffer(b: AudioBuffer | null) {
+          rec.buffer = b;
+        },
+        get buffer() {
+          return rec.buffer;
+        },
         set loop(v: boolean) {
           rec.loop = v;
         },
@@ -98,6 +103,57 @@ function fakeBuffer(samples: number[], sampleRate = 10): AudioBuffer {
     getChannelData: () => data,
   } as unknown as AudioBuffer;
 }
+
+describe('sound overrides (the AW139 engine loop)', () => {
+  it('plays the override for the member, switches a running loop at once and goes back', async () => {
+    const mock = makeMockAudioContext();
+    const aw139 = { duration: 2.0 } as AudioBuffer;
+    mock.ctx.decodeAudioData = async () => aw139;
+    globalThis.fetch = (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })) as unknown as typeof fetch;
+    const snd = new SoundEngine(() => mock.ctx);
+    const original = { duration: 2.2 } as AudioBuffer;
+    snd.registerBuffer(7, 'copterengine', original, true);
+
+    snd.puppetSound(1, 7);
+    expect(mock.started.at(-1)!.buffer).toBe(original);
+
+    await snd.setSoundOverride(7, 'aw139-rotor.wav', true);
+    expect(mock.started.at(-2)!.stopped).toBe(true);
+    expect(mock.started.at(-1)!.buffer).toBe(aw139);
+    expect(mock.started.at(-1)!.loop).toBe(true);
+    expect(snd.getChannelMember(1)).toBe(7);
+
+    // Kept when a game's own sounds are (re)loaded, and used by the next level start.
+    await snd.loadGameSounds('rescueblade', { members: [] } as never);
+    snd.registerBuffer(7, 'copterengine', original, true);
+    snd.puppetSound(1, 7);
+    expect(mock.started.at(-1)!.buffer).toBe(aw139);
+
+    // Paused (pause menu), back to the HH-65, resumed: the original loop.
+    snd.pause(1);
+    await snd.setSoundOverride(7, null, true);
+    snd.play(1);
+    expect(mock.started.at(-1)!.buffer).toBe(original);
+  });
+
+  it('ignores a slow load that a later choice overtook', async () => {
+    const mock = makeMockAudioContext();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    mock.ctx.decodeAudioData = async () => { await gate; return { duration: 2 } as AudioBuffer; };
+    globalThis.fetch = (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })) as unknown as typeof fetch;
+    const snd = new SoundEngine(() => mock.ctx);
+    const original = { duration: 2.2 } as AudioBuffer;
+    snd.registerBuffer(7, 'copterengine', original, true);
+
+    const slow = snd.setSoundOverride(7, 'aw139-rotor.wav', true);
+    await snd.setSoundOverride(7, null, true);
+    release();
+    await slow;
+    snd.puppetSound(1, 7);
+    expect(mock.started.at(-1)!.buffer).toBe(original);
+  });
+});
 
 describe('menu music', () => {
   it('skips leading decoder silence', () => {
