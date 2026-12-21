@@ -25,6 +25,8 @@ function registerServiceWorker(): void {
 function startGame(gameId: GameId | null): void {
   const input = new InputManager({ deadzone: 0.15, stageWidth: 512, stageHeight: 330 });
   const shell = new GameShell(root, input, gameId);
+  // Dev builds only: lets scripts/capture_menu_art.cjs and manual checks drive the shell.
+  if (import.meta.env.DEV) (window as unknown as { __shell: GameShell }).__shell = shell;
   input.attachStageElement(shell.stageCanvas);
   installBackButtonGuard(input);
 

@@ -35,12 +35,17 @@ function menuLevelCount(ctx: MovieRuntimeContext): number {
   return ctx.bundle.gameId === 'bermuda' ? 4 : 9;
 }
 
+/** Whether the menu lets the player start level `lv` (1-based) at lock tier `gLockOut`. */
+export function isLevelOpen(gLockOut: string, lv: number): boolean {
+  const lock = effectiveLockOut(gLockOut);
+  return lv <= 3 || (lv <= 6 && lock > 0) || (lv <= 9 && lock > 1);
+}
+
 /** Starts a level from the menu, or plays the "locked" sound and flashes the padlock. */
-function tryStartLevel(ctx: MovieRuntimeContext, targetLv: number): boolean {
-  const lock = effectiveLockOut(ctx.globals.gLockOut);
+export function tryStartLevel(ctx: MovieRuntimeContext, targetLv: number): boolean {
   if (targetLv < 1 || targetLv > menuLevelCount(ctx)) return false;
 
-  if (targetLv <= 3 || (targetLv <= 6 && lock > 0) || (targetLv <= 9 && lock > 1)) {
+  if (isLevelOpen(ctx.globals.gLockOut, targetLv)) {
     ctx.globals.gLevel = targetLv;
     ctx.go(`Level${targetLv}`);
     ctx.puppetSound(2, 12);

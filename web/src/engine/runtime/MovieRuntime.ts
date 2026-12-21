@@ -3,7 +3,7 @@ import type { SoundEngine } from '../audio/SoundEngine.ts';
 import type { InputManager, InputState } from '../InputManager.ts';
 import { hasInputEdges, mergeInputEdges, withoutInputEdges } from '../input/edges.ts';
 import type { TextTextureCache } from '../render/TextTextureCache.ts';
-import { collapseStyles, type TextAlign, type TextStyles } from '../render/textLayout.ts';
+import { collapseStyles, type TextAlign, type TextRunStyle, type TextStyles } from '../render/textLayout.ts';
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../render/types.ts';
 import { sortSpritesForRender } from '../render/quadMath.ts';
 import {
@@ -258,11 +258,18 @@ export class MovieRuntime implements MovieRuntimeContext {
    * it shows its authored text, the first run and paragraph once a script replaced it
    * (as Director does), with any colour/alignment/size a behaviour set on the sprite.
    */
+  /**
+   * Re-colours the authored text runs (the remastered menus draw text on dark glass, where
+   * the original's dark blue and black words would vanish). Null: the member's own colours.
+   */
+  public textRunRecolor: ((runs: readonly TextRunStyle[]) => TextRunStyle[]) | null = null;
+
   private textStylesFor(key: string, text: string, sp: SpriteInstance): TextStyles | undefined {
     const xtra = this.bundle.membersByKey.get(key)?.xtra;
     if (!xtra?.runs?.length || !xtra.paras?.length) return undefined;
     const authored = text === (xtra.text ?? '');
-    const cacheKey = `${key}|${authored ? 1 : 0}|${sp.textColor ?? ''}|${sp.textAlign ?? ''}|${sp.textFontSize ?? ''}`;
+    const recolor = this.textRunRecolor;
+    const cacheKey = `${key}|${authored ? 1 : 0}|${sp.textColor ?? ''}|${sp.textAlign ?? ''}|${sp.textFontSize ?? ''}|${recolor ? 'r' : ''}`;
     let st = this.textStyleCache.get(cacheKey);
     if (!st) {
       st = authored ? { runs: xtra.runs, paras: xtra.paras } : collapseStyles({ runs: xtra.runs, paras: xtra.paras });
@@ -278,6 +285,7 @@ export class MovieRuntime implements MovieRuntimeContext {
           paras: st.paras.map((p) => (align ? { ...p, align: align as TextAlign } : p)),
         };
       }
+      if (recolor) st = { ...st, runs: recolor(st.runs) };
       this.textStyleCache.set(cacheKey, st);
     }
     return st;
