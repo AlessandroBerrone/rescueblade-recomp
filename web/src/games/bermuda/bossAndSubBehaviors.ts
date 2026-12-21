@@ -4,6 +4,7 @@ import { HIT_CHANNEL, wrapWorldX } from '../shared/coreBehaviors.ts';
 import { lingoInteger } from '../../engine/runtime/MovieGlobals.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
 import { WinchButton } from '../shared/winchInput.ts';
+import { placeCopterShadow } from '../shared/copterShadow.ts';
 import { breathe, knock } from '../../engine/runtime/CableGuyCare.ts';
 
 export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFactory>): void {
@@ -683,7 +684,7 @@ export function registerBermudaBossAndSubBehaviors(map: Map<string, BehaviorFact
         const hL = g.gTileHeightList[tile - 1] ?? 0;
         const hR = g.gTileHeightList[tile % cnt] ?? 0;
         const diff = ypos + 16 + yvel - (280 - hL) + (hR - hL) * pct;
-        copterShadow.locH = sp.locH; copterShadow.locV = 280 - hL - (hR - hL) * pct;
+        placeCopterShadow(copterShadow, sp.locH, 280 - hL - (hR - hL) * pct, ypos + 16, tid);
         g.gCopterTile = 0;
         if (diff >= 0) {
           if (tid === 0 || tid === 2 || tid === 3) {

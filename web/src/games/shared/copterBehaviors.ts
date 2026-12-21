@@ -3,6 +3,7 @@ import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
 import { breathe, knock } from '../../engine/runtime/CableGuyCare.ts';
 import { HIT_CHANNEL, SOUND_CHANNELS, wrapWorldX } from './coreBehaviors.ts';
 import { WinchButton } from './winchInput.ts';
+import { placeCopterShadow } from './copterShadow.ts';
 
 export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>): void {
   map.set('Copter', () => {
@@ -136,8 +137,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
       const groundDiff = hRight - hLeft;
       const diff = ypos + 16 + yVel - (280 - hLeft) + groundDiff * localXPercent;
 
-      copterShadow.locH = sp.locH;
-      copterShadow.locV = 280 - hLeft - groundDiff * localXPercent;
+      placeCopterShadow(copterShadow, sp.locH, 280 - hLeft - groundDiff * localXPercent, ypos + 16, tempID);
 
       if (diff >= 0 && g.gDamagePercent >= 100) {
         explode(ctx, sp, tempID === 0 || tempID === 2 || tempID === 3);
