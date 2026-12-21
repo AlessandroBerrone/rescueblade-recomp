@@ -13,6 +13,7 @@ import { TextTextureCache } from './engine/render/TextTextureCache.ts';
 import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
 import type { TextureEntry } from './engine/render/types.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
+import { setCopterShadowScale } from './games/shared/copterShadow.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
 import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/LevelUnlock.ts';
@@ -515,6 +516,7 @@ export class GameShell {
       this.statusEl.textContent = 'Carico la grafica HD...';
       await loadHdBitmaps(bundle, this.renderer);
     }
+    setCopterShadowScale(copterDrawScale(this.copter));
     if (this.copter !== 'hh65') await loadCopterSkin(bundle, this.renderer, this.copter, copterDrawScale(this.copter));
     applyTextureModes(bundle, this.textureModes());
     return bundle;
@@ -621,6 +623,7 @@ export class GameShell {
     this.savedMusic = { ...this.savedMusic, copter: id };
     writeCopter(id);
     this.updateCopterButton();
+    setCopterShadowScale(copterDrawScale(id));
     if (id !== 'hh65') {
       const drawScale = copterDrawScale(id);
       await Promise.all([...this.bundles.values()].map((b) => loadCopterSkin(b, this.renderer, id, drawScale)));

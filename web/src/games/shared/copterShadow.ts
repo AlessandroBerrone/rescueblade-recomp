@@ -8,6 +8,12 @@ const MIN_BLEND = 40;
 /** Sea tiles (0, 2, 3) take a lighter shadow than solid ground: water scatters it. */
 const WATER_BLEND = 0.65;
 
+/** Size of the chosen helicopter's frames against the original ones (an AW139 is drawn larger). */
+let copterScale = 1;
+export function setCopterShadowScale(scale: number): void {
+  copterScale = scale;
+}
+
 const baseSize = new WeakMap<SpriteInstance, { w: number; h: number }>();
 
 /**
@@ -31,7 +37,7 @@ export function placeCopterShadow(
     baseSize.set(shadow, base);
   }
   const t = Math.max(0, Math.min(1, (groundY - copterBottomY) / FULL_FADE_ALTITUDE));
-  const scale = 1 - (1 - MIN_SCALE) * t;
+  const scale = (1 - (1 - MIN_SCALE) * t) * copterScale;
   const onWater = tileId === 0 || tileId === 2 || tileId === 3;
   shadow.locH = locH;
   shadow.locV = groundY;
