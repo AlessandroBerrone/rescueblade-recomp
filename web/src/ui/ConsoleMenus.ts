@@ -48,6 +48,16 @@ const SCENARIOS: Record<GameId, { name: string; levels: number[] }[]> = {
   ],
   bermuda: [{ name: 'BERMUDA TRIANGLE', levels: [1, 2, 3, 4] }],
 };
+/** The two ground tiles of the helipad, far half then near half ("castLib:member"). */
+const HELIPAD_HALVES = ['2:64', '2:65'];
+
+/** A briefing piece drawn from its own texture instead of the game's sprites. */
+interface SpecialPiece {
+  texture: TextureEntry;
+  w: number;
+  h: number;
+}
+
 const LEVEL_COUNT: Record<GameId, number> = { rescueblade: 9, bermuda: 4 };
 /** What a locked level asks for (lock tier 1 opens 4-6, tier 2 opens 7-9). */
 const UNLOCK_HINT = (lv: number) => (lv <= 6 ? 'Completa Training' : 'Completa Coastal');
@@ -124,6 +134,50 @@ export class ConsoleMenus {
       this.load(`card-${g}`, `remaster/card-${g}.webp`);
       for (let n = 1; n <= LEVEL_COUNT[g]; n++) this.load(`${g}-${n}`, `remaster/levels/${g}-${n}.webp`);
     }
+    this.load('pad-far', 'assets/rescueblade/bitmaps_hd/2_065__HELIPA_1.webp');
+    this.load('pad-near', 'assets/rescueblade/bitmaps_hd/2_064__HELIPA_1.webp');
+  }
+
+  private helipadTex: TextureEntry | null = null;
+
+  /**
+   * The briefing draws the helipad as its two ground tiles (far half 2:65 with the
+   * lettering upside down, near half 2:64), flat and squashed into a grey square. As a
+   * piece it is redrawn whole, from the HD tiles, laid down in perspective like in flight.
+   */
+  private helipadPiece(): SpecialPiece | null {
+    const far = this.images.get('pad-far');
+    const near = this.images.get('pad-near');
+    if (!far || !near) return null;
+    const W = 48;
+    const H = 26;
+    if (!this.helipadTex) {
+      const s = 8; // canvas px per stage px
+      const c = document.createElement('canvas');
+      c.width = W * s;
+      c.height = H * s;
+      const g = c.getContext('2d')!;
+      // Whole pad, square, from the two halves.
+      const pad = document.createElement('canvas');
+      pad.width = far.width;
+      pad.height = far.height + near.height;
+      const pg = pad.getContext('2d')!;
+      pg.drawImage(far, 0, 0);
+      pg.drawImage(near, 0, far.height);
+      // Trapezoid: each output row samples one pad row, narrower towards the far edge.
+      const top = 0.62;
+      for (let y = 0; y < c.height; y++) {
+        const t = y / (c.height - 1);
+        // Perspective: width goes as 1/depth, so the pad row is interpolated in 1/depth
+        // and rows bunch up towards the far edge, as on a plane seen at an angle.
+        const v = t / ((1 - t) * top + t);
+        const sy = Math.min(pad.height - 1, Math.floor(v * pad.height));
+        const w = c.width * (top + (1 - top) * t);
+        g.drawImage(pad, 0, sy, pad.width, 1, (c.width - w) / 2, y, w, 1);
+      }
+      this.helipadTex = this.renderer.createImageTexture(c, 0, 0, true, { logicalWidth: W, logicalHeight: H, ownAlpha: true });
+    }
+    return { texture: this.helipadTex, w: W, h: H };
   }
 
   private load(key: string, file: string): void {
@@ -514,7 +568,11 @@ export class ConsoleMenus {
     });
 
     const out: RenderSprite[] = [this.layer()];
-    out.push(...fitPictures(rt, pics, { x: pieces.x + 8, y: pieces.y + 18, w: pieces.w - 16, h: pieces.h - 22 }, runtimeSprites));
+    out.push(
+      ...fitPictures(rt, pics, { x: pieces.x + 8, y: pieces.y + 18, w: pieces.w - 16, h: pieces.h - 22 }, runtimeSprites, (keys) =>
+        keys.join(',') === HELIPAD_HALVES.join(',') ? this.helipadPiece() : null,
+      ),
+    );
     return out;
   }
 
@@ -991,18 +1049,44 @@ export function layoutPieces(sizes: readonly { w: number; h: number }[], area: R
 }
 
 /** The briefing's pictures, as separate pieces laid out side by side (in a grid if many) in `box`. */
-function fitPictures(rt: MovieRuntime, pics: ReturnType<MovieRuntime['getActiveSprites']>, box: Rect, rendered: RenderSprite[]): RenderSprite[] {
+function fitPictures(
+  rt: MovieRuntime,
+  pics: ReturnType<MovieRuntime['getActiveSprites']>,
+  box: Rect,
+  rendered: RenderSprite[],
+  special: (memberKeys: string[]) => SpecialPiece | null = () => null,
+): RenderSprite[] {
   if (!pics.length) return [];
   const rects = pics.map((s) => rt.getSpriteRect(s));
   const pieces = groupPieces(rects);
+  const specials = pieces.map((p) => special(p.members.map((m) => `${pics[m].castLib}:${pics[m].member}`).sort()));
   const spots = layoutPieces(
-    pieces.map((p) => ({ w: p.box.right - p.box.left, h: p.box.bottom - p.box.top })),
+    pieces.map((p, i) => specials[i] ?? { w: p.box.right - p.box.left, h: p.box.bottom - p.box.top }),
     box,
   );
   const byNum = new Map(rendered.map((sp) => [sp.spriteNum, sp]));
   const out: RenderSprite[] = [];
   pieces.forEach((piece, i) => {
     const { k, x, y } = spots[i];
+    const sp0 = specials[i];
+    if (sp0) {
+      out.push({
+        spriteNum: 650 + i,
+        texture: sp0.texture,
+        locH: x,
+        locV: y,
+        width: sp0.w * k,
+        height: sp0.h * k,
+        locZ: 650 + i,
+        rotation: 0,
+        flipH: false,
+        flipV: false,
+        blend: 100,
+        ink: DIRECTOR_INK.COPY,
+        quad: null,
+      });
+      return;
+    }
     for (const m of piece.members) {
       const sp = byNum.get(pics[m].spriteNum);
       if (!sp) continue;
