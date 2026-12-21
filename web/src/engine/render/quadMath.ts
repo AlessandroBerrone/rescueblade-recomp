@@ -63,6 +63,8 @@ export function computeSpriteCorners(sprite: Pick<
   texHeight: number;
   regX: number;
   regY: number;
+  /** Scales the quad around the registration point (TextureEntry.drawScale). */
+  drawScale?: number;
 }): Quad2D {
   if (sprite.quad) {
     return sprite.quad;
@@ -70,8 +72,9 @@ export function computeSpriteCorners(sprite: Pick<
 
   const tw = sprite.texWidth || 1;
   const th = sprite.texHeight || 1;
-  const sx = sprite.width / tw;
-  const sy = sprite.height / th;
+  const zoom = sprite.drawScale ?? 1;
+  const sx = (sprite.width / tw) * zoom;
+  const sy = (sprite.height / th) * zoom;
 
   const rx = sprite.flipH ? tw - sprite.regX : sprite.regX;
   const ry = sprite.flipV ? th - sprite.regY : sprite.regY;
