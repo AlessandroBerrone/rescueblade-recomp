@@ -112,3 +112,22 @@ export function sortSpritesForRender<T extends Pick<RenderSprite, 'locZ' | 'spri
     return a.spriteNum - b.spriteNum;
   });
 }
+
+/**
+ * Raises a quad's top edge by `px` for a soft (faded) top, moving each top corner up
+ * along its own side edge rather than straight up. A neighbouring tile shares that side
+ * edge; if the corner went straight up, the edge would tilt inwards and leave a sliver
+ * of the empty stage between this tile and a neighbour without a soft top (a sea tile
+ * next to sand or a helipad showed a sky-blue wedge).
+ */
+export function raiseQuadTop(corners: Quad2D, px: number): Quad2D {
+  const [tl, tr, br, bl] = corners;
+  const lift = (top: Point2D, bottom: Point2D): Point2D => {
+    const dy = bottom.y - top.y;
+    // A side that is (nearly) flat has no direction to follow: go straight up.
+    if (dy < 1) return { x: top.x, y: top.y - px };
+    const k = px / dy;
+    return { x: top.x + (top.x - bottom.x) * k, y: top.y - px };
+  };
+  return [lift(tl, bl), lift(tr, br), br, bl];
+}
