@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Point2D, Quad2D } from '../types.ts';
 import {
   computeQuadProjectiveFactors,
   computeSpriteCorners,
+  raiseQuadTop,
   sortSpritesForRender,
 } from '../quadMath.ts';
 
@@ -156,5 +158,28 @@ describe('computeSpriteCorners drawScale', () => {
     expect(plain[0]).toEqual({ x: 36, y: 34 });
     expect(big[0]).toEqual({ x: 4, y: 26 });
     expect(big[2]).toEqual({ x: 196, y: 74 });
+  });
+});
+
+describe('raiseQuadTop', () => {
+  // Two near-row tiles side by side (level 1, sand then sea), sharing the edge (321,280)-(386,330).
+  const sand: Quad2D = [{ x: 193, y: 280 }, { x: 321, y: 280 }, { x: 386, y: 330 }, { x: 130, y: 330 }];
+  const sea: Quad2D = [{ x: 321, y: 280 }, { x: 449, y: 280 }, { x: 642, y: 330 }, { x: 386, y: 330 }];
+  const xOnEdge = (top: Point2D, bottom: Point2D, y: number) => top.x + ((bottom.x - top.x) * (y - top.y)) / (bottom.y - top.y);
+
+  it('keeps the side edges on their lines, so a raised tile still meets a plain neighbour', () => {
+    const raised = raiseQuadTop(sea, 6);
+    expect(raised[0].y).toBe(274);
+    expect(raised[1].y).toBe(274);
+    expect(raised[2]).toEqual(sea[2]);
+    expect(raised[3]).toEqual(sea[3]);
+    // At the neighbour's top (y=280) the raised tile's left edge is where the sand tile's right edge is.
+    expect(xOnEdge(raised[0], raised[3], 280)).toBeCloseTo(sand[1].x, 9);
+    expect(xOnEdge(raised[1], raised[2], 280)).toBeCloseTo(sea[1].x, 9);
+  });
+
+  it('goes straight up on a flat side', () => {
+    const flat: Quad2D = [{ x: 0, y: 10 }, { x: 10, y: 10 }, { x: 10, y: 10.5 }, { x: 0, y: 10.5 }];
+    expect(raiseQuadTop(flat, 4)[0]).toEqual({ x: 0, y: 6 });
   });
 });

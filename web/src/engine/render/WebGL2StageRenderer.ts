@@ -1,4 +1,4 @@
-import { computeQuadProjectiveFactors, computeSpriteCorners, sortSpritesForRender } from './quadMath.ts';
+import { computeQuadProjectiveFactors, computeSpriteCorners, raiseQuadTop, sortSpritesForRender } from './quadMath.ts';
 import { DIRECTOR_INK, type Point2D, type Quad2D, type RenderSprite, type TextureEntry } from './types.ts';
 import { cleanKeyedHd, cleanKeyedLowRes, type Rgb } from './KeyedEdges.ts';
 
@@ -483,14 +483,14 @@ export class WebGL2StageRenderer {
 
       if (widen) corners = this.widenCorners(corners, Boolean(sp.hud));
       // Soft top edge (HD only; the original graphics keep the hard one): raise the quad's
-      // top by featherTopPx and fade it in over that strip, so the fade lies over what
+      // top by featherTopPx (along its side edges, see raiseQuadTop) and fade it in over that strip, so the fade lies over what
       // is drawn above the quad instead of uncovering the empty stage under its edge.
       const bilinear = this.bilinearQuads && sp.quad !== null;
       let featherFrac = 0;
       const feather = bilinear && sp.texture.hd ? (sp.featherTopPx ?? 0) : 0;
       if (feather > 0) {
         const [c0, c1, c2, c3] = corners;
-        corners = [{ x: c0.x, y: c0.y - feather }, { x: c1.x, y: c1.y - feather }, c2, c3];
+        corners = raiseQuadTop(corners, feather);
         const h = (c3.y - c0.y + c2.y - c1.y) / 2 + feather;
         featherFrac = h > feather ? feather / h : 0;
       }
