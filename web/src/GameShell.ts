@@ -51,6 +51,7 @@ export class GameShell {
   private set loading(on: boolean) {
     this.loadingNow = on;
     this.stageWrap?.classList.toggle('is-loading', on);
+    if (!on) hideSplash();
   }
   private hdHud = true;
   private hdGraphics = readGraphicsPref();
@@ -831,4 +832,17 @@ function wantsHomeScreenHint(): boolean {
     /* private mode: show it every time */
   }
   return true;
+}
+
+/**
+ * Fades out the start screen of index.html (the banner shown while the games first load)
+ * and then removes it. Later loads use the in-game "Caricamento" veil instead.
+ */
+function hideSplash(): void {
+  const splash = document.getElementById('splash');
+  if (!splash || splash.classList.contains('is-done')) return;
+  splash.classList.add('is-done');
+  const remove = () => splash.remove();
+  splash.addEventListener('transitionend', remove, { once: true });
+  window.setTimeout(remove, 600);
 }
