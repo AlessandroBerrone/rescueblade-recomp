@@ -352,6 +352,190 @@ def build_buoy() -> None:
     cap.location.z = 2.2
 
 
+
+def sphere(name, r, mat, loc=(0, 0, 0), scale=(1, 1, 1), segs=32):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=segs // 2, radius=r)
+    ob = mesh_from_bmesh(name, bm, mat)
+    ob.location = loc
+    ob.scale = scale
+    return ob
+
+
+def wood_material(name, rgb):
+    """Planks: base colour streaked along X by a stretched noise."""
+    m = material(name, rgb, rough=0.7)
+    nt = m.node_tree
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (2.0, 40.0, 40.0)
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.0
+    noise.inputs["Detail"].default_value = 8
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    lo, hi = ramp.color_ramp.elements
+    lo.color = tuple(c * 0.55 for c in rgb) + (1,)
+    hi.color = tuple(min(1, c * 1.25) for c in rgb) + (1,)
+    nt.links.new(geo.outputs["Position"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
+def build_treasure() -> None:
+    """An open wooden chest with gold bands, its arched lid thrown back, heaped with gold."""
+    wood = wood_material("wood", (0.2, 0.05, 0.01))
+    gold = material("gold", (1.0, 0.72, 0.12), rough=0.25, metal=1.0)
+    coin = material("coin", (1.0, 0.78, 0.2), rough=0.2, metal=1.0)
+    ruby = material("ruby", (0.7, 0.01, 0.02), rough=0.05)
+    emerald = material("emerald", (0.02, 0.5, 0.12), rough=0.05)
+    L, D, H = 0.5, 0.32, 0.24
+    box("chest", (L, D, H), (0, 0, H / 2), wood, 0.006)
+    # gold bands: round the ends and the middle, and along the top rim
+    for x in (-L / 2 + 0.035, 0.0, L / 2 - 0.035):
+        box("band", (0.045, D + 0.012, H + 0.006), (x, 0, H / 2), gold, 0.003)
+    box("rim_front", (L + 0.012, 0.02, 0.022), (0, -D / 2, H - 0.008), gold, 0.003)
+    box("rim_back", (L + 0.012, 0.02, 0.022), (0, D / 2, H - 0.008), gold, 0.003)
+    box("lock", (0.06, 0.012, 0.07), (0, -D / 2 - 0.006, H - 0.05), gold, 0.004)
+    # lid: half a cylinder along X, hinged at the back edge and opened ~115 degrees
+    lid = bpy.data.objects.new("lid", None)
+    bpy.context.collection.objects.link(lid)
+    lid.location = (0, D / 2, H)
+    rr = D / 2
+
+    def arch(name, x0, x1, r, mat, thick):
+        """Half cylinder from x0 to x1, radius r, its open side down, front edge at y=0."""
+        bm = bmesh.new()
+        segs = 24
+        for i in range(segs + 1):
+            a = math.pi * i / segs
+            for x in (x0, x1):
+                bm.verts.new((x, -rr - r * math.cos(a), r * math.sin(a)))
+        bm.verts.ensure_lookup_table()
+        for i in range(segs):
+            v = bm.verts
+            bm.faces.new((v[2 * i], v[2 * i + 1], v[2 * i + 3], v[2 * i + 2]))
+        ob = mesh_from_bmesh(name, bm, mat)
+        sol = ob.modifiers.new("solid", "SOLIDIFY")
+        sol.thickness = thick
+        ob.parent = lid
+        return ob
+
+    arch("lid_shell", -L / 2, L / 2, rr, wood, 0.015)
+    for x in (-L / 2 + 0.035, 0.0, L / 2 - 0.035):
+        arch("lid_band", x - 0.023, x + 0.023, rr + 0.006, gold, 0.01)
+    lid.rotation_euler = (math.radians(-100), 0, 0)
+    # the hoard: coins piled into a mound above the rim, a few gems on top
+    rng = np.random.default_rng(3)
+    for _ in range(140):
+        u, v = rng.uniform(-1, 1, 2)
+        if u * u + v * v > 1:
+            continue
+        x, y = u * (L / 2 - 0.03), v * (D / 2 - 0.03)
+        z = H - 0.01 + 0.07 * (1 - u * u - v * v) + rng.uniform(0, 0.012)
+        c = cylinder("coin", 0.022, 0.006, coin, 16)
+        c.location = (x, y, z)
+        c.rotation_euler = tuple(rng.uniform(-0.6, 0.6, 3))
+    for (x, y, mat) in ((-0.1, -0.04, ruby), (0.08, 0.02, emerald), (0.02, -0.07, ruby)):
+        sphere("gem", 0.025, mat, (x, y, H + 0.07), (1, 1, 0.8), 16)
+    necklace = torus("necklace", 0.06, 0.008, gold)
+    necklace.location = (0.15, -0.12, H + 0.01)
+    necklace.rotation_euler = (math.radians(70), 0, math.radians(20))
+
+
+def build_steam_vent() -> None:
+    """A low steel dome over a vent, with a valve stem and T handle on top and a pipe elbow."""
+    steel = material("steel", (0.32, 0.36, 0.3), rough=0.6, metal=0.4)
+    dark = material("dark_steel", (0.12, 0.13, 0.12), rough=0.5, metal=0.6)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=0.3)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -1e-4], context="VERTS")
+    dome = mesh_from_bmesh("dome", bm, steel)
+    dome.scale = (1, 1, 0.85)
+    c = cylinder("skirt", 0.31, 0.03, dark, 48)
+    c.location = (0, 0, 0.0)
+    rod("stem", (0, 0, 0.2), (0, 0, 0.36), 0.025, steel)
+    rod("handle", (-0.07, 0, 0.36), (0.07, 0, 0.36), 0.015, dark)
+    rod("pipe", (0.2, 0, 0.04), (0.34, 0, 0.04), 0.05, dark)
+    t = torus("elbow", 0.06, 0.05, dark)
+    t.location = (0.34, 0, -0.02)
+    t.rotation_euler = (math.pi / 2, 0, 0)
+    rod("pipe_end", (0.4, 0, -0.02), (0.4, 0, -0.1), 0.05, dark)
+
+
+def build_claw() -> None:
+    """The submarine's grab claw: a hub with two hooked jaws opening downwards."""
+    metal = material("claw_metal", (0.2, 0.22, 0.32), rough=0.35, metal=0.8)
+    dark = material("claw_dark", (0.05, 0.05, 0.08), rough=0.4, metal=0.6)
+    hub = cylinder("hub", 0.09, 0.08, metal, 32)
+    hub.location = (0, 0, 0.3)
+    box("plate", (0.3, 0.1, 0.04), (0, 0, 0.36), dark, 0.01)
+    rod("cable", (0, 0, 0.38), (0, 0, 0.45), 0.012, dark)
+    for sx in (-1, 1):
+        pts = [(0.06, 0.28), (0.2, 0.22), (0.26, 0.1), (0.24, -0.02), (0.16, -0.1)]
+        for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+            rod("jaw", (sx * x0, 0, z0), (sx * x1, 0, z1), 0.035, metal)
+            sphere("joint", 0.04, metal, (sx * x1, 0, z1), (1, 1, 1), 16)
+        box("pad", (0.08, 0.08, 0.05), (sx * 0.14, 0, -0.12), dark, 0.01)
+
+
+def coconut(loc, mat, tuft_mat, scale=1.0, tilt=(0, 0, 0)):
+    """A husked coconut: an egg drawn to a point at the top, with a tuft of fibres."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=24, radius=0.1 * scale)
+    for v in bm.verts:
+        t = max(0.0, v.co.z / (0.1 * scale))
+        k = 1 - 0.55 * t ** 1.5
+        v.co.x *= k
+        v.co.y *= k
+        v.co.z *= 1.35
+    nut = mesh_from_bmesh("coconut", bm, mat)
+    nut.location = loc
+    nut.rotation_euler = tilt
+    for i in range(7):
+        a = 2 * math.pi * i / 7
+        top = (loc[0] + 0.035 * scale * math.cos(a), loc[1] + 0.035 * scale * math.sin(a), loc[2] + 0.2 * scale)
+        rod("fibre", (loc[0], loc[1], loc[2] + 0.12 * scale), top, 0.007 * scale, tuft_mat, 6)
+    return nut
+
+
+def husk_material():
+    """Golden-brown husk with fibres running from the stalk to the tip."""
+    m = material("husk", (0.42, 0.3, 0.1), rough=0.8)
+    nt = m.node_tree
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (60.0, 60.0, 4.0)
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.0
+    noise.inputs["Detail"].default_value = 6
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    lo, hi = ramp.color_ramp.elements
+    lo.color = (0.12, 0.065, 0.015, 1)
+    hi.color = (0.5, 0.33, 0.08, 1)
+    nt.links.new(geo.outputs["Position"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
+def build_coconut() -> None:
+    coconut((0, 0, 0), husk_material(), material("tuft", (0.25, 0.17, 0.06), rough=0.8))
+
+
+def build_coconuts() -> None:
+    """A bunch of nine coconuts in two rows."""
+    husk = husk_material()
+    tuft = material("tuft", (0.25, 0.17, 0.06), rough=0.8)
+    rng = np.random.default_rng(5)
+    for row, (z, y, xs) in enumerate(((0.0, 0.05, (-0.27, -0.09, 0.09, 0.27)), (-0.2, -0.05, (-0.36, -0.18, 0.0, 0.18, 0.36)))):
+        for x in xs:
+            coconut((x + rng.uniform(-0.02, 0.02), y, z + rng.uniform(-0.03, 0.03)), husk, tuft,
+                    rng.uniform(1.2, 1.35), tuple(rng.uniform(-0.3, 0.3, 3)))
+
+
 # ---------------------------------------------------------------- fitting
 
 def fit_to(render: Path, original: Path) -> Image.Image:
@@ -376,10 +560,15 @@ def fit_to(render: Path, original: Path) -> Image.Image:
 
 
 PICKUPS = {
-    # stem: (builder, camera azimuth, elevation, target, ortho scale, sun rotation)
+    # stem: (builder, camera azimuth, elevation, target, ortho scale, sun rotation[, games])
     "3_085__FUELBA_2": (build_barrel, -14, 10, (0, 0, 0), 1.4, (math.radians(50), 0, math.radians(35))),
     "3_086__TOOLBO_1": (build_toolbox, -20, 24, (0.08, 0, 0.18), 1.0, (math.radians(45), 0, math.radians(-40))),
     "3_101__Buoy_001": (build_buoy, -6, 10, (0, 0, 1.05), 2.6, (math.radians(45), 0, math.radians(40))),
+    "3_084__TREASU_1": (build_treasure, -20, 22, (0, 0.05, 0.2), 1.1, (math.radians(45), 0, math.radians(-30))),
+    "3_160__STEAMV_2": (build_steam_vent, -10, 18, (0.05, 0, 0.1), 1.0, (math.radians(45), 0, math.radians(-30)), ("rescueblade",)),
+    "3_197__Claw_001": (build_claw, 0, 8, (0, 0, 0.15), 0.8, (math.radians(45), 0, math.radians(-30)), ("rescueblade",)),
+    "3_199__COCONU_2": (build_coconuts, -10, 15, (0, 0, -0.1), 1.2, (math.radians(45), 0, math.radians(-30)), ("bermuda",)),
+    "3_200__COCONU_3": (build_coconut, -10, 10, (0, 0, 0.03), 0.5, (math.radians(45), 0, math.radians(-30)), ("bermuda",)),
 }
 
 
@@ -389,12 +578,13 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", help="render only these bitmaps (file stems)")
     args = ap.parse_args()
     results = {}
-    for stem, (build, az, el, target, ortho, sun_rot) in PICKUPS.items():
+    for stem, (build, az, el, target, ortho, sun_rot, *rest) in PICKUPS.items():
         if args.only and stem not in args.only:
             continue
+        games = rest[0] if rest else GAMES
         reset()
         build()
-        original = ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps" / f"{stem}.png"
+        original = ROOT / "extracted" / games[0] / "assets" / "bitmaps" / f"{stem}.png"
         w, h = Image.open(original).size
         loc, rot = look_from(az, el, target)
         k = SCALE * OVERSAMPLE
@@ -403,21 +593,25 @@ def main() -> None:
         raw = Path("/tmp") / f"pickup_{stem}.png"
         bpy.context.scene.render.filepath = str(raw)
         bpy.ops.render.render(write_still=True)
-        results[stem] = fit_to(raw, original)
+        results[stem] = (fit_to(raw, original), games)
     if args.preview:
         Path(args.preview).mkdir(parents=True, exist_ok=True)
-        for stem, img in results.items():
+        for stem, (img, _games) in results.items():
             img.save(Path(args.preview) / f"{stem}.png")
         return
     for game in GAMES:
         assets = ROOT / "extracted" / game / "assets"
         index = json.loads((assets / "hd.json").read_text())
-        for stem, img in results.items():
+        done = 0
+        for stem, (img, games) in results.items():
+            if game not in games:
+                continue
+            done += 1
             dst = assets / "bitmaps_hd" / f"{stem}.webp"
             img.save(dst, "WEBP", quality=92, method=6, alpha_quality=100)
             index[f"bitmaps/{stem}.png"] = {"file": f"bitmaps_hd/{dst.name}", "scale": SCALE}
         (assets / "hd.json").write_text(json.dumps(index, indent=1, sort_keys=True) + "\n")
-        print(f"{game}: {len(results)} pickups")
+        print(f"{game}: {done} pickups")
 
 
 if __name__ == "__main__":
