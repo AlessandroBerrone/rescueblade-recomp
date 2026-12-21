@@ -22,6 +22,8 @@ import { SplitTitle } from './ui/SplitTitle.ts';
 import { SOUND_CHANNELS } from './games/shared/coreBehaviors.ts';
 import { FxTextures } from './engine/render/FxTextures.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
+import { MenuRemaster, remapRunColors } from './ui/MenuRemaster.ts';
+import { ConsoleMenus } from './ui/ConsoleMenus.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
 import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPrefs.ts';
@@ -90,6 +92,11 @@ export class GameShell {
   private menuBack: MenuBackButton | null = null;
   private pauseMenu: PauseMenu | null = null;
   private fxTextures: FxTextures | null = null;
+  /** Remastered start screen, level menus and briefings, drawn with Grafica HD. */
+  private remaster: MenuRemaster | null = null;
+  private console: ConsoleMenus | null = null;
+  /** Tools only (scripts/capture_menu_art.cjs): show the game's own menus even with Grafica HD. */
+  public consoleMenusOff = false;
   /** Pause-menu settings: the music, and the helicopter the player flies. */
   private readonly music: PauseSettings = {
     levelMusic: readLevelMusic(),
@@ -559,6 +566,34 @@ export class GameShell {
     this.loading = false;
   }
 
+  private consoleMenus(): ConsoleMenus {
+    this.console ??= new ConsoleMenus(this.renderer, import.meta.env.BASE_URL);
+    return this.console;
+  }
+
+  /** Console-style menus: with Grafica HD, once the remastered helicopter art has loaded. */
+  private consoleOn(): boolean {
+    return this.hdGraphics && !this.consoleMenusOff && this.menuRemaster().ready();
+  }
+
+  /** Which console screen the running game shows in `section`, if any. */
+  private consoleScreen(section: string | null): 'menu' | 'briefing' | null {
+    const rt = this.runtime;
+    if (!rt || !this.consoleOn() || !this.menuRemaster().applies(rt)) return null;
+    if (section === 'MenuScreen') return 'menu';
+    const briefing = isLevelSection(section) && rt.getActiveSprites().some((s) => s.behaviors.some((b) => b.name === 'TakeOffButton'));
+    return briefing ? 'briefing' : null;
+  }
+
+  private copterLabel(): string {
+    return copterLabel(this.copter).toUpperCase();
+  }
+
+  private menuRemaster(): MenuRemaster {
+    this.remaster ??= new MenuRemaster(this.renderer, import.meta.env.BASE_URL);
+    return this.remaster;
+  }
+
   private titleTex: { shade: TextureEntry; line: TextureEntry } | null = null;
 
   private titleTextures(): { shade: TextureEntry; line: TextureEntry } {
@@ -729,7 +764,12 @@ export class GameShell {
     if (!this.loading) this.sound.setMusicPlaying(this.musicWanted());
     if (this.title && !this.loading) {
       const picked = this.title.update(dtSec, state);
-      this.renderer.renderFrame(this.title.bgColor, this.title.sprites());
+      let sprites = this.title.sprites();
+      if (this.consoleOn()) {
+        const runtimes = { rescueblade: this.title.runtimeOf('rescueblade'), bermuda: this.title.runtimeOf('bermuda') };
+        sprites = [...this.menuRemaster().sky(), ...this.consoleMenus().titleSprites(this.title.selection, runtimes, state)];
+      } else if (this.hdGraphics) sprites = this.menuRemaster().decorateTitle(this.title.runtimeOf('bermuda'), sprites);
+      this.renderer.renderFrame(this.title.bgColor, sprites);
       this.frameEl.textContent = `Titolo: ${this.title.selection}`;
       if (picked) void this.startFromTitle(picked);
     } else if (this.runtime && !this.loading) {
@@ -737,7 +777,17 @@ export class GameShell {
       const onMenu = section === 'MenuScreen';
       this.menuBack ??= new MenuBackButton(this.textCache);
       const backFocused = onMenu && this.runtime.globals.gMenuFocus === MENU_FOCUS_BACK;
-      if (onMenu && this.menuBack.pressed(state, backFocused)) {
+      const consoleScreen = this.consoleScreen(section);
+      if (consoleScreen !== 'menu') this.console?.resetMenu();
+      if (consoleScreen === 'menu') {
+        if (this.consoleMenus().menuUpdate(this.runtime, state).kind === 'back') {
+          this.console?.resetMenu();
+          void this.showTitle();
+          return;
+        }
+      } else if (consoleScreen === 'briefing') {
+        this.consoleMenus().briefingUpdate(this.runtime, state);
+      } else if (onMenu && this.menuBack.pressed(state, backFocused)) {
         void this.showTitle();
         return;
       }
@@ -751,11 +801,32 @@ export class GameShell {
           gameInput = withoutInputEdges(state);
         }
       }
+      // The console screens take the player's input; the game's frame only keeps R+I+X.
+      if (consoleScreen) gameInput = keepOnlyCheat(state);
       this.runtime.updateFixedTimestep(dtSec, gameInput);
-      const sprites = this.runtime.toRenderSprites();
+      const remaster = this.hdGraphics && this.menuRemaster().applies(this.runtime) ? this.menuRemaster() : null;
+      this.runtime.textRunRecolor = remaster ? remapRunColors : null;
+      let sprites = this.runtime.toRenderSprites();
       this.fxTextures ??= new FxTextures(this.renderer);
       sprites.push(...this.runtime.cueSprites(this.fxTextures));
-      if (onMenu) sprites.push(...this.menuBack.sprites(state, backFocused));
+      const nowScreen = consoleScreen ? this.consoleScreen(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) : null;
+      if (nowScreen && remaster) {
+        const member = remaster.backdropMember(this.runtime);
+        const withCopter = sprites.map((sp) => (sp.spriteNum === 1 && member ? remaster.cutout(member, sp) : sp));
+        sprites =
+          nowScreen === 'menu'
+            ? [...remaster.sky(), ...this.consoleMenus().menuSprites(this.runtime, withCopter, state)]
+            : [...remaster.sky(), ...this.consoleMenus().briefingSprites(this.runtime, withCopter, state, this.copterLabel())];
+      } else if (remaster) {
+        const nowSection = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
+        const briefing = isLevelSection(nowSection) && this.runtime.getActiveSprites().some((s) => s.behaviors.some((b) => b.name === 'TakeOffButton'));
+        sprites = remaster.decorate(this.runtime, sprites, nowSection, briefing);
+      }
+      if (onMenu && !nowScreen) {
+        const back = this.menuBack.sprites(state, backFocused);
+        if (remaster) sprites.push(remaster.backButtonPill(back.some((b) => b.blend >= 100)));
+        sprites.push(...back);
+      }
       const nowPaused =
         isLevelSection(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) &&
         this.runtime.globals.gPaused !== 0;
@@ -862,4 +933,14 @@ function hideSplash(): void {
   const remove = () => splash.remove();
   splash.addEventListener('transitionend', remove, { once: true });
   window.setTimeout(remove, 600);
+}
+
+/** Input for a game frame under a console screen: nothing but the R+I+X unlock. */
+function keepOnlyCheat(state: InputState): InputState {
+  const quiet = withoutInputEdges(state);
+  return {
+    ...quiet,
+    actions: { ...quiet.actions, cheatUnlock: state.actions.cheatUnlock },
+    pointer: { ...quiet.pointer, inside: false, isDown: false },
+  };
 }
