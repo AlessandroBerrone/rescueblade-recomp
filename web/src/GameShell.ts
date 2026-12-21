@@ -13,6 +13,7 @@ import { TextTextureCache } from './engine/render/TextTextureCache.ts';
 import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
 import type { TextureEntry } from './engine/render/types.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
+import { setCopterShadowScale } from './games/shared/copterShadow.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
 import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/LevelUnlock.ts';
@@ -24,7 +25,7 @@ import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
 import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPrefs.ts';
-import { copterLabel, nextCopter, readCopter, writeCopter, type CopterId } from './ui/CopterPrefs.ts';
+import { copterDrawScale, copterLabel, nextCopter, readCopter, writeCopter, type CopterId } from './ui/CopterPrefs.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
@@ -515,7 +516,8 @@ export class GameShell {
       this.statusEl.textContent = 'Carico la grafica HD...';
       await loadHdBitmaps(bundle, this.renderer);
     }
-    if (this.copter !== 'hh65') await loadCopterSkin(bundle, this.renderer, this.copter);
+    setCopterShadowScale(copterDrawScale(this.copter));
+    if (this.copter !== 'hh65') await loadCopterSkin(bundle, this.renderer, this.copter, copterDrawScale(this.copter));
     applyTextureModes(bundle, this.textureModes());
     return bundle;
   }
@@ -621,8 +623,10 @@ export class GameShell {
     this.savedMusic = { ...this.savedMusic, copter: id };
     writeCopter(id);
     this.updateCopterButton();
+    setCopterShadowScale(copterDrawScale(id));
     if (id !== 'hh65') {
-      await Promise.all([...this.bundles.values()].map((b) => loadCopterSkin(b, this.renderer, id)));
+      const drawScale = copterDrawScale(id);
+      await Promise.all([...this.bundles.values()].map((b) => loadCopterSkin(b, this.renderer, id, drawScale)));
     }
     if (this.copter !== id) return;
     for (const bundle of this.bundles.values()) applyTextureModes(bundle, this.textureModes());

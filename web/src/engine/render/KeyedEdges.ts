@@ -20,6 +20,8 @@
 const KEY_TOL = 10;
 /** Sprite colours closer than this to the key colour leave their ring as it is. */
 const MIN_CONTRAST = 40;
+/** HD outline sharpness: alpha goes from 0 to 1 over 1/MASK_CONTRAST of an original pixel. */
+const MASK_CONTRAST = 2.5;
 
 export type Rgb = readonly [number, number, number];
 
@@ -157,9 +159,12 @@ export function cleanKeyedHd(
     for (let x = 0; x < W; x++) {
       const u = Math.min(Math.max((x + 0.5) * sx - 0.5, 0), w - 1);
       const x0 = Math.floor(u), x1 = Math.min(x0 + 1, w - 1), fx = u - x0;
-      const m =
+      const mb =
         (low[y0 * w + x0] * (1 - fx) + low[y0 * w + x1] * fx) * (1 - fy) +
         (low[y1 * w + x0] * (1 - fx) + low[y1 * w + x1] * fx) * fy;
+      // Sharpen the bilinear outline around its half-way line: plain bilinear left parts
+      // one original pixel wide (Cable Guy's legs) half transparent and blurred.
+      const m = Math.min(1, Math.max(0, (mb - 0.5) * MASK_CONTRAST + 0.5));
       const p = y * W + x;
       mask[p] = m;
       out[p * 4 + 3] = Math.round(m * src[p * 4 + 3]);

@@ -280,7 +280,7 @@ export class WebGL2StageRenderer {
     regX: number,
     regY: number,
     hasAlpha: boolean,
-    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; ownAlpha?: boolean }
+    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; drawScale?: number; ownAlpha?: boolean }
   ): TextureEntry {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -320,6 +320,7 @@ export class WebGL2StageRenderer {
         hd: true,
         ...(hd.ownAlpha ? { ownAlpha: true } : {}),
       };
+      if (hd.drawScale !== undefined && hd.drawScale !== 1) entry = { ...entry, drawScale: hd.drawScale };
     } else {
       const w = 'naturalWidth' in source ? source.naturalWidth : source.width;
       const h = 'naturalHeight' in source ? source.naturalHeight : source.height;
@@ -473,6 +474,7 @@ export class WebGL2StageRenderer {
         texHeight: sp.texture.height,
         regX: sp.texture.regX,
         regY: sp.texture.regY,
+        drawScale: sp.texture.drawScale,
         rotation: sp.rotation,
         flipH: sp.flipH,
         flipV: sp.flipV,

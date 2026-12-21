@@ -31,6 +31,11 @@ export interface TextureEntry {
    * draw it as Copy instead of keying white out of it.
    */
   readonly ownAlpha?: boolean;
+  /**
+   * Draws the bitmap this many times larger around its registration point (default 1). Only
+   * the picture grows: the sprite's rect, and so the game's collisions, stay the member's own.
+   */
+  readonly drawScale?: number;
 }
 
 export interface RenderSprite {

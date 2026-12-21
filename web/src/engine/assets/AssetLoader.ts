@@ -186,9 +186,15 @@ export function loadHdBitmaps(bundle: LoadedGameBundle, renderer: WebGL2StageRen
 /**
  * Loads the frames of an alternative player helicopter listed in skins.json (written by
  * scripts/render_copter_model.py --skin). A missing index, skin or file leaves the original
- * helicopter in place.
+ * helicopter in place. drawScale draws its frames that much larger than the original ones
+ * (see TextureEntry.drawScale), for a helicopter bigger than the HH-65.
  */
-export function loadCopterSkin(bundle: LoadedGameBundle, renderer: WebGL2StageRenderer, skin: string): Promise<void> {
+export function loadCopterSkin(
+  bundle: LoadedGameBundle,
+  renderer: WebGL2StageRenderer,
+  skin: string,
+  drawScale = 1
+): Promise<void> {
   bundle.skinsLoading ??= new Map();
   const pending = bundle.skinsLoading.get(skin);
   if (pending) return pending;
@@ -212,6 +218,7 @@ export function loadCopterSkin(bundle: LoadedGameBundle, renderer: WebGL2StageRe
               renderer.createImageTexture(img, bmp.regPoint[0], bmp.regPoint[1], bmp.hasAlpha, {
                 logicalWidth: bmp.width,
                 logicalHeight: bmp.height,
+                drawScale,
               })
             );
           })
