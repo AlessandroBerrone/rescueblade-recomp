@@ -15,7 +15,7 @@ The player helicopter (members 3:1-42) is not upscaled in the end: run
 scripts/render_copter_model.py after this script, which replaces those frames with renders
 of a textured HH-65 model, and scripts/render_pickups.py, which does the same for the fuel
 barrel and tool box pickups and the bell buoy; then scripts/render_hq.py (Rescue Control
-building) and scripts/render_ground_pads.py (helipad and medbay ground textures).
+building), scripts/render_hotel.py (Hotel Bermuda) and scripts/render_ground_pads.py (helipad and medbay ground textures).
 
 Not run in CI. Needs: pip install numpy pillow onnx onnxruntime
 Run from the repository root:  python scripts/upscale_hd_assets.py [--only rescueblade|bermuda]
