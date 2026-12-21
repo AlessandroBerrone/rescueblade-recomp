@@ -5,10 +5,16 @@ import { HIT_CHANNEL, SOUND_CHANNELS, wrapWorldX } from './coreBehaviors.ts';
 import { WinchButton } from './winchInput.ts';
 import { placeCopterShadow } from './copterShadow.ts';
 
+/** Copter frame shown at the start of a level: fully side-on, nose to the right. */
+export const COPTER_START_MEMBER = 21;
+
 export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>): void {
   map.set('Copter', () => {
     let gameState = 'FLY';
-    let thisMember = 14;
+    // Frames 1..21 turn the copter from nose-left to nose-right. The original
+    // started on 14 (three-quarter view, nose towards the player); start fully
+    // facing right, the way the level scrolls.
+    let thisMember = COPTER_START_MEMBER;
     let delayCount = 0;
     let rotorToggle = 0;
     let throttle = 0.95;
@@ -233,7 +239,8 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         copterShadow.locZ = 1500;
         sp.vars.tiltAngle = 0;
         sp.vars.Yvel = 0;
-        thisMember = 14;
+        thisMember = COPTER_START_MEMBER;
+        sp.member = thisMember;
         delayCount = 0;
         rotorToggle = 0;
         throttle = 0.95;
