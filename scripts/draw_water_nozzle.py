@@ -101,7 +101,7 @@ STYLES = {"torretta": turret, "classica": classic, "pompiere": firehose}
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--style", choices=sorted(STYLES), default="torretta")
+    ap.add_argument("--style", choices=sorted(STYLES), default="pompiere")
     args = ap.parse_args()
     img = STYLES[args.style]().out(SCALE)
     for game in ("rescueblade", "bermuda"):
