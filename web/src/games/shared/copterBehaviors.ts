@@ -768,8 +768,18 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
       exitFrame(ctx, sp) {
         const g = ctx.globals;
         if (g.gPaused !== 0) return;
-        const inp = ctx.getInput();
         g.gPloshX = -1;
+        // Not in the original: the nozzle goes up with the helicopter when it blows up
+        // (Alessandro saw it left hanging in mid-air over the fireball).
+        sp.visible = !g.gCopterWrecked;
+        if (g.gCopterWrecked) {
+          if (g.gWaterFlow === 1 && ctx.soundMember(3) === 33) ctx.puppetSound(3, 0);
+          g.gWaterFlow = 0;
+          prevWaterFlow = 0;
+          sprayWait = 0;
+          return;
+        }
+        const inp = ctx.getInput();
         if (inp.axes.moveX !== 0) {
           nozzleAngle -= inp.axes.moveX * 6;
         }
