@@ -31,7 +31,7 @@ export const ENGINE_SOUND_MEMBER = 7;
 
 /**
  * The AW139's own engine/rotor loop (five-blade main rotor, conventional tail rotor), made by
- * scripts/make_aw139_rotor_sound.py; the HH-65 keeps the original game's sound.
+ * scripts/make_rotor_sound.py aw139; the HH-65 keeps the original game's sound.
  */
 const AW139_ENGINE_SOUND = 'audio/aw139-rotor.wav';
 
