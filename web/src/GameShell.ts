@@ -643,10 +643,10 @@ export class GameShell {
     for (const bundle of this.bundles.values()) applyTextureModes(bundle, this.textureModes());
   }
 
-  /** The helicopter's own engine loop (the AW139's), or the original one for the HH-65. */
+  /** Plays the chosen helicopter's own engine loop in place of the original one. */
   private applyCopterSound(id: CopterId): void {
-    const file = copterEngineSound(id);
-    void this.sound.setSoundOverride(ENGINE_SOUND_MEMBER, file ? `${import.meta.env.BASE_URL}${file}` : null, true);
+    const url = `${import.meta.env.BASE_URL}${copterEngineSound(id)}`;
+    void this.sound.setSoundOverride(ENGINE_SOUND_MEMBER, url, true);
   }
 
   private toggleGraphics(): void {

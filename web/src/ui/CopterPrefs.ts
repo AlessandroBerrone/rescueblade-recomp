@@ -30,14 +30,12 @@ export const COPTERS: readonly { id: CopterId; label: string; menuLabel: string;
 export const ENGINE_SOUND_MEMBER = 7;
 
 /**
- * The AW139's own engine/rotor loop (five-blade main rotor, conventional tail rotor), made by
- * scripts/make_rotor_sound.py aw139; the HH-65 keeps the original game's sound.
+ * Each helicopter's own engine/rotor loop, made by scripts/make_rotor_sound.py: the AW139 with
+ * five blades and a conventional tail rotor, the HH-65 recreated with four blades and its
+ * fenestron's whine (same beat as the original loop, which it replaces).
  */
-const AW139_ENGINE_SOUND = 'audio/aw139-rotor.wav';
-
-/** Path (under the app's base URL) of the helicopter's own engine loop; null: the original. */
-export function copterEngineSound(id: CopterId): string | null {
-  return id === 'hh65' ? null : AW139_ENGINE_SOUND;
+export function copterEngineSound(id: CopterId): string {
+  return id === 'hh65' ? 'audio/hh65-rotor.wav' : 'audio/aw139-rotor.wav';
 }
 
 const COPTER_KEY = 'rc_copter';
