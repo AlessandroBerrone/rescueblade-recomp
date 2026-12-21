@@ -1,5 +1,5 @@
-"""Renders HD frames of the fuel barrel and the tool box pickups from simple 3D models, for
-the "Grafica: HD" set.
+"""Renders HD frames of the fuel barrel and tool box pickups and of the bell buoy from simple
+3D models, for the "Grafica: HD" set.
 
 The originals (members 3:85 FUELBA~2 and 3:86 TOOLBO~1, 32x20 in both games) are tiny
 pre-renders: an upscaler has too little to work with, so the barrel came out as a smeared
@@ -7,9 +7,10 @@ green tube and the tools in the box as a pink blur. This script builds the two o
 Blender (a green steel drum lying on its side; an open red tool box with two screwdrivers
 and a spanner sticking out), renders them from the original's viewpoint, and
 fits each render to the original's silhouette, so size, registration and collisions stay
-those of the original.
+those of the original. The bell buoy (3:101 Buoy_001, 32x64) gets the same treatment: a red
+lattice tower with its bell, number plates and lantern on a round float.
 
-Run it after scripts/upscale_hd_assets.py, which would overwrite these two files.
+Run it after scripts/upscale_hd_assets.py, which would overwrite these files.
 
 Needs: pip install bpy pillow numpy
 Run from the repository root:  python scripts/render_pickups.py [--preview DIR]
@@ -269,6 +270,88 @@ def build_toolbox() -> None:
     span.location = (0.2, -0.09, H + 0.015)
 
 
+def rod(name, p0, p1, r, mat, segments=12):
+    """A cylinder from point p0 to point p1."""
+    import mathutils
+
+    a, b = mathutils.Vector(p0), mathutils.Vector(p1)
+    ob = cylinder(name, r, (b - a).length, mat, segments=segments)
+    ob.location = (a + b) / 2
+    ob.rotation_mode = "QUATERNION"
+    ob.rotation_quaternion = (b - a).to_track_quat("Z", "Y")
+    return ob
+
+
+def build_buoy() -> None:
+    """A bell buoy: round float (red top, white waterline band, dark bottom), a four-legged
+    red lattice tower with cross braces, two white-framed number plates, a brass bell
+    inside, a railing ring at the top and a white lantern with a red cap. One leg faces the
+    camera, with a plate on each face beside it, as in the original."""
+    red = material("red", (0.5, 0.006, 0.004), rough=0.4, coat=0.15)
+    white = material("white", (0.85, 0.85, 0.82), rough=0.45)
+    hull = material("hull", (0.05, 0.07, 0.06), rough=0.6)
+    brass = material("brass", (1.0, 0.78, 0.3), rough=0.25, metal=1.0)
+    lamp = material("lamp", (1.0, 0.97, 0.88), rough=0.3)
+    # float: stacked discs with large bevels, so it reads as one rounded body
+    for name, r, h, z, mat, bev in (
+        ("hull", 0.46, 0.2, 0.1, hull, 0.08),
+        ("band", 0.52, 0.07, 0.23, white, 0.025),
+        ("deck", 0.52, 0.3, 0.41, red, 0.13),
+    ):
+        ob = cylinder(name, r, h, mat, segments=64)
+        ob.location.z = z
+        bevel_mod(ob, bev, 5)
+    # tower: four legs from the deck up to a narrow head
+    z0, z1, rb, rt = 0.52, 1.9, 0.4, 0.12
+    legs = [math.radians(-90 + 90 * i) for i in range(4)]
+
+    def leg_at(a, z):
+        t = (z - z0) / (z1 - z0)
+        rr = rb + (rt - rb) * t
+        return (rr * math.cos(a), rr * math.sin(a), z)
+
+    for a in legs:
+        rod("leg", leg_at(a, z0), leg_at(a, z1), 0.032, red)
+    # horizontal hoops and X braces between neighbouring legs
+    levels = (z0, 0.92, 1.34, z1)
+    for i in range(4):
+        a, b = legs[i], legs[(i + 1) % 4]
+        for z in levels[1:-1]:
+            rod("hoop", leg_at(a, z), leg_at(b, z), 0.02, red)
+        for za, zb in zip(levels[:-1], levels[1:]):
+            rod("brace", leg_at(a, za), leg_at(b, zb), 0.016, red)
+            rod("brace", leg_at(b, za), leg_at(a, zb), 0.016, red)
+    # number plates on the two faces either side of the front leg
+    zp = 1.17
+    t = (zp - z0) / (z1 - z0)
+    face = (rb + (rt - rb) * t) * math.cos(math.radians(45)) + 0.012
+    tilt = math.atan2(rb - rt, z1 - z0) * math.cos(math.radians(45))
+    for a in (math.radians(-45), math.radians(-135)):
+        for name, size, off, mat in (("plate_frame", 0.26, 0.0, white), ("plate", 0.19, 0.004, red)):
+            pl = box(name, (size, 0.01, size), (0, 0, 0), mat)
+            rr = face + off
+            pl.location = (rr * math.cos(a), rr * math.sin(a), zp)
+            pl.rotation_euler = (-tilt, 0, a + math.pi / 2)
+    # brass bell hanging inside, under the plates
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=32, radius1=0.17, radius2=0.08, depth=0.28)
+    bell = mesh_from_bmesh("bell", bm, brass)
+    bell.location.z = 0.84
+    # railing ring at the top, carried on four struts from the head
+    ring = torus("ring", 0.34, 0.02, red)
+    ring.location.z = 1.98
+    for a in legs:
+        rod("strut", leg_at(a, z1), (0.34 * math.cos(a), 0.34 * math.sin(a), 1.98), 0.018, red)
+    head = cylinder("head", 0.15, 0.05, red, segments=32)
+    head.location.z = 1.92
+    lantern = cylinder("lantern", 0.1, 0.18, lamp, segments=32)
+    lantern.location.z = 2.04
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=32, radius1=0.105, radius2=0.02, depth=0.15)
+    cap = mesh_from_bmesh("cap", bm, red)
+    cap.location.z = 2.2
+
+
 # ---------------------------------------------------------------- fitting
 
 def fit_to(render: Path, original: Path) -> Image.Image:
@@ -296,22 +379,27 @@ PICKUPS = {
     # stem: (builder, camera azimuth, elevation, target, ortho scale, sun rotation)
     "3_085__FUELBA_2": (build_barrel, -14, 10, (0, 0, 0), 1.4, (math.radians(50), 0, math.radians(35))),
     "3_086__TOOLBO_1": (build_toolbox, -20, 24, (0.08, 0, 0.18), 1.0, (math.radians(45), 0, math.radians(-40))),
+    "3_101__Buoy_001": (build_buoy, -6, 10, (0, 0, 1.05), 2.6, (math.radians(45), 0, math.radians(40))),
 }
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview", help="write the fitted PNGs here instead of the assets")
+    ap.add_argument("--only", nargs="*", help="render only these bitmaps (file stems)")
     args = ap.parse_args()
     results = {}
     for stem, (build, az, el, target, ortho, sun_rot) in PICKUPS.items():
+        if args.only and stem not in args.only:
+            continue
         reset()
         build()
         original = ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps" / f"{stem}.png"
         w, h = Image.open(original).size
         loc, rot = look_from(az, el, target)
         k = SCALE * OVERSAMPLE
-        setup_render(w * k, round(w * k * 0.8), ortho, loc, rot, sun_rot)
+        side = max(w, h) * k  # square: the ortho scale spans the whole side
+        setup_render(side, side, ortho, loc, rot, sun_rot)
         raw = Path("/tmp") / f"pickup_{stem}.png"
         bpy.context.scene.render.filepath = str(raw)
         bpy.ops.render.render(write_still=True)
