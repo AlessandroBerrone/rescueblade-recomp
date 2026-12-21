@@ -1,5 +1,11 @@
-import type { BehaviorFactory, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
+import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import { wrapWorldX } from './coreBehaviors.ts';
+
+/** The yellow helicopters' rotor loop, how far away (stage px) it is heard, and how loud and wide. */
+const YELLOW_ROTOR_SOUND = 'audio/seaking-rotor.wav';
+const YELLOW_HEARD_PX = 450;
+const YELLOW_MAX_VOLUME = 0.55;
+const YELLOW_MAX_PAN = 0.85;
 
 export function registerOceanBehaviors(map: Map<string, BehaviorFactory>): void {
   const rad = Math.PI / 180;
@@ -189,6 +195,19 @@ export function registerOceanBehaviors(map: Map<string, BehaviorFactory>): void 
     };
   });
 
+  /**
+   * Our addition: the yellow helicopter's rotor (scripts/make_rotor_sound.py seaking) is heard
+   * before it comes on screen, louder as it gets closer to the player and from its side.
+   */
+  function yellowCopterSound(ctx: MovieRuntimeContext, sp: SpriteInstance, copter: SpriteInstance): void {
+    const dx = sp.locH - copter.locH;
+    const dy = sp.locV - copter.locV;
+    const near = Math.max(0, 1 - Math.hypot(dx, dy * 1.5) / YELLOW_HEARD_PX);
+    if (near <= 0) return;
+    const pan = Math.max(-YELLOW_MAX_PAN, Math.min(YELLOW_MAX_PAN, dx / 350));
+    ctx.ambientSound(`yellow-copter-${sp.spriteNum}`, YELLOW_ROTOR_SOUND, YELLOW_MAX_VOLUME * near ** 1.6, pan);
+  }
+
   map.set('YellowCopter', () => {
     let xpos = 0;
     let ypos = 0;
@@ -232,6 +251,7 @@ export function registerOceanBehaviors(map: Map<string, BehaviorFactory>): void 
           sp.locH = xpos;
           sp.rotation = 5 + swell[ptr] + hitRot;
           sp.locV = ypos + swell[ptr];
+          if (state === 'FLY' && sp.member !== 189) yellowCopterSound(ctx, sp, copter);
         } else {
           xpos = wrapWorldX(xpos + g.gXVel + g.gXOffset, loopX, loopWidth);
           hitRot *= 0.95;

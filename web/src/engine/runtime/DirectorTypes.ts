@@ -118,6 +118,11 @@ export interface MovieRuntimeContext {
   soundBusy(channel: number): boolean;
   soundMember(channel: number): number;
   soundControl(channel: number, cmd: 'play' | 'pause' | 'stop'): void;
+  /**
+   * A looping sound placed in the scene (file under the app's base URL), at `volume` 0..1 and
+   * `pan` -1..1. Call it every frame it should be heard; it fades out when no longer called.
+   */
+  ambientSound(key: string, file: string, volume: number, pan: number): void;
   getMemberText(castLib: number, memberNum: number): string;
   setMemberText(castLib: number, memberNum: number, text: string): void;
   getPref(key: string): string | null;

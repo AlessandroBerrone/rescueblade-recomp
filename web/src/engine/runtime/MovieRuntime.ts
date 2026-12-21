@@ -242,6 +242,10 @@ export class MovieRuntime implements MovieRuntimeContext {
     else this.sound.stop(channel);
   }
 
+  public ambientSound(key: string, file: string, volume: number, pan: number): void {
+    this.sound.setAmbient(this, key, `${import.meta.env.BASE_URL}${file}`, volume, pan);
+  }
+
   public getMemberText(castLib: number, memberNum: number): string {
     const key = memberKey(castLib, memberNum);
     const override = this.memberTextOverrides.get(key);
@@ -573,6 +577,7 @@ export class MovieRuntime implements MovieRuntimeContext {
       }
     }
     this.frameScript?.exitFrame?.(this, this.sprite(0));
+    this.sound.endAmbientFrame(this);
     if (this.globals.gPaused === 0 && this.fx.count > 0) this.fx.tick(this.globals.gXVel + this.globals.gXOffset);
     const copter = !wasPaused && this.globals.gPaused === 0 ? this.flyingCopter() : null;
     if (copter) {

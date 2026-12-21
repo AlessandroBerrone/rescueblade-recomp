@@ -155,6 +155,46 @@ describe('sound overrides (the AW139 engine loop)', () => {
   });
 });
 
+describe('ambient voices (the yellow helicopters)', () => {
+  it('starts once loaded, keeps playing while refreshed and fades out when left', async () => {
+    const mock = makeMockAudioContext();
+    const rotor = { duration: 2.0 } as AudioBuffer;
+    mock.ctx.decodeAudioData = async () => rotor;
+    globalThis.fetch = (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })) as unknown as typeof fetch;
+    const snd = new SoundEngine(() => mock.ctx);
+    await snd.unlock();
+    const level = {};
+    const other = {};
+
+    snd.setAmbient(level, 'yellow-12', 'seaking.wav', 0.5, -0.3); // first call only loads it
+    expect(snd.ambientCount()).toBe(0);
+    await new Promise((r) => setTimeout(r, 0));
+
+    snd.setAmbient(level, 'yellow-12', 'seaking.wav', 0.5, -0.3);
+    expect(snd.ambientCount()).toBe(1);
+    const voice = mock.started.at(-1)!;
+    expect(voice.buffer).toBe(rotor);
+    expect(voice.loop).toBe(true);
+
+    snd.endAmbientFrame(other); // another runtime's frame leaves it alone
+    snd.endAmbientFrame(level);
+    snd.setAmbient(level, 'yellow-12', 'seaking.wav', 0.6, 0);
+    snd.endAmbientFrame(level);
+    expect(snd.ambientCount()).toBe(1);
+    expect(mock.started.length).toBe(1); // same voice, not restarted
+
+    snd.endAmbientFrame(level); // not refreshed (paused, hit, gone): fades out
+    expect(snd.ambientCount()).toBe(0);
+    expect(voice.stopped).toBe(true);
+
+    snd.setAmbient(level, 'yellow-12', 'seaking.wav', 0, 0); // silent: nothing starts
+    expect(snd.ambientCount()).toBe(0);
+    snd.setAmbient(level, 'yellow-12', 'seaking.wav', 0.4, 0);
+    snd.stopAll();
+    expect(snd.ambientCount()).toBe(0);
+  });
+});
+
 describe('menu music', () => {
   it('skips leading decoder silence', () => {
     expect(leadingSilenceSec(fakeBuffer([0, 0, 0.0001, 0.5, 0.2], 100))).toBeCloseTo(0.03);

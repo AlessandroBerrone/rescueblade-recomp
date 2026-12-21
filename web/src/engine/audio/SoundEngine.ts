@@ -28,7 +28,26 @@ export interface AudioContextLike {
   decodeAudioData(audioData: ArrayBuffer): Promise<AudioBuffer>;
   createBufferSource(): AudioBufferSourceNode;
   createGain(): GainNode;
+  createStereoPanner?(): StereoPannerNode;
   close(): Promise<void>;
+}
+
+/** A looping sound placed in the scene (e.g. a passing helicopter), kept alive frame by frame. */
+interface AmbientVoice {
+  readonly owner: object;
+  readonly source: AudioBufferSourceNode;
+  readonly gain: GainNode;
+  readonly panner: StereoPannerNode | null;
+  touched: boolean;
+}
+
+/** How fast an ambient voice follows its volume and pan, and fades out when it is left. */
+const AMBIENT_SMOOTH_SEC = 0.06;
+const AMBIENT_FADE_SEC = 0.25;
+
+function glide(param: AudioParam, value: number, now: number, timeConst: number): void {
+  if (typeof param.setTargetAtTime === 'function') param.setTargetAtTime(value, now, timeConst);
+  else param.value = value;
 }
 
 export class SoundEngine {
@@ -39,6 +58,9 @@ export class SoundEngine {
   /** Sounds that stand in for a cast member (e.g. the AW139's own engine loop); kept across games. */
   private readonly overrides = new Map<number, SoundAsset>();
   private readonly overrideLoads = new Map<string, Promise<AudioBuffer | null>>();
+  /** Buffers from overrideLoads that have finished decoding, for use within a frame. */
+  private readonly urlBuffers = new Map<string, AudioBuffer>();
+  private readonly ambient = new Map<string, AmbientVoice>();
   private readonly overrideWanted = new Map<number, string | null>();
   private readonly createCtx: () => AudioContextLike;
   private masterVolume = 0.8;
@@ -156,10 +178,80 @@ export class SoundEngine {
           return r.arrayBuffer();
         })
         .then((ab) => ctx.decodeAudioData(ab))
+        .then((buf) => {
+          this.urlBuffers.set(url, buf);
+          return buf;
+        })
         .catch(() => null);
       this.overrideLoads.set(url, pending);
     }
     return pending;
+  }
+
+  /**
+   * Keeps the looping sound `key` playing this frame at `volume` (0..1) and `pan` (-1 left ..
+   * 1 right), loading `url` on first use. A voice its owner does not refresh in a frame fades
+   * out at that owner's endAmbientFrame, so a paused game or a level left falls silent.
+   */
+  public setAmbient(owner: object, key: string, url: string, volume: number, pan: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.masterGain || volume <= 0.001) return;
+    let voice = this.ambient.get(key);
+    if (!voice) {
+      const buffer = this.urlBuffers.get(url);
+      if (!buffer) {
+        void this.loadOverrideBuffer(url);
+        return;
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      source.connect(gain);
+      if (panner) {
+        gain.connect(panner);
+        panner.connect(this.masterGain);
+      } else {
+        gain.connect(this.masterGain);
+      }
+      source.start(0, Math.random() * (buffer.duration || 0));
+      voice = { owner, source, gain, panner, touched: false };
+      this.ambient.set(key, voice);
+    }
+    voice.touched = true;
+    glide(voice.gain.gain, Math.min(1, volume), ctx.currentTime, AMBIENT_SMOOTH_SEC);
+    if (voice.panner) glide(voice.panner.pan, Math.max(-1, Math.min(1, pan)), ctx.currentTime, AMBIENT_SMOOTH_SEC);
+  }
+
+  /** Ends a frame for `owner`: its voices not refreshed in it fade out and stop. */
+  public endAmbientFrame(owner: object): void {
+    for (const [key, voice] of this.ambient) {
+      if (voice.owner !== owner) continue;
+      if (voice.touched) voice.touched = false;
+      else this.dropAmbient(key, voice, AMBIENT_FADE_SEC);
+    }
+  }
+
+  public ambientCount(): number {
+    return this.ambient.size;
+  }
+
+  private dropAmbient(key: string, voice: AmbientVoice, fadeSec: number): void {
+    this.ambient.delete(key);
+    const now = this.ctx?.currentTime ?? 0;
+    glide(voice.gain.gain, 0, now, fadeSec / 4);
+    try {
+      voice.source.stop(now + fadeSec);
+    } catch {
+      // already stopped
+    }
+    voice.source.onended = () => {
+      voice.source.disconnect();
+      voice.gain.disconnect();
+      voice.panner?.disconnect();
+    };
   }
 
   private asset(member: number): SoundAsset | undefined {
@@ -420,6 +512,7 @@ export class SoundEngine {
     for (const ch of this.channels.keys()) {
       this.stop(ch);
     }
+    for (const [key, voice] of this.ambient) this.dropAmbient(key, voice, 0.05);
   }
 
   public dispose(): void {

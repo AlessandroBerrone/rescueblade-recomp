@@ -12,12 +12,14 @@ Each helicopter gets its own sound, built here from the same parts:
   aw139: five blades, 4.5 turns a second (22.5 thumps), deep thump, four-blade tail rotor.
   hh65:  four blades, 4 turns a second (16 thumps, the original loop's beat), lighter thump,
          fenestron whine around 870 Hz (where the original loop has its own).
+  seaking: the yellow helicopters to avoid; five slow blades (17.5 thumps), heavy whop,
+         louder turbines. Played by the game at a volume and pan that follow its distance.
 
 Every part repeats exactly over the loop: tones have a whole number of cycles in it, the
 blade pulses wrap around its end and the noise is filtered in the frequency domain, so the
 loop joins with no click. Only numpy is needed.
 
-Usage: python scripts/make_rotor_sound.py aw139|hh65 [out.wav]
+Usage: python scripts/make_rotor_sound.py aw139|hh65|seaking [out.wav]
 Default output: web/public/audio/<copter>-rotor.wav.
 """
 import sys
@@ -42,6 +44,12 @@ COPTERS = {
         seed=65, rev_hz=4.0, blades=4, thump_hz=72, thump_decay=0.011, slap=0.65,
         tail=("fenestron", 870.0),  # eleven-blade shrouded fan: a high, steady whine
         turbines=(3420.0, 3427.5), gearbox=1290.0,
+    ),
+    # The yellow helicopters to avoid (a Sea King): a big, slow five-blade rotor with a heavy
+    # "whop", and loud turbines, so it is told apart from the player's own helicopter.
+    "seaking": dict(
+        seed=61, rev_hz=3.5, blades=5, thump_hz=48, thump_decay=0.02, slap=0.85,
+        tail=("rotor", 80.0), turbines=(3650.0, 3658.5), gearbox=980.0, whine=0.03,
     ),
 }
 
@@ -121,7 +129,7 @@ def synth(p):
     # --- Turbines and gearbox ------------------------------------------------------------------
     f1, f2 = p["turbines"]
     whine = tone(f1, 1.0) + tone(f2, 0.8) + tone(f1 / 2, 0.35) + tone(f1 * 2, 0.15)
-    mix += 0.012 * whine
+    mix += p.get("whine", 0.012) * whine
     mix += 0.008 * tone(p["gearbox"], 1.0)  # main gearbox
 
     # --- Rotor wash ----------------------------------------------------------------------------
