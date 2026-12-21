@@ -37,6 +37,8 @@ t = np.arange(N) / SR
 COPTERS = {
     "aw139": dict(
         seed=139, rev_hz=4.5, blades=5, thump_hz=58, thump_decay=0.014, slap=0.45,
+        # Matched to the HH-65 by loudness (EBU R128), full range and through a phone speaker.
+        presence_db=10, level_db=0.1,
         tail=("rotor", 103.5),  # four-blade tail rotor, about 5.2 times the main rotor's speed
         turbines=(2980.0, 2986.5), gearbox=1137.5,
     ),
@@ -55,6 +57,7 @@ COPTERS = {
 
 # Loudness of the original copterengine loop, so every helicopter sounds equally loud.
 TARGET_RMS = 0.09
+PRESENCE_BAND = (180.0, 900.0)
 
 
 def circular_filter(x, lo=None, hi=None, slope=1.0):
@@ -139,7 +142,13 @@ def synth(p):
 
     # --- Finish --------------------------------------------------------------------------------
     mix = circular_filter(mix, lo=30, hi=6500)
+    # Upper-bass "presence": phone speakers barely play below ~250 Hz, so a sound whose
+    # weight sits in the deep bass sounds quieter there; this lifts the thump's harmonics.
+    presence_db = p.get("presence_db", 0.0)
+    if presence_db:
+        mix += (10 ** (presence_db / 20) - 1) * circular_filter(mix, lo=PRESENCE_BAND[0], hi=PRESENCE_BAND[1])
     mix *= TARGET_RMS / np.sqrt(np.mean(mix**2))
+    mix *= 10 ** (p.get("level_db", 0.0) / 20)
     peak = np.abs(mix).max()
     if peak > 0.9:
         mix *= 0.9 / peak
