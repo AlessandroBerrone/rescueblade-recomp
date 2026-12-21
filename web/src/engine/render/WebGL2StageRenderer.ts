@@ -280,7 +280,7 @@ export class WebGL2StageRenderer {
     regX: number,
     regY: number,
     hasAlpha: boolean,
-    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry }
+    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; drawScale?: number }
   ): TextureEntry {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -311,6 +311,7 @@ export class WebGL2StageRenderer {
       // Report the member's own size, so sprite rects, collisions and reg points are
       // exactly those of the original bitmap; only the sampled image is sharper.
       entry = { texture: tex, width: hd.logicalWidth, height: hd.logicalHeight, regX, regY, hasAlpha, hd: true };
+      if (hd.drawScale !== undefined && hd.drawScale !== 1) entry = { ...entry, drawScale: hd.drawScale };
     } else {
       const w = 'naturalWidth' in source ? source.naturalWidth : source.width;
       const h = 'naturalHeight' in source ? source.naturalHeight : source.height;
@@ -464,6 +465,7 @@ export class WebGL2StageRenderer {
         texHeight: sp.texture.height,
         regX: sp.texture.regX,
         regY: sp.texture.regY,
+        drawScale: sp.texture.drawScale,
         rotation: sp.rotation,
         flipH: sp.flipH,
         flipV: sp.flipV,
