@@ -280,7 +280,7 @@ export class WebGL2StageRenderer {
     regX: number,
     regY: number,
     hasAlpha: boolean,
-    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry }
+    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; ownAlpha?: boolean }
   ): TextureEntry {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -310,13 +310,22 @@ export class WebGL2StageRenderer {
     if (hd) {
       // Report the member's own size, so sprite rects, collisions and reg points are
       // exactly those of the original bitmap; only the sampled image is sharper.
-      entry = { texture: tex, width: hd.logicalWidth, height: hd.logicalHeight, regX, regY, hasAlpha, hd: true };
+      entry = {
+        texture: tex,
+        width: hd.logicalWidth,
+        height: hd.logicalHeight,
+        regX,
+        regY,
+        hasAlpha: hasAlpha || !!hd.ownAlpha,
+        hd: true,
+        ...(hd.ownAlpha ? { ownAlpha: true } : {}),
+      };
     } else {
       const w = 'naturalWidth' in source ? source.naturalWidth : source.width;
       const h = 'naturalHeight' in source ? source.naturalHeight : source.height;
       entry = { texture: tex, width: w, height: h, regX, regY, hasAlpha };
     }
-    if (!hasAlpha && !(source instanceof HTMLCanvasElement)) {
+    if (!entry.hasAlpha && !(source instanceof HTMLCanvasElement)) {
       this.keySources.set(entry, { source, lowRes: hd?.lowRes });
     }
     return entry;
@@ -538,7 +547,10 @@ export class WebGL2StageRenderer {
       }
 
       const key = sp.keyColor ?? WHITE;
-      const keying = sp.ink === DIRECTOR_INK.BG_TRANSPARENT || (sp.ink === DIRECTOR_INK.MATTE && !sp.texture.hasAlpha);
+      const keyingInk = sp.ink === DIRECTOR_INK.BG_TRANSPARENT || (sp.ink === DIRECTOR_INK.MATTE && !sp.texture.hasAlpha);
+      // Redrawn art with its own alpha has nothing to key: its light parts must stay.
+      const ownAlphaCopy = keyingInk && !!sp.texture.ownAlpha;
+      const keying = keyingInk && !ownAlphaCopy;
       const keyed = keying && this.cleanKeyedEdges ? this.keyedTexture(sp.texture, key) : null;
 
       gl.activeTexture(gl.TEXTURE0);
@@ -549,7 +561,7 @@ export class WebGL2StageRenderer {
 
       gl.uniform1f(this.uAlpha, Math.max(0, Math.min(100, sp.blend)) / 100);
       // A cleaned keyed texture carries its transparency in alpha: draw it as plain Copy.
-      gl.uniform1i(this.uInk, keyed ? DIRECTOR_INK.COPY : sp.ink);
+      gl.uniform1i(this.uInk, keyed || ownAlphaCopy ? DIRECTOR_INK.COPY : sp.ink);
       gl.uniform1i(this.uHasAlpha, sp.texture.hasAlpha ? 1 : 0);
       gl.uniform3f(this.uKeyColor, key[0] / 255, key[1] / 255, key[2] / 255);
       gl.uniform1i(this.uSoftKey, sp.texture.hd ? 1 : 0);

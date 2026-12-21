@@ -139,6 +139,8 @@ export function applyHudTextures(bundle: LoadedGameBundle, hd: boolean): void {
 interface HdIndexEntry {
   file: string;
   scale: number;
+  /** Redrawn art with its own transparency (not keyed against white, outline not from the original). */
+  alpha?: boolean;
 }
 
 /**
@@ -167,7 +169,8 @@ export function loadHdBitmaps(bundle: LoadedGameBundle, renderer: WebGL2StageRen
               renderer.createImageTexture(img, bmp.regPoint[0], bmp.regPoint[1], bmp.hasAlpha, {
                 logicalWidth: bmp.width,
                 logicalHeight: bmp.height,
-                lowRes: bundle.originalTexturesByKey?.get(key),
+                lowRes: hd.alpha ? undefined : bundle.originalTexturesByKey?.get(key),
+                ownAlpha: hd.alpha,
               })
             );
           })

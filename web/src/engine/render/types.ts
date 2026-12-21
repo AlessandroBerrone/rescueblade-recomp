@@ -26,6 +26,11 @@ export interface TextureEntry {
   readonly hasAlpha: boolean;
   /** Upscaled bitmap from the HD graphics set: width/height/reg are still the member's own. */
   readonly hd?: boolean;
+  /**
+   * Redrawn HD art that carries its own transparency (hd.json "alpha": true): keying inks
+   * draw it as Copy instead of keying white out of it.
+   */
+  readonly ownAlpha?: boolean;
 }
 
 export interface RenderSprite {
