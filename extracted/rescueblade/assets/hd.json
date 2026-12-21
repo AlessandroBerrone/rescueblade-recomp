@@ -764,8 +764,9 @@
   "scale": 4
  },
  "bitmaps/3_125__unnamed.png": {
-  "file": "bitmaps_hd/3_125__unnamed.webp",
-  "scale": 4
+  "alpha": true,
+  "file": "bitmaps_hd/3_125__nozzle.webp",
+  "scale": 8
  },
  "bitmaps/3_126__HOSEPL_2.png": {
   "file": "bitmaps_hd/3_126__HOSEPL_2.webp",

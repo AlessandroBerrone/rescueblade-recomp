@@ -49,6 +49,9 @@ TWO_PASSES = {"bermuda": {"3_342__TORNAD_4"}}
 # cargo ship's spray (CRUMPU~1, 128x64, drawn up to 180 px tall in level 5) showed a flat,
 # cut-off top. Fade alpha in over this fraction of the height so it ends like spray does.
 FADE_TOP = {"3_115__CRUMPU_1": 0.35}
+# Bitmaps whose HD art is redrawn by another script instead of upscaled: their hd.json
+# entries are kept as they are. 3_125: the water nozzle (scripts/draw_water_nozzle.py).
+REDRAWN = {"3_125__unnamed"}
 
 
 def fade_top(img: Image.Image, frac: float) -> Image.Image:
@@ -208,10 +211,11 @@ def main() -> None:
         if args.only and game != args.only:
             continue
         assets = ROOT / "extracted" / game / "assets"
-        index = {}
-        files = sorted((assets / "bitmaps").glob("*.png"))
+        old = json.loads((assets / "hd.json").read_text()) if (assets / "hd.json").exists() else {}
+        index = {k: v for k, v in old.items() if Path(k).stem in REDRAWN}
+        files = [f for f in sorted((assets / "bitmaps").glob("*.png")) if f.stem not in REDRAWN]
         if args.files:
-            index = json.loads((assets / "hd.json").read_text())
+            index = old
             files = [f for f in files if f.stem in args.files]
         for n, src in enumerate(files, 1):
             dst = assets / "bitmaps_hd" / (src.stem + ".webp")

@@ -27,6 +27,11 @@ export interface TextureEntry {
   /** Upscaled bitmap from the HD graphics set: width/height/reg are still the member's own. */
   readonly hd?: boolean;
   /**
+   * Redrawn HD art that carries its own transparency (hd.json "alpha": true): keying inks
+   * draw it as Copy instead of keying white out of it.
+   */
+  readonly ownAlpha?: boolean;
+  /**
    * Draws the bitmap this many times larger around its registration point (default 1). Only
    * the picture grows: the sprite's rect, and so the game's collisions, stay the member's own.
    */
