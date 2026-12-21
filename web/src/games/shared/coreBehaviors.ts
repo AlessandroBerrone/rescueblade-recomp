@@ -14,6 +14,8 @@ import { memberKey } from '../../engine/assets/AssetLoader.ts';
  */
 /** Stage px of soft edge added above a near sea tile (HD only). */
 export const NEAR_SEA_FEATHER_PX = 6;
+/** How far right of the far row the score lays out the near row of ground tiles (see QuadTileFar). */
+const NEAR_ROW_SHIFT = 1;
 
 /**
  * The movie used puppet sound channels 1-4. Channel 5 is ours: the helicopter's hit
@@ -696,11 +698,16 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         const hR = g.gTileHeightList[nextPtr - 1] ?? 0;
         const xL = xpos - thisHalfWidth;
         const xR = xpos + thisHalfWidth;
+        // The score puts the near row 1 px right of the far row (near tiles at 1, 129, ...,
+        // far ones at 0, 128, ...), so the far tiles' bottom edge sat 1 px left of the near
+        // tiles' top edge. On a slope that left a hairline of empty stage between the two
+        // rows, sky blue on the HD screen. Draw the far bottom corners where the near top
+        // corners are, so the rows share that edge exactly.
         const quad: Quad2D = [
           { x: lingoInteger(xL + (256 - xL) * 0.5), y: 256 },
           { x: lingoInteger(xR + (256 - xR) * 0.5), y: 256 },
-          { x: lingoInteger(xR), y: lingoInteger(280 - hR) },
-          { x: lingoInteger(xL), y: lingoInteger(280 - hL) },
+          { x: lingoInteger(xR) + NEAR_ROW_SHIFT, y: lingoInteger(280 - hR) },
+          { x: lingoInteger(xL) + NEAR_ROW_SHIFT, y: lingoInteger(280 - hL) },
         ];
         sp.quad = quad;
         sp.member = tileMember(thisTileID, g.gSeaFrame, true);

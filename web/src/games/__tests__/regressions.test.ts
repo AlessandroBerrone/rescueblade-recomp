@@ -500,3 +500,18 @@ describe('terrain scenery size', () => {
     }
   });
 });
+
+describe('ground rows', () => {
+  it('draws the far row bottom edge exactly on the near row top edge, so no hairline shows on slopes', () => {
+    const { rt, input } = createHeadlessRuntime('rescueblade');
+    enterLevelGameplay(rt, input, 1);
+    for (let t = 0; t < 60; t++) {
+      rt.globals.gXVel = -9; // scroll over the first hill
+      rt.stepTick(input.update());
+      const quads = (name: string) =>
+        rt.getActiveSprites().filter((sp) => sp.quad && sp.behaviors.some((b) => b.name === name)).map((sp) => sp.quad!);
+      const farBottoms = new Set(quads('QuadTileFar').flatMap((q) => [`${q[3].x},${q[3].y}|${q[2].x},${q[2].y}`]));
+      for (const q of quads('QuadTileNear')) expect(farBottoms.has(`${q[0].x},${q[0].y}|${q[1].x},${q[1].y}`)).toBe(true);
+    }
+  });
+});
