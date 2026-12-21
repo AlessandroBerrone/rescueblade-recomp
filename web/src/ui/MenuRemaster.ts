@@ -25,6 +25,11 @@ const SCALE = 3;
 /** Members of the menu helicopters, and the cut-out file of each. */
 const COPTERS: Record<string, string> = { '3:87': 'remaster/copter-87.webp', '3:89': 'remaster/copter-89.webp' };
 
+/** True for the members of the big menu helicopters ("castLib:member"). */
+export function isMenuCopter(key: string): boolean {
+  return key in COPTERS;
+}
+
 /** Text colours made for the flat light sky, re-coloured for the dark glass. */
 export function remasterTextColor(c: readonly number[]): readonly number[] {
   const [r, g, b] = c;

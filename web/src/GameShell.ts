@@ -579,8 +579,9 @@ export class GameShell {
   /** Which console screen the running game shows in `section`, if any. */
   private consoleScreen(section: string | null): 'menu' | 'briefing' | null {
     const rt = this.runtime;
-    if (!rt || !this.consoleOn() || !this.menuRemaster().applies(rt)) return null;
-    if (section === 'MenuScreen') return 'menu';
+    if (!rt || !this.consoleOn()) return null;
+    if (section === 'MenuScreen') return this.menuRemaster().applies(rt) ? 'menu' : null;
+    // Not every briefing shows the helicopter (Bermuda's day 4 has a submarine and SUBMERGE).
     const briefing = isLevelSection(section) && rt.getActiveSprites().some((s) => s.behaviors.some((b) => b.name === 'TakeOffButton'));
     return briefing ? 'briefing' : null;
   }
@@ -810,13 +811,14 @@ export class GameShell {
       this.fxTextures ??= new FxTextures(this.renderer);
       sprites.push(...this.runtime.cueSprites(this.fxTextures));
       const nowScreen = consoleScreen ? this.consoleScreen(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) : null;
-      if (nowScreen && remaster) {
-        const member = remaster.backdropMember(this.runtime);
-        const withCopter = sprites.map((sp) => (sp.spriteNum === 1 && member ? remaster.cutout(member, sp) : sp));
+      if (nowScreen) {
+        const mr = this.menuRemaster();
+        const member = mr.backdropMember(this.runtime);
+        const withCopter = sprites.map((sp) => (sp.spriteNum === 1 && member ? mr.cutout(member, sp) : sp));
         sprites =
           nowScreen === 'menu'
-            ? [...remaster.sky(), ...this.consoleMenus().menuSprites(this.runtime, withCopter, state)]
-            : [...remaster.sky(), ...this.consoleMenus().briefingSprites(this.runtime, withCopter, state, this.copterLabel())];
+            ? [...mr.sky(), ...this.consoleMenus().menuSprites(this.runtime, withCopter, state)]
+            : [...mr.sky(), ...this.consoleMenus().briefingSprites(this.runtime, withCopter, state, this.copterLabel())];
       } else if (remaster) {
         const nowSection = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
         const briefing = isLevelSection(nowSection) && this.runtime.getActiveSprites().some((s) => s.behaviors.some((b) => b.name === 'TakeOffButton'));

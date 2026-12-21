@@ -5,6 +5,7 @@ import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../engine/re
 import type { WebGL2StageRenderer } from '../engine/render/WebGL2StageRenderer.ts';
 import type { MovieRuntime } from '../engine/runtime/MovieRuntime.ts';
 import { isLevelOpen, tryStartLevel } from '../games/shared/coreBehaviors.ts';
+import { isMenuCopter } from './MenuRemaster.ts';
 
 /**
  * Console-style start screen, level menu and mission briefing (Grafica HD; the "B" mockup
@@ -47,6 +48,16 @@ const SCENARIOS: Record<GameId, { name: string; levels: number[] }[]> = {
   ],
   bermuda: [{ name: 'BERMUDA TRIANGLE', levels: [1, 2, 3, 4] }],
 };
+/** The two ground tiles of the helipad, far half then near half ("castLib:member"). */
+const HELIPAD_HALVES = ['2:64', '2:65'];
+
+/** A briefing piece drawn from its own texture instead of the game's sprites. */
+interface SpecialPiece {
+  texture: TextureEntry;
+  w: number;
+  h: number;
+}
+
 const LEVEL_COUNT: Record<GameId, number> = { rescueblade: 9, bermuda: 4 };
 /** What a locked level asks for (lock tier 1 opens 4-6, tier 2 opens 7-9). */
 const UNLOCK_HINT = (lv: number) => (lv <= 6 ? 'Completa Training' : 'Completa Coastal');
@@ -123,6 +134,50 @@ export class ConsoleMenus {
       this.load(`card-${g}`, `remaster/card-${g}.webp`);
       for (let n = 1; n <= LEVEL_COUNT[g]; n++) this.load(`${g}-${n}`, `remaster/levels/${g}-${n}.webp`);
     }
+    this.load('pad-far', 'assets/rescueblade/bitmaps_hd/2_065__HELIPA_1.webp');
+    this.load('pad-near', 'assets/rescueblade/bitmaps_hd/2_064__HELIPA_1.webp');
+  }
+
+  private helipadTex: TextureEntry | null = null;
+
+  /**
+   * The briefing draws the helipad as its two ground tiles (far half 2:65 with the
+   * lettering upside down, near half 2:64), flat and squashed into a grey square. As a
+   * piece it is redrawn whole, from the HD tiles, laid down in perspective like in flight.
+   */
+  private helipadPiece(): SpecialPiece | null {
+    const far = this.images.get('pad-far');
+    const near = this.images.get('pad-near');
+    if (!far || !near) return null;
+    const W = 48;
+    const H = 26;
+    if (!this.helipadTex) {
+      const s = 8; // canvas px per stage px
+      const c = document.createElement('canvas');
+      c.width = W * s;
+      c.height = H * s;
+      const g = c.getContext('2d')!;
+      // Whole pad, square, from the two halves.
+      const pad = document.createElement('canvas');
+      pad.width = far.width;
+      pad.height = far.height + near.height;
+      const pg = pad.getContext('2d')!;
+      pg.drawImage(far, 0, 0);
+      pg.drawImage(near, 0, far.height);
+      // Trapezoid: each output row samples one pad row, narrower towards the far edge.
+      const top = 0.62;
+      for (let y = 0; y < c.height; y++) {
+        const t = y / (c.height - 1);
+        // Perspective: width goes as 1/depth, so the pad row is interpolated in 1/depth
+        // and rows bunch up towards the far edge, as on a plane seen at an angle.
+        const v = t / ((1 - t) * top + t);
+        const sy = Math.min(pad.height - 1, Math.floor(v * pad.height));
+        const w = c.width * (top + (1 - top) * t);
+        g.drawImage(pad, 0, sy, pad.width, 1, (c.width - w) / 2, y, w, 1);
+      }
+      this.helipadTex = this.renderer.createImageTexture(c, 0, 0, true, { logicalWidth: W, logicalHeight: H, ownAlpha: true });
+    }
+    return { texture: this.helipadTex, w: W, h: H };
   }
 
   private load(key: string, file: string): void {
@@ -384,8 +439,15 @@ export class ConsoleMenus {
     const { W, e } = this.view();
     const lv = Math.max(1, Math.min(LEVEL_COUNT[game], levelOfFrame(rt) || rt.globals.gLevel || 1));
     const active = rt.getActiveSprites();
-    const textSp = active.find((s) => s.spriteNum === 2);
-    const raw = textSp ? (textSp.text ?? rt.getMemberText(textSp.castLib, textSp.member)) : '';
+    // The briefing text: the longest text sprite that is not a button (sprite 2 or 3).
+    const textOf = (s: (typeof active)[number]) => s.text ?? rt.getMemberText(s.castLib, s.member);
+    const texts = active.filter(
+      (s) =>
+        rt.bundle.membersByKey.get(`${s.castLib}:${s.member}`)?.type === 15 &&
+        !s.behaviors.some((b) => b.name === 'TakeOffButton' || b.name === 'BackButton'),
+    );
+    const textSp = texts.sort((a, b) => textOf(b).length - textOf(a).length)[0];
+    const raw = textSp ? textOf(textSp) : '';
     const brief = splitBriefing(raw);
     const record = Math.max(0, rt.globals.gLevelScoreList[lv - 1] || 0);
     const device = state.lastActiveDevice;
@@ -404,9 +466,9 @@ export class ConsoleMenus {
     // The briefing's own pictures (helipad, buoy, barrels, tornado debris...) keep their
     // arrangement, scaled into the "pieces" box.
     const pics = active.filter((s) => {
-      if (s.spriteNum === 1 || !s.visible) return false;
-      const m = rt.bundle.membersByKey.get(`${s.castLib}:${s.member}`);
-      return m?.type === 1;
+      const key = `${s.castLib}:${s.member}`;
+      if (!s.visible || isMenuCopter(key)) return false;
+      return rt.bundle.membersByKey.get(key)?.type === 1;
     });
 
     const key = `brief|${game}|${W}|${rt.currentFrame}|${JSON.stringify(this.briefFocus)}|${record}|${copterName}|${device}|${this.imagesVersion}|${pics.length}`;
@@ -488,7 +550,8 @@ export class ConsoleMenus {
       c.strokeStyle = lit ? '#ffd9b8' : 'rgba(255, 217, 184, 0.5)';
       c.lineWidth = 1;
       c.stroke();
-      const label = 'TAKE OFF';
+      // The game's own word for it: TAKEOFF, or SUBMERGE on Bermuda's day 4.
+      const label = takeOffLabel(rt);
       const lw = textWidth(label, 20, 700);
       const glyph = device === 'gamepad' ? 'A' : device === 'keyboard' ? '⏎' : '';
       const gx = G.x + G.w / 2 - (lw + (glyph ? 22 : 0)) / 2;
@@ -505,7 +568,11 @@ export class ConsoleMenus {
     });
 
     const out: RenderSprite[] = [this.layer()];
-    out.push(...fitPictures(rt, pics, { x: pieces.x + 8, y: pieces.y + 18, w: pieces.w - 16, h: pieces.h - 22 }, runtimeSprites));
+    out.push(
+      ...fitPictures(rt, pics, { x: pieces.x + 8, y: pieces.y + 18, w: pieces.w - 16, h: pieces.h - 22 }, runtimeSprites, (keys) =>
+        keys.join(',') === HELIPAD_HALVES.join(',') ? this.helipadPiece() : null,
+      ),
+    );
     return out;
   }
 
@@ -712,6 +779,17 @@ export class ConsoleMenus {
 
 // ---------------------------------------------------------------- helpers
 
+/** The briefing's go button text without its arrows ("TAKEOFF >>" -> "TAKE OFF"). */
+export function buttonWord(raw: string): string {
+  const w = raw.replace(/[<>]/g, '').trim().toUpperCase();
+  return w === 'TAKEOFF' || w === '' ? 'TAKE OFF' : w;
+}
+
+function takeOffLabel(rt: MovieRuntime): string {
+  const sp = rt.getActiveSprites().find((s) => s.behaviors.some((b) => b.name === 'TakeOffButton'));
+  return buttonWord(sp ? (sp.text ?? rt.getMemberText(sp.castLib, sp.member)) : '');
+}
+
 /** N of the "LevelN" section the runtime's frame is in (0 if none). */
 function levelOfFrame(rt: MovieRuntime): number {
   let best = { frame: -1, label: '' };
@@ -893,33 +971,136 @@ function padlock(g: CanvasRenderingContext2D, cx: number, cy: number, color: str
   g.fillRect(cx - 0.8, cy + 5, 1.6, 4);
 }
 
-/** The runtime sprites `pics` (by sprite number), scaled together into `box`, arrangement kept. */
-function fitPictures(rt: MovieRuntime, pics: ReturnType<MovieRuntime['getActiveSprites']>, box: Rect, rendered: RenderSprite[]): RenderSprite[] {
-  if (!pics.length) return [];
-  let L = Infinity;
-  let T = Infinity;
-  let R = -Infinity;
-  let B = -Infinity;
-  for (const s of pics) {
-    const r = rt.getSpriteRect(s);
-    L = Math.min(L, r.left);
-    T = Math.min(T, r.top);
-    R = Math.max(R, r.right);
-    B = Math.max(B, r.bottom);
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Groups rects that touch or overlap (within `gap` px) into one piece: a picture the
+ * briefing draws from several sprites (the helipad sign is two) stays whole. Pieces come
+ * in reading order, top to bottom then left to right, with the indices of their rects.
+ */
+export function groupPieces(rects: readonly Box[], gap = 2): { box: Box; members: number[] }[] {
+  const parent = rects.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  // Pieces tiled edge to edge (within `gap`), not pictures merely overlapping: a composed
+  // scene such as a sub on a cable would otherwise become one tiny picture.
+  const near = (a: Box, b: Box) => {
+    const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (ox < -gap || oy < -gap) return false;
+    const minW = Math.min(a.right - a.left, b.right - b.left);
+    const minH = Math.min(a.bottom - a.top, b.bottom - b.top);
+    // Side by side (a thin overlap one way) along most of the other side...
+    if ((ox <= gap && oy >= 0.6 * minH) || (oy <= gap && ox >= 0.6 * minW)) return true;
+    // ...or layered: one mostly on top of the other (the UFO is four sprites in one place).
+    return ox > 0 && oy > 0 && ox * oy >= 0.6 * minW * minH;
+  };
+  for (let i = 0; i < rects.length; i++)
+    for (let j = i + 1; j < rects.length; j++) if (near(rects[i], rects[j])) parent[find(i)] = find(j);
+  const groups = new Map<number, number[]>();
+  rects.forEach((_, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), i]));
+  const out = [...groups.values()].map((members) => ({
+    members,
+    box: {
+      left: Math.min(...members.map((i) => rects[i].left)),
+      top: Math.min(...members.map((i) => rects[i].top)),
+      right: Math.max(...members.map((i) => rects[i].right)),
+      bottom: Math.max(...members.map((i) => rects[i].bottom)),
+    },
+  }));
+  return out.sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left);
+}
+
+/**
+ * Lays pieces (width x height) out in a row, or a grid of up to three rows when one row
+ * would shrink them clearly more, each centred in an equal cell of `area`. Every piece is
+ * fitted to its own cell, so a tiny figure next to a big ship is still readable, but is
+ * never drawn more than `maxScale` times larger. Returns each piece's scale and top-left.
+ */
+export function layoutPieces(sizes: readonly { w: number; h: number }[], area: Rect, maxScale = 2.5, pad = 4): { k: number; x: number; y: number }[] {
+  const n = sizes.length;
+  if (!n) return [];
+  let best: { rows: number; cols: number; k: number } | null = null;
+  for (let rows = 1; rows <= Math.min(3, n); rows++) {
+    const cols = Math.ceil(n / rows);
+    const cw = area.w / cols - pad;
+    const ch = area.h / rows - pad;
+    // How well this grid fits: the smallest scale any piece gets.
+    const k = Math.min(maxScale, ...sizes.map((s) => Math.min(cw / Math.max(1, s.w), ch / Math.max(1, s.h))));
+    // A row reads best: only wrap when that makes the pieces clearly bigger.
+    if (!best || k > best.k * 1.35) best = { rows, cols, k };
   }
-  const k = Math.min(1.6, box.w / Math.max(1, R - L), box.h / Math.max(1, B - T));
-  const ox = box.x + (box.w - (R - L) * k) / 2;
-  const oy = box.y + (box.h - (B - T) * k) / 2;
-  const nums = new Set(pics.map((s) => s.spriteNum));
-  return rendered
-    .filter((sp) => nums.has(sp.spriteNum))
-    .map((sp) => ({
-      ...sp,
-      locH: ox + (sp.locH - L) * k,
-      locV: oy + (sp.locV - T) * k,
-      width: sp.width * k,
-      height: sp.height * k,
-      locZ: 600 + sp.locZ,
-      blend: 100,
-    }));
+  const { rows, cols } = best!;
+  const cw = area.w / cols;
+  const ch = area.h / rows;
+  return sizes.map((s, i) => {
+    const k = Math.min(maxScale, (cw - pad) / Math.max(1, s.w), (ch - pad) / Math.max(1, s.h));
+    const r = Math.floor(i / cols);
+    const inRow = r === rows - 1 ? n - r * cols : cols;
+    // A shorter last row is centred, like the rows above it.
+    const rowX = area.x + ((cols - inRow) * cw) / 2;
+    const c = i % cols;
+    return { k, x: rowX + c * cw + (cw - s.w * k) / 2, y: area.y + r * ch + (ch - s.h * k) / 2 };
+  });
+}
+
+/** The briefing's pictures, as separate pieces laid out side by side (in a grid if many) in `box`. */
+function fitPictures(
+  rt: MovieRuntime,
+  pics: ReturnType<MovieRuntime['getActiveSprites']>,
+  box: Rect,
+  rendered: RenderSprite[],
+  special: (memberKeys: string[]) => SpecialPiece | null = () => null,
+): RenderSprite[] {
+  if (!pics.length) return [];
+  const rects = pics.map((s) => rt.getSpriteRect(s));
+  const pieces = groupPieces(rects);
+  const specials = pieces.map((p) => special(p.members.map((m) => `${pics[m].castLib}:${pics[m].member}`).sort()));
+  const spots = layoutPieces(
+    pieces.map((p, i) => specials[i] ?? { w: p.box.right - p.box.left, h: p.box.bottom - p.box.top }),
+    box,
+  );
+  const byNum = new Map(rendered.map((sp) => [sp.spriteNum, sp]));
+  const out: RenderSprite[] = [];
+  pieces.forEach((piece, i) => {
+    const { k, x, y } = spots[i];
+    const sp0 = specials[i];
+    if (sp0) {
+      out.push({
+        spriteNum: 650 + i,
+        texture: sp0.texture,
+        locH: x,
+        locV: y,
+        width: sp0.w * k,
+        height: sp0.h * k,
+        locZ: 650 + i,
+        rotation: 0,
+        flipH: false,
+        flipV: false,
+        blend: 100,
+        ink: DIRECTOR_INK.COPY,
+        quad: null,
+      });
+      return;
+    }
+    for (const m of piece.members) {
+      const sp = byNum.get(pics[m].spriteNum);
+      if (!sp) continue;
+      // locH/locV are the registration point: move it with the piece's top-left corner.
+      out.push({
+        ...sp,
+        locH: x + (sp.locH - piece.box.left) * k,
+        locV: y + (sp.locV - piece.box.top) * k,
+        width: sp.width * k,
+        height: sp.height * k,
+        locZ: 600 + sp.locZ,
+        blend: 100,
+      });
+    }
+  });
+  return out;
 }
