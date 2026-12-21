@@ -7,12 +7,23 @@
  */
 export type CopterId = 'hh65' | 'aw139' | 'aw139w' | 'aw139vf';
 
-/** label: the options button (Italian); menuLabel: the game's own pause menu (English). */
-export const COPTERS: readonly { id: CopterId; label: string; menuLabel: string }[] = [
-  { id: 'hh65', label: 'HH-65', menuLabel: 'HH-65' },
-  { id: 'aw139', label: 'AW139 giallo', menuLabel: 'AW139 YELLOW' },
-  { id: 'aw139w', label: 'AW139 bianco', menuLabel: 'AW139 WHITE' },
-  { id: 'aw139vf', label: 'AW139 Vigili del Fuoco', menuLabel: 'AW139 VIGILI DEL FUOCO' },
+/**
+ * The AW139 frames are rendered, like the HH-65's, to fill the original helicopter's box from
+ * nose to tail rotor, but the real AW139 is bigger (fuselage 13.77 m against the HH-65's
+ * 11.6 m, rotor 13.8 m against 11.9 m). So its frames are drawn larger around the rotor mast;
+ * only the picture grows, the collision box stays the original one. 1.24 is the true scale.
+ */
+const AW139_DRAW_SCALE = 1.12;
+
+/**
+ * label: the options button (Italian); menuLabel: the game's own pause menu (English);
+ * drawScale: how much larger than the original frames the helicopter is drawn.
+ */
+export const COPTERS: readonly { id: CopterId; label: string; menuLabel: string; drawScale: number }[] = [
+  { id: 'hh65', label: 'HH-65', menuLabel: 'HH-65', drawScale: 1 },
+  { id: 'aw139', label: 'AW139 giallo', menuLabel: 'AW139 YELLOW', drawScale: AW139_DRAW_SCALE },
+  { id: 'aw139w', label: 'AW139 bianco', menuLabel: 'AW139 WHITE', drawScale: AW139_DRAW_SCALE },
+  { id: 'aw139vf', label: 'AW139 Vigili del Fuoco', menuLabel: 'AW139 VIGILI DEL FUOCO', drawScale: AW139_DRAW_SCALE },
 ];
 
 const COPTER_KEY = 'rc_copter';
@@ -23,6 +34,10 @@ function isCopter(v: string | null | undefined): v is CopterId {
 
 export function copterLabel(id: CopterId): string {
   return COPTERS.find((c) => c.id === id)?.label ?? id;
+}
+
+export function copterDrawScale(id: CopterId): number {
+  return COPTERS.find((c) => c.id === id)?.drawScale ?? 1;
 }
 
 export function copterMenuLabel(id: CopterId): string {

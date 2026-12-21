@@ -146,3 +146,15 @@ describe('sortSpritesForRender', () => {
     ]);
   });
 });
+
+describe('computeSpriteCorners drawScale', () => {
+  it('grows the quad around the registration point', () => {
+    const base = { locH: 100, locV: 50, width: 128, height: 32, rotation: 0, flipH: false, flipV: false, quad: null };
+    const tex = { texWidth: 128, texHeight: 32, regX: 64, regY: 16 };
+    const plain = computeSpriteCorners({ ...base, ...tex });
+    const big = computeSpriteCorners({ ...base, ...tex, drawScale: 1.5 });
+    expect(plain[0]).toEqual({ x: 36, y: 34 });
+    expect(big[0]).toEqual({ x: 4, y: 26 });
+    expect(big[2]).toEqual({ x: 196, y: 74 });
+  });
+});
