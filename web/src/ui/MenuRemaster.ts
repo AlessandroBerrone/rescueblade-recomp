@@ -18,6 +18,8 @@ const STAGE_W = 512;
 const STAGE_H = 330;
 /** The sky reaches this far past both stage edges, enough for the widest (2.4:1) view. */
 const SKY_PAD = 200;
+/** Canvas pixels per stage pixel of the sky and clouds (they fill a phone screen, ~3.5x). */
+const SKY_SCALE = 3;
 /** Canvas pixels per stage pixel for the drawn pieces. */
 const SCALE = 3;
 /** Members of the menu helicopters, and the cut-out file of each. */
@@ -326,7 +328,7 @@ export class MenuRemaster {
         g.fillStyle = haze;
         g.fillRect(0, STAGE_H - 70, w, 70);
       },
-      2,
+      SKY_SCALE,
     );
   }
 
@@ -361,7 +363,7 @@ export class MenuRemaster {
           }
         }
       },
-      2,
+      SKY_SCALE,
     );
   }
 }
