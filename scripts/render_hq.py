@@ -291,7 +291,7 @@ def fit(render: Path) -> Image.Image:
         whole.alpha_composite(Image.open(src / f"{stem}.png").convert("RGBA"), (i * 128, 0))
     a = np.asarray(whole)[..., 3]
     ys, xs = np.nonzero(a > 96)
-    ox0, ox1, oy0, oy1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    ox0, ox1, oy1 = xs.min(), xs.max() + 1, ys.max() + 1
     img = Image.open(render).convert("RGBA")
     al = np.asarray(img.getchannel("A"))
     if al[0].any() or al[-1].any() or al[:, 0].any() or al[:, -1].any():
