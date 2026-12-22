@@ -649,44 +649,54 @@
   "scale": 4
  },
  "bitmaps/3_074__SHARK__1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_074__SHARK__1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_075__SHARK__2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_075__SHARK__2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_076__SHARK__3.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_076__SHARK__3.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_077__SHARK__4.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_077__SHARK__4.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_078__SH79D5_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_078__SH79D5_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_079__SH7DD5_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_079__SH7DD5_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_080__SH71E5_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_080__SH71E5_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_081__SH75E5_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_081__SH75E5_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_082__SH79E5_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_082__SH79E5_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_083__SH75CF_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_083__SH75CF_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_084__TREASU_1.png": {
   "file": "bitmaps_hd/3_084__TREASU_1.webp",
@@ -717,20 +727,24 @@
   "scale": 4
  },
  "bitmaps/3_103__SEAGUL_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_103__SEAGUL_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_104__SEAGUL_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_104__SEAGUL_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_105__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_105__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_106__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_106__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_107__OILRIG_1.png": {
   "file": "bitmaps_hd/3_107__OILRIG_1.webp",
@@ -1032,8 +1046,9 @@
   "scale": 8
  },
  "bitmaps/3_196__WHALE__1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_196__WHALE__1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_197__Claw_001.png": {
   "file": "bitmaps_hd/3_197__Claw_001.webp",
