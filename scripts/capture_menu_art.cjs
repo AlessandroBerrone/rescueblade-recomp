@@ -80,7 +80,7 @@ async function ready(page) {
 
 async function canvasPng(page, file) {
   const c = await page.$('canvas');
-  await c.screenshot({ path: file });
+  await c.screenshot({ path: file, timeout: 120000 });
 }
 
 /** Converts with Pillow: trims the rounded corners and writes webp. */
