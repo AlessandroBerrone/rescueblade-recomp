@@ -804,8 +804,9 @@
   "scale": 8
  },
  "bitmaps/3_107__OILRIG_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_107__OILRIG_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_115__CRUMPU_1.png": {
   "alpha": true,
@@ -1608,14 +1609,17 @@
   "scale": 4
  },
  "bitmaps/3_340__TOD119_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_340__TOD119_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_341__TOD878_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_341__TOD878_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_342__TORNAD_4.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_342__TORNAD_4.webp",
   "scale": 16
  },
