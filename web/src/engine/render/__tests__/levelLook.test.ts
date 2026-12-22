@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLevelLook, groundAt, levelSkyName, MAX_LIGHTS, SKY_LOOKS, skyOf, type LookTextures } from '../LevelLook.ts';
+import { applyLevelLook, groundAt, groundStrip, levelSkyName, MAX_LIGHTS, SKY_LOOKS, skyOf, type LookTextures } from '../LevelLook.ts';
 import { layerSpan, SKY_LAYERS } from '../LevelSky.ts';
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../types.ts';
 
@@ -59,6 +59,20 @@ describe('level look', () => {
     expect(groundAt([tile('2:23', 200, 280, 264)], 264)).toMatchObject({ y: 272, sea: false });
     expect(groundAt([tile('2:9', 200, 280, 280)], 264)).toMatchObject({ y: 280, sea: true });
     expect(groundAt([tile('2:9', 200, 280, 280)], 100)).toBeNull();
+  });
+
+  it('keeps strips exactly on the ground line, also where the slope changes under them', () => {
+    const tiles = [tile('2:23', 0, 280, 270), tile('2:23', 128, 270, 250)];
+    const pieces = groundStrip(tiles, 120, 60, 0, 6);
+    expect(pieces.map((p) => p.uSpan)).toEqual([[0, 38 / 60], [38 / 60, 1]]);
+    for (const { quad } of pieces) for (const p of quad.slice(0, 2)) expect(p.y).toBeCloseTo(p.x < 128 ? 280 - (p.x * 10) / 128 : 270 - ((p.x - 128) * 20) / 128);
+    const box = sprite(54, '3:86', { texture: tex(32, 20, 16, 10), locH: 64, locV: 268, width: 32, height: 20 });
+    const shades = applyLevelLook('rescueblade', [sky('3:44'), ...tiles, box], [], textures, 0)!.sprites.filter((s) => s.texture === shade && s.locZ > 1000);
+    expect(shades).toHaveLength(1);
+    const [l, r] = shades[0].quad!;
+    for (const p of [l, r]) expect(p.y).toBeCloseTo(280 - (p.x * 10) / 128);
+    // Under the box itself, not under the spanner sticking out of it.
+    expect((l.x + r.x) / 2).toBeLessThan(62);
   });
 
   it('puts a shadow under things on land, foam around things at sea, nothing under what is lifted', () => {

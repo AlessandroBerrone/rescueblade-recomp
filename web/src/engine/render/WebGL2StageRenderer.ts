@@ -717,6 +717,7 @@ export class WebGL2StageRenderer {
 
       let u0 = sp.flipH ? 1 : 0;
       let u1 = sp.flipH ? 0 : 1;
+      if (sp.uSpan) [u0, u1] = sp.uSpan;
       // A full-width backdrop (sky, storm, underwater) is only 512 wide: carry its edge
       // colours out to the widened sides, so the sky goes on instead of a flat panel.
       if (widen && !sp.panorama && !sp.quad && !sp.hud && !sp.rotation && isBackdrop(corners, this.stageWidth, this.stretchX)) {
