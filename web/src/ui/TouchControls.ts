@@ -16,7 +16,6 @@ export interface TouchControlsOptions {
   touch: VirtualTouchProvider;
   stageWidth: number;
   stageHeight: number;
-  onToggleOptions: () => void;
   onToggleFullscreen: () => void;
   fullscreenSupported: boolean;
   /** iPhone Safari: tell the player that the Home Screen app runs full screen. */
@@ -71,7 +70,6 @@ export class TouchControls {
     this.root.className = 'touch-ui';
     this.root.innerHTML = `
       <div class="tc-top">
-        <button type="button" class="tc-icon" id="tc-options" aria-label="Options">⚙</button>
         ${opts.fullscreenSupported ? '<button type="button" class="tc-icon" id="tc-fs" aria-label="Full screen">⛶</button>' : ''}
       </div>
       <div class="tc-edit-shade"></div>
@@ -104,7 +102,6 @@ export class TouchControls {
     // Saved positions are fractions of the screen: re-place them when it changes size or turns.
     window.addEventListener('resize', () => this.applyLayout());
 
-    this.root.querySelector('#tc-options')!.addEventListener('click', () => opts.onToggleOptions());
     this.root.querySelector('.tc-home-hint')?.addEventListener('click', (e) => (e.currentTarget as HTMLElement).remove());
     this.root.querySelector('#tc-fs')?.addEventListener('click', () => opts.onToggleFullscreen());
   }

@@ -1,10 +1,14 @@
 import type { GameId } from '../engine/assets/AssetLoader.ts';
 import type { InputState } from '../engine/input/types.ts';
-import { AGENCY_SUBSTITUTE } from '../engine/render/textFonts.ts';
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../engine/render/types.ts';
 import type { WebGL2StageRenderer } from '../engine/render/WebGL2StageRenderer.ts';
 import type { MovieRuntime } from '../engine/runtime/MovieRuntime.ts';
 import { isLevelOpen, tryStartLevel } from '../games/shared/coreBehaviors.ts';
+import {
+  backPill, bottomBar, CanvasLayer, chip, fitSize, glass, inside, ORANGE, PALE, pill, ring, roundRect, SCALE, text,
+  textWidth, topBar, wrap, type Rect,
+} from './canvasKit.ts';
+import { SETTINGS_PILL } from './SettingsButton.ts';
 import { isMenuCopter } from './MenuRemaster.ts';
 
 /**
@@ -20,24 +24,8 @@ import { isMenuCopter } from './MenuRemaster.ts';
  * Pictures: web/public/remaster (scripts/capture_menu_art.cjs).
  */
 
-const STAGE_W = 512;
-const STAGE_H = 330;
-/** Canvas pixels per stage pixel. */
-const SCALE = 3;
-const FONT = `"${AGENCY_SUBSTITUTE}", "Agency FB", "Arial Narrow", sans-serif`;
-const ORANGE = '#ff8a2a';
-const PALE = '#9cc3ef';
 /** Width / height of the level pictures on the cards. */
 const PIC_ASPECT = 1.75;
-
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-const inside = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 /** Level menu: RescueBlade's three scenarios of three missions; Bermuda's four days. */
 const SCENARIOS: Record<GameId, { name: string; levels: number[] }[]> = {
@@ -67,7 +55,7 @@ const GAME_INFO: Record<GameId, { first: string; second: string; kicker: string;
   bermuda: { first: 'BERMUDA', second: 'TRIANGLE', kicker: 'RESCUEBLADE · 4 DAYS', unit: 'completed' },
 };
 
-export type MenuChoice = { kind: 'back' } | { kind: 'none' };
+export type MenuChoice = { kind: 'back' } | { kind: 'settings' } | { kind: 'none' };
 
 interface Level {
   n: number;
@@ -110,14 +98,12 @@ export function splitBriefing(text: string): { code: string; title: string; para
   return { ...head, paras, tip };
 }
 
-type Focus = { kind: 'level'; n: number } | { kind: 'tab'; i: number } | { kind: 'back' } | { kind: 'takeoff' };
+type Focus = { kind: 'level'; n: number } | { kind: 'tab'; i: number } | { kind: 'back' } | { kind: 'settings' } | { kind: 'takeoff' };
 
 export class ConsoleMenus {
   private readonly images = new Map<string, HTMLImageElement>();
   private imagesVersion = 0;
-  private canvas: HTMLCanvasElement | null = null;
-  private tex: TextureEntry | null = null;
-  private drawnKey = '';
+  private readonly layer: CanvasLayer;
   private hits: { r: Rect; f: Focus }[] = [];
   /** Level menu state. */
   private menuFocus: Focus = { kind: 'level', n: 1 };
@@ -130,6 +116,7 @@ export class ConsoleMenus {
   private lockedFlash: { n: number; until: number } | null = null;
 
   constructor(private readonly renderer: WebGL2StageRenderer, private readonly baseUrl: string) {
+    this.layer = new CanvasLayer(renderer, 500);
     for (const g of ['rescueblade', 'bermuda'] as const) {
       this.load(`card-${g}`, `remaster/card-${g}.webp`);
       for (let n = 1; n <= LEVEL_COUNT[g]; n++) this.load(`${g}-${n}`, `remaster/levels/${g}-${n}.webp`);
@@ -197,8 +184,8 @@ export class ConsoleMenus {
 
   // ---------------------------------------------------------------- title
 
-  public titleSprites(selected: GameId, games: Record<GameId, MovieRuntime>, state: InputState): RenderSprite[] {
-    const { W, e } = this.view();
+  public titleSprites(selected: GameId, games: Record<GameId, MovieRuntime>, state: InputState, settingsFocused = false): RenderSprite[] {
+    const { W, e } = this.layer.view();
     const cards: Record<GameId, Rect> = {
       rescueblade: { x: 22, y: 36, w: 226, h: 250 },
       bermuda: { x: 264, y: 36, w: 226, h: 250 },
@@ -211,18 +198,19 @@ export class ConsoleMenus {
     const ri = info('rescueblade');
     const bi = info('bermuda');
     const device = state.lastActiveDevice;
-    const key = `title|${W}|${selected}|${ri.total}|${ri.done}|${bi.total}|${bi.done}|${device}|${this.imagesVersion}`;
-    this.paint(key, W, (g) => {
-      this.topBar(g, W, e, 'RESCUE', 'BLADE', ' RECOMP', 'CHOOSE A GAME');
+    const key = `title|${W}|${selected}|${settingsFocused}|${ri.total}|${ri.done}|${bi.total}|${bi.done}|${device}|${this.imagesVersion}`;
+    this.layer.paint(key, W, (g) => {
+      topBar(g, W, e, 'RESCUE', 'BLADE', ' RECOMP', 'CHOOSE A GAME');
+      settingsPill(g, e, settingsFocused);
       for (const game of ['rescueblade', 'bermuda'] as const) {
         const r = { ...cards[game], x: cards[game].x + e };
-        const sel = game === selected;
+        const sel = game === selected && !settingsFocused;
         const i = game === 'rescueblade' ? ri : bi;
         this.gameCard(g, r, game, sel, `Total score ${pad7(i.total)} · ${i.done}/${LEVEL_COUNT[game]} ${GAME_INFO[game].unit}`);
       }
-      this.bottomBar(g, W, e, device, [['A', 'Play']], null);
+      bottomBar(g, W, e, device, [['A', settingsFocused ? 'Settings' : 'Play']], null);
     });
-    return [this.layer()];
+    return [this.layer.sprite()];
   }
 
   // ---------------------------------------------------------------- level menu
@@ -275,7 +263,7 @@ export class ConsoleMenus {
       } else if (a.up.justPressed) {
         if (at - cols >= 0) step({ kind: 'level', n: levels[at - cols] });
         else if (scen.length > 1) step({ kind: 'tab', i: this.tab });
-        else step({ kind: 'back' });
+        else step({ kind: 'settings' });
       }
     } else if (f.kind === 'tab') {
       if (a.right.justPressed || a.left.justPressed) {
@@ -283,9 +271,12 @@ export class ConsoleMenus {
         this.tab = i;
         step({ kind: 'tab', i });
       } else if (a.down.justPressed) step({ kind: 'level', n: scen[f.i].levels[0] });
-      else if (a.up.justPressed) step({ kind: 'back' });
+      else if (a.up.justPressed) step({ kind: 'settings' });
     } else if (f.kind === 'back') {
       if (a.up.justPressed) step({ kind: 'level', n: levels[levels.length - 1] });
+      else if (a.down.justPressed) step({ kind: 'settings' });
+    } else if (f.kind === 'settings') {
+      if (a.up.justPressed) step({ kind: 'back' });
       else if (a.down.justPressed) step(scen.length > 1 ? { kind: 'tab', i: this.tab } : { kind: 'level', n: levels[0] });
     }
     if (a.confirm.justPressed || a.action.justPressed) return this.activateMenu(rt, this.menuFocus);
@@ -293,7 +284,7 @@ export class ConsoleMenus {
   }
 
   private activateMenu(rt: MovieRuntime, f: Focus): MenuChoice {
-    if (f.kind === 'back') return { kind: 'back' };
+    if (f.kind === 'back' || f.kind === 'settings') return { kind: f.kind };
     if (f.kind === 'tab') {
       this.tab = f.i;
       this.menuFocus = { kind: 'level', n: SCENARIOS[rt.bundle.gameId][f.i].levels[0] };
@@ -312,7 +303,7 @@ export class ConsoleMenus {
 
   public menuSprites(rt: MovieRuntime, runtimeSprites: RenderSprite[], state: InputState): RenderSprite[] {
     const game = rt.bundle.gameId;
-    const { W, e } = this.view();
+    const { W, e } = this.layer.view();
     const scen = SCENARIOS[game];
     const g = rt.globals;
     const levels = this.levelNames(rt);
@@ -353,11 +344,13 @@ export class ConsoleMenus {
     });
     const backR = { x: 14, y: 300, w: 96, h: 20 };
     hits.push({ r: backR, f: { kind: 'back' } });
+    hits.push({ r: SETTINGS_PILL, f: { kind: 'settings' } });
     this.hits = hits;
 
-    this.paint(key, W, (c) => {
+    this.layer.paint(key, W, (c) => {
       const info = GAME_INFO[game];
-      this.topBar(c, W, e, info.first, info.second, '', '› CHOOSE A SCENARIO');
+      topBar(c, W, e, info.first, info.second, '', '› CHOOSE A SCENARIO');
+      settingsPill(c, e, this.menuFocus.kind === 'settings');
       tabRects.forEach((r, i) => {
         const on = i === this.tab;
         const focused = this.menuFocus.kind === 'tab' && this.menuFocus.i === i;
@@ -378,12 +371,12 @@ export class ConsoleMenus {
       c.fill();
       text(c, 'GAME TOTAL', gridX + e + 10, totalY, 10.5, PALE, 700);
       text(c, pad7(total), gridX + e + 18 + textWidth('GAME TOTAL', 10.5, 700), totalY + 0.5, 13, '#fff', 700);
-      this.backPill(c, { ...backR, x: backR.x + e }, '‹ CHANGE GAME', this.menuFocus.kind === 'back');
-      this.bottomBar(c, W, e, device, [['A', 'Briefing'], ['B', 'Change game']], backR);
+      backPill(c, { ...backR, x: backR.x + e }, '‹ CHANGE GAME', this.menuFocus.kind === 'back');
+      bottomBar(c, W, e, device, [['A', 'Briefing'], ['B', 'Change game']], backR);
     });
 
     // The game's own copter (cut out by MenuRemaster) stays behind; its text and padlocks go.
-    return [...runtimeSprites.filter((s) => s.spriteNum === 1), this.layer()];
+    return [...runtimeSprites.filter((s) => s.spriteNum === 1), this.layer.sprite()];
   }
 
   /** Level names as the game's menu writes them (its ChooseLevelButtons texts). */
@@ -436,7 +429,7 @@ export class ConsoleMenus {
 
   public briefingSprites(rt: MovieRuntime, runtimeSprites: RenderSprite[], state: InputState, copterName: string): RenderSprite[] {
     const game = rt.bundle.gameId;
-    const { W, e } = this.view();
+    const { W, e } = this.layer.view();
     const lv = Math.max(1, Math.min(LEVEL_COUNT[game], levelOfFrame(rt) || rt.globals.gLevel || 1));
     const active = rt.getActiveSprites();
     // The briefing text: the longest text sprite that is not a button (sprite 2 or 3).
@@ -472,9 +465,9 @@ export class ConsoleMenus {
     });
 
     const key = `brief|${game}|${W}|${rt.currentFrame}|${JSON.stringify(this.briefFocus)}|${record}|${copterName}|${device}|${this.imagesVersion}|${pics.length}`;
-    this.paint(key, W, (c) => {
+    this.layer.paint(key, W, (c) => {
       const info = GAME_INFO[game];
-      this.topBar(c, W, e, info.first, info.second, '', `› ${scen?.name ?? ''} › ${brief.code || `LEVEL ${lv}`}`.replace('›  ›', '›'));
+      topBar(c, W, e, info.first, info.second, '', `› ${scen?.name ?? ''} › ${brief.code || `LEVEL ${lv}`}`.replace('›  ›', '›'));
       const P = { ...panel, x: panel.x + e };
       glass(c, P, 8);
       text(c, brief.code, P.x + 14, P.y + 20, 11, ORANGE, 700, 'left', 1.5);
@@ -563,11 +556,11 @@ export class ConsoleMenus {
         text(c, glyph, gx + 8, G.y + G.h / 2 + 4, 10, '#e2540a', 700, 'center');
       }
       text(c, label, gx + (glyph ? 22 : 0), G.y + G.h / 2 + 7, 20, '#fff', 700, 'left', 1);
-      this.backPill(c, { ...backR, x: backR.x + e }, '‹ BACK', this.briefFocus.kind === 'back');
-      this.bottomBar(c, W, e, device, [['A', 'Take off'], ['B', 'Back']], backR);
+      backPill(c, { ...backR, x: backR.x + e }, '‹ BACK', this.briefFocus.kind === 'back');
+      bottomBar(c, W, e, device, [['A', 'Take off'], ['B', 'Back']], backR);
     });
 
-    const out: RenderSprite[] = [this.layer()];
+    const out: RenderSprite[] = [this.layer.sprite()];
     out.push(
       ...fitPictures(rt, pics, { x: pieces.x + 8, y: pieces.y + 18, w: pieces.w - 16, h: pieces.h - 22 }, runtimeSprites, (keys) =>
         keys.join(',') === HELIPAD_HALVES.join(',') ? this.helipadPiece() : null,
@@ -577,97 +570,6 @@ export class ConsoleMenus {
   }
 
   // ---------------------------------------------------------------- drawing
-
-  /** Width of the widened view in stage px, and how far the 512 px stage sits from its left edge. */
-  private view(): { W: number; e: number } {
-    const sx = Math.max(1, this.renderer.getStretchX());
-    const W = Math.round(STAGE_W * sx);
-    return { W, e: (W - STAGE_W) / 2 };
-  }
-
-  /** The UI canvas as one sprite covering the whole (widened) view. */
-  private layer(): RenderSprite {
-    const { W, e } = this.view();
-    return {
-      spriteNum: 500,
-      texture: this.tex,
-      locH: -e,
-      locV: 0,
-      width: W,
-      height: STAGE_H,
-      locZ: 500,
-      rotation: 0,
-      flipH: false,
-      flipV: false,
-      blend: 100,
-      ink: DIRECTOR_INK.COPY,
-      quad: null,
-    };
-  }
-
-  private paint(key: string, W: number, draw: (g: CanvasRenderingContext2D) => void): void {
-    if (key === this.drawnKey && this.tex) return;
-    this.drawnKey = key;
-    const cw = Math.round(W * SCALE);
-    const ch = STAGE_H * SCALE;
-    this.canvas ??= document.createElement('canvas');
-    const resized = this.canvas.width !== cw || this.canvas.height !== ch;
-    if (resized) {
-      this.canvas.width = cw;
-      this.canvas.height = ch;
-    }
-    const g = this.canvas.getContext('2d')!;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, cw, ch);
-    g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    draw(g);
-    if (!this.tex || resized) {
-      if (this.tex) this.renderer.deleteTexture(this.tex);
-      this.tex = this.renderer.createImageTexture(this.canvas, 0, 0, true, { logicalWidth: W, logicalHeight: STAGE_H, ownAlpha: true });
-    } else {
-      this.renderer.updateTextureFromCanvas(this.tex, this.canvas);
-    }
-  }
-
-  private topBar(g: CanvasRenderingContext2D, W: number, e: number, first: string, second: string, tail: string, crumb: string): void {
-    const fade = g.createLinearGradient(0, 0, 0, 34);
-    fade.addColorStop(0, 'rgba(3, 14, 34, 0.85)');
-    fade.addColorStop(1, 'rgba(3, 14, 34, 0)');
-    g.fillStyle = fade;
-    g.fillRect(0, 0, W, 34);
-    let x = 14 + e;
-    for (const [s, col] of [[first, '#fff'], [second, ORANGE], [tail, '#fff']] as const) {
-      if (!s) continue;
-      text(g, s, x, 22, 17, col, 700);
-      x += textWidth(s, 17, 700);
-    }
-    text(g, crumb, x + 10, 21, 11, PALE, 400, 'left', 1);
-  }
-
-  private bottomBar(g: CanvasRenderingContext2D, W: number, e: number, device: string, hints: [string, string][], backR: Rect | null): void {
-    const fade = g.createLinearGradient(0, STAGE_H - 28, 0, STAGE_H);
-    fade.addColorStop(0, 'rgba(3, 14, 34, 0)');
-    fade.addColorStop(1, 'rgba(3, 14, 34, 0.9)');
-    g.fillStyle = fade;
-    g.fillRect(0, STAGE_H - 28, W, 28);
-    if (device === 'touch') return; // touch: the back pill is the only control needed
-    let x = e + STAGE_W - 14;
-    for (const [btn, label] of [...hints].reverse()) {
-      if (backR && btn === 'B') continue; // shown as the back pill on the left
-      const lw = textWidth(label, 11, 400);
-      x -= lw;
-      text(g, label, x, STAGE_H - 9.5, 11, '#d6e6f8', 400);
-      x -= 6;
-      const glyph = device === 'gamepad' ? btn : btn === 'A' ? 'ENTER' : 'ESC';
-      x = keyGlyph(g, glyph, x, STAGE_H - 13.5, device === 'gamepad' ? (btn === 'A' ? '#7ee07e' : '#ff7b6b') : null);
-      x -= 14;
-    }
-  }
-
-  private backPill(g: CanvasRenderingContext2D, r: Rect, label: string, focused: boolean): void {
-    pill(g, r, focused ? ORANGE : 'rgba(5, 22, 52, 0.78)', focused ? '#ffd9b8' : 'rgba(160, 210, 255, 0.35)');
-    text(g, label, r.x + r.w / 2, r.y + 14, 11, focused ? '#08142c' : '#d6e6f8', 700, 'center', 0.5);
-  }
 
   private gameCard(g: CanvasRenderingContext2D, r: Rect, game: GameId, sel: boolean, meta: string): void {
     const info = GAME_INFO[game];
@@ -779,6 +681,10 @@ export class ConsoleMenus {
 
 // ---------------------------------------------------------------- helpers
 
+function settingsPill(g: CanvasRenderingContext2D, e: number, focused: boolean): void {
+  backPill(g, { ...SETTINGS_PILL, x: SETTINGS_PILL.x + e }, 'SETTINGS', focused);
+}
+
 /** The briefing's go button text without its arrows ("TAKEOFF >>" -> "TAKE OFF"). */
 export function buttonWord(raw: string): string {
   const w = raw.replace(/[<>]/g, '').trim().toUpperCase();
@@ -810,44 +716,6 @@ function grow(r: Rect, d: number): Rect {
   return { x: r.x - d, y: r.y - d, w: r.w + 2 * d, h: r.h + 2 * d };
 }
 
-let measureCtx: CanvasRenderingContext2D | null = null;
-function textWidth(s: string, size: number, weight: number): number {
-  measureCtx ??= document.createElement('canvas').getContext('2d')!;
-  measureCtx.font = `${weight} ${size}px ${FONT}`;
-  return measureCtx.measureText(s).width;
-}
-
-function fitSize(s: string, maxW: number, size: number, min: number, weight: number): number {
-  let z = size;
-  while (z > min && textWidth(s, z, weight) > maxW) z -= 0.5;
-  return z;
-}
-
-function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, weight: number, align: CanvasTextAlign = 'left', spacing = 0): void {
-  g.font = `${weight} ${size}px ${FONT}`;
-  g.fillStyle = color;
-  g.textAlign = align;
-  g.textBaseline = 'alphabetic';
-  if (spacing && 'letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = `${spacing}px`;
-  g.fillText(s, x, y);
-  if (spacing && 'letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = '0px';
-}
-
-function wrap(s: string, maxW: number, size: number, weight: number): string[] {
-  const words = s.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of words) {
-    const next = cur ? `${cur} ${w}` : w;
-    if (cur && textWidth(next, size, weight) > maxW) {
-      lines.push(cur);
-      cur = w;
-    } else cur = next;
-  }
-  if (cur) lines.push(cur);
-  return lines;
-}
-
 function layoutBody(paras: string[], tip: string | null, maxW: number, size: number): { paras: string[][]; tip: string[]; height: number } {
   const ps = paras.map((p) => wrap(p, maxW - 9, size, 400));
   // The first tip line starts after "TOP TIP:", so it wraps a little shorter.
@@ -873,79 +741,6 @@ function rewrapTip(tip: string, maxW: number, size: number): string[] {
   }
   if (cur) lines.push(cur);
   return lines;
-}
-
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  g.beginPath();
-  g.moveTo(x + rr, y);
-  g.arcTo(x + w, y, x + w, y + h, rr);
-  g.arcTo(x + w, y + h, x, y + h, rr);
-  g.arcTo(x, y + h, x, y, rr);
-  g.arcTo(x, y, x + w, y, rr);
-  g.closePath();
-}
-
-function pill(g: CanvasRenderingContext2D, r: Rect, fill: string, stroke: string): void {
-  roundRect(g, r.x, r.y, r.w, r.h, r.h / 2);
-  g.fillStyle = fill;
-  g.fill();
-  roundRect(g, r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, r.h / 2 - 0.5);
-  g.strokeStyle = stroke;
-  g.lineWidth = 1;
-  g.stroke();
-}
-
-function ring(g: CanvasRenderingContext2D, r: Rect, radius: number): void {
-  roundRect(g, r.x - 2.5, r.y - 2.5, r.w + 5, r.h + 5, radius + 2.5);
-  g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  g.lineWidth = 1.2;
-  g.stroke();
-}
-
-function glass(g: CanvasRenderingContext2D, r: Rect, radius: number): void {
-  g.save();
-  g.shadowColor = 'rgba(0, 8, 25, 0.45)';
-  g.shadowBlur = 12 * SCALE;
-  g.shadowOffsetY = 5 * SCALE;
-  roundRect(g, r.x, r.y, r.w, r.h, radius);
-  const fill = g.createLinearGradient(0, r.y, 0, r.y + r.h);
-  fill.addColorStop(0, 'rgba(10, 36, 74, 0.88)');
-  fill.addColorStop(1, 'rgba(5, 18, 42, 0.93)');
-  g.fillStyle = fill;
-  g.fill();
-  g.restore();
-  roundRect(g, r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, radius - 0.5);
-  g.strokeStyle = 'rgba(160, 210, 255, 0.35)';
-  g.lineWidth = 1;
-  g.stroke();
-}
-
-function chip(g: CanvasRenderingContext2D, x: number, y: number, label: string): void {
-  const w = textWidth(label, 9.5, 700) + 9;
-  roundRect(g, x, y, w, 13, 6.5);
-  g.fillStyle = 'rgba(3, 14, 34, 0.78)';
-  g.fill();
-  text(g, label, x + w / 2, y + 9.8, 9.5, '#fff', 700, 'center');
-}
-
-/** A gamepad button (coloured circle) or a keyboard key (outlined box); returns the new left x. */
-function keyGlyph(g: CanvasRenderingContext2D, label: string, right: number, cy: number, color: string | null): number {
-  if (color) {
-    g.fillStyle = color;
-    g.beginPath();
-    g.arc(right - 7, cy, 7, 0, Math.PI * 2);
-    g.fill();
-    text(g, label, right - 7, cy + 3.6, 9.5, '#071d44', 700, 'center');
-    return right - 14;
-  }
-  const w = textWidth(label, 8.5, 700) + 8;
-  roundRect(g, right - w, cy - 6.5, w, 13, 3);
-  g.strokeStyle = 'rgba(214, 230, 248, 0.8)';
-  g.lineWidth = 1;
-  g.stroke();
-  text(g, label, right - w / 2, cy + 3.2, 8.5, '#d6e6f8', 700, 'center');
-  return right - w;
 }
 
 function padlock(g: CanvasRenderingContext2D, cx: number, cy: number, color: string): void {

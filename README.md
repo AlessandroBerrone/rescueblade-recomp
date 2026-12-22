@@ -134,13 +134,15 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 - ✅ **13 levels in total**: all 9 RescueBlade missions and all 4 Bermuda Triangle days, including bosses, submarines and triangle-specific hazards.
 - 🎯 **100% behavior coverage**: every `frameScript` and sprite behavior referenced in `score.json` for both games is implemented and verified by [`registry.test.ts`](web/src/games/__tests__/registry.test.ts).
 - 💾 **Save games**: progress and high scores are saved in the browser, with export and import of save files.
-- 🔓 **Level unlock toggle**: the **Levels: Progress / All unlocked** option (or the classic `R` + `I` + `X` cheat) opens every level without touching your saves.
+- 🔓 **Level unlock toggle**: **Settings → Gameplay → Levels: Progress / All unlocked** (or the classic `R` + `I` + `X` cheat) opens every level without touching your saves.
 
 ### 🖥️ 2. In-Player Game Switching
 - 🔀 **Split start screen** ([`SplitTitle.ts`](web/src/ui/SplitTitle.ts)): RescueBlade on the left, Bermuda Triangle on the right, both title screens running live underneath.
 - ◀️ **Title Selection**: a `<< TITLE SELECTION` button drawn on both level menus ([`MenuBackButton.ts`](web/src/ui/MenuBackButton.ts)), plus `Esc` / gamepad `B`, takes you back to the split screen.
 - 🎮 **Gamepad-friendly menus**: the level menu can be driven with the D-pad, stick or arrow keys.
 - ⏸️ **Pause menu** ([`PauseMenu.ts`](web/src/ui/PauseMenu.ts)): resume, music options, back to the level menu or to the title selection.
+
+- ⚙️ **In-game settings** ([`SettingsMenu.ts`](web/src/ui/SettingsMenu.ts)): every option lives in a menu drawn inside the game, opened with **SETTINGS** on the start screen and the level menus or **ALL SETTINGS** in the pause menu, by pointer, touch, keyboard or gamepad. A short setup asks for the main ones on the first start. All choices are remembered in the browser (`localStorage`).
 
 ### 🎵 3. New Menu Music
 - 🎶 **A theme for the menus**: the title selection and both games' start and level menus now play a looping theme ([`menu-theme.mp3`](web/public/audio/menu-theme.mp3)). **The original games have no music**: this track is a new addition, generated with ChatGPT following this musical direction:
@@ -198,7 +200,7 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 | **Game behaviors** | TypeScript ([`web/src/games/`](web/src/games)) | Recompiled Lingo for copter, ocean, hazards, bosses and Bermuda-specific logic |
 | **Renderer** | WebGL2 ([`WebGL2StageRenderer.ts`](web/src/engine/render/WebGL2StageRenderer.ts)) | 512×330 Director stage with ink modes, quad warping, HD textures and widescreen stretch |
 | **Audio & input** | WebAudio, Gamepad API, Pointer/Touch events | Multi-channel sound engine and unified input providers |
-| **Shell & UI** | [`GameShell.ts`](web/src/GameShell.ts), [`web/src/ui/`](web/src/ui) | Split title, option buttons, touch controls, resizer and screen fit |
+| **Shell & UI** | [`GameShell.ts`](web/src/GameShell.ts), [`web/src/ui/`](web/src/ui) | Split title, in-game settings, touch controls, resizer and screen fit |
 
 <details>
 <summary>🔍 <strong>Deep dive: headless runtime</strong></summary>
@@ -334,7 +336,7 @@ Run from the [`web/`](web) directory:
 | **Toggle HD graphics** | `G` | | |
 | **Unlock all levels** *(level menu)* | Hold `R` + `I` + `X` | Hold `LB` + `RB` + `Select` | |
 
-The option bar under the game ([`GameShell.ts`](web/src/GameShell.ts)) also offers **Controls: Simplified / Pro**, **Graphics** and **HUD: HD / Original**, **Motion: Smooth / Original**, **Screen: 16:9 / Original**, **Levels**, audio and volume, full screen, gamepad deadzone and a live input monitor.
+The in-game **SETTINGS** menu has tabs for **Gameplay** (helicopter, pickup, cable guy, levels), **Graphics** (HD / original art and HUD, motion, screen shape, full screen), **Audio** (sound, volumes, music in levels), **Controls** (Simplified / Pro flight, gamepad dead zone, position of the touch controls) and **Saves** (export, import, first setup). Add `?debug=1` to the address for a live input monitor.
 
 ---
 
@@ -368,8 +370,8 @@ rescueblade-recomp/
     ├── public/                    # PWA manifest, service worker, app icons and menu music
     └── src/
         ├── main.ts                # Browser entry point and animation loop
-        ├── GameShell.ts           # Option bar, game loading and HUD/audio/input controls
-        ├── ui/                    # Split title, Title Selection button, pause menu, music prefs, touch controls, resizer, screen fit
+        ├── GameShell.ts           # Game loading, screens, and what each setting does
+        ├── ui/                    # In-game settings and first setup, split title, Title Selection button, pause menu, music prefs, touch controls, resizer, screen fit
         ├── debug/                 # Input & 2.5D quad stage inspection views
         ├── engine/
         │   ├── InputManager.ts    # Unified keyboard/mouse, gamepad and virtual touch input

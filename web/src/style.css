@@ -19,6 +19,7 @@ body {
   max-width: max(1080px, calc(var(--stage-w) + 30px + 20px + 380px));
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 20px;
   align-items: flex-start;
 }
@@ -37,6 +38,11 @@ body {
   .layout > .panel:not(.stage-wrap) {
     flex-basis: 100%;
   }
+}
+
+/* Live input monitor and frame counter: only with ?debug=1. */
+body:not(.debug) .debug-only {
+  display: none;
 }
 
 .panel {
@@ -215,8 +221,7 @@ body.touch-mode .stage-wrap {
   overflow: hidden;
 }
 
-body.touch-mode .stage-wrap > .row:first-child,
-body.touch-mode .stage-wrap .hints-row {
+body.touch-mode .stage-wrap > .row:first-child {
   display: none;
 }
 
@@ -245,39 +250,6 @@ body.touch-mode .stage-wrap canvas {
   aspect-ratio: var(--stage-aspect, 1.5515);
 }
 
-/* Options (game, controls, HUD, audio) open as a sheet from the gear button. */
-body.touch-mode .options-row {
-  display: none;
-  position: absolute;
-  z-index: 20;
-  top: calc(env(safe-area-inset-top) + 52px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(92vw, 520px);
-  box-sizing: border-box;
-  margin: 0 !important;
-  padding: 12px;
-  justify-content: center;
-  background: rgba(20, 32, 48, 0.96);
-  border: 1px solid #345075;
-  border-radius: 12px;
-}
-
-body.touch-mode .stage-wrap.show-options .options-row {
-  display: flex;
-}
-
-body.touch-mode .options-row select,
-body.touch-mode .options-row button {
-  font-size: 15px;
-  min-height: 40px;
-}
-
-/* The ⛶ in the overlay replaces this one. */
-body.touch-mode #gs-fs {
-  display: none;
-}
-
 body.touch-mode .touch-ui {
   display: block;
   position: absolute;
@@ -287,7 +259,9 @@ body.touch-mode .touch-ui {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-body.touch-mode.touch-hidden .touch-ui:not(.tc-editing) .tc-movable {
+body.touch-mode.touch-hidden .touch-ui:not(.tc-editing) .tc-movable,
+/* The settings are tapped directly: nothing may cover their lines. */
+body.touch-mode.settings-open .touch-ui:not(.tc-editing) .tc-movable {
   display: none;
 }
 
@@ -495,15 +469,6 @@ body.touch-mode.touch-hidden .touch-ui:not(.tc-editing) .tc-movable {
   background: #f07a1a;
   border-color: #f07a1a;
   font-weight: 600;
-}
-
-/* Only phones and tablets have on-screen controls to move. */
-#gs-touch-layout {
-  display: none;
-}
-
-body.touch-mode #gs-touch-layout {
-  display: inline-block;
 }
 
 .tc-rotate-hint {

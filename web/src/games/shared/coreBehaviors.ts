@@ -1,6 +1,6 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import type { Quad2D } from '../../engine/render/types.ts';
-import { lingoInteger, MENU_FOCUS_BACK } from '../../engine/runtime/MovieGlobals.ts';
+import { lingoInteger, MENU_FOCUS_BACK, MENU_FOCUS_SETTINGS } from '../../engine/runtime/MovieGlobals.ts';
 import { effectiveLockOut, setUnlockAll } from '../../engine/runtime/LevelUnlock.ts';
 import { ringBounds } from '../../engine/runtime/WideView.ts';
 import { memberKey } from '../../engine/assets/AssetLoader.ts';
@@ -115,15 +115,15 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         // The first arrow press (or arriving with the gamepad) only shows where the cursor is.
         g.gMenuFocus = Math.max(1, Math.min(maxLv, g.gLevel || 1));
       } else if (g.gMenuFocus !== 0 && step !== 0) {
-        // Order: TITLE SELECTION, level 1 .. level N, wrapping at both ends.
-        const items = [MENU_FOCUS_BACK, ...Array.from({ length: maxLv }, (_, i) => i + 1)];
+        // Order: TITLE SELECTION, level 1 .. level N, SETTINGS, wrapping at both ends.
+        const items = [MENU_FOCUS_BACK, ...Array.from({ length: maxLv }, (_, i) => i + 1), MENU_FOCUS_SETTINGS];
         const at = Math.max(0, items.indexOf(g.gMenuFocus));
         g.gMenuFocus = items[(at + step + items.length) % items.length];
         ctx.puppetSound(2, 12);
       }
       if (inp.actions.confirm.justPressed) {
-        if (g.gMenuFocus === MENU_FOCUS_BACK) {
-          // The shell handles A / Enter on TITLE SELECTION before the score ticks.
+        if (g.gMenuFocus === MENU_FOCUS_BACK || g.gMenuFocus === MENU_FOCUS_SETTINGS) {
+          // The shell handles A / Enter on TITLE SELECTION and SETTINGS before the score ticks.
           ctx.go(ctx.currentFrame);
           return;
         }

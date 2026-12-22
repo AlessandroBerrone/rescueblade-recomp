@@ -20,8 +20,8 @@ function input(pressed: ActionId[] = [], pointer: Partial<InputState['pointer']>
 
 const menu = (settings: PauseSettings = { levelMusic: false, musicVolume: 100 }, onChange = () => {}) =>
   new PauseMenu({} as TextTextureCache, {} as TextureEntry, settings, onChange);
-// Item rows: resume 96, music 132, volume 168, helicopter 204, menu 240, title 276.
-const rowY = (i: number) => 96 + i * 36 + 10;
+// Item rows: resume 80, music 114, volume 148, helicopter 182, settings 216, menu 250, title 284.
+const rowY = (i: number) => 80 + i * 34 + 10;
 
 describe('pause menu', () => {
   it('shows only over a level', () => {
@@ -32,8 +32,8 @@ describe('pause menu', () => {
     expect(isLevelSection(null)).toBe(false);
   });
 
-  it('hit-tests the six items in the middle of the stage', () => {
-    for (let i = 0; i < 6; i++) expect(pauseItemAt(256, rowY(i))).toBe(i);
+  it('hit-tests the seven items in the middle of the stage', () => {
+    for (let i = 0; i < 7; i++) expect(pauseItemAt(256, rowY(i))).toBe(i);
     expect(pauseItemAt(20, rowY(0))).toBe(-1);
     expect(pauseItemAt(256, 20)).toBe(-1);
   });
@@ -44,7 +44,7 @@ describe('pause menu', () => {
     expect(m.focused).toBe('resume');
     expect(m.update(input(['down']))).toBeNull();
     expect(m.focused).toBe('music');
-    for (let i = 0; i < 5; i++) m.update(input(['down']));
+    for (let i = 0; i < 6; i++) m.update(input(['down']));
     expect(m.focused).toBe('resume');
     m.update(input(['up']));
     expect(m.update(input(['confirm']))).toBe('title');
@@ -53,7 +53,8 @@ describe('pause menu', () => {
   it('picks an item with a click or tap', () => {
     const m = menu();
     m.reset();
-    expect(m.update(input([], { x: 256, y: rowY(4), inside: true, justReleased: true }))).toBe('menu');
+    expect(m.update(input([], { x: 256, y: rowY(4), inside: true, justReleased: true }))).toBe('settings');
+    expect(m.update(input([], { x: 256, y: rowY(5), inside: true, justReleased: true }))).toBe('menu');
   });
 
   it('turns the music in levels on and off, and saves each change', () => {

@@ -6,7 +6,7 @@ import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../engine/re
 import { copterMenuLabel, nextCopter, type CopterId } from './CopterPrefs.ts';
 import { clampVolume } from './MusicPrefs.ts';
 
-export type PauseChoice = 'resume' | 'menu' | 'title';
+export type PauseChoice = 'resume' | 'settings' | 'menu' | 'title';
 type ItemId = PauseChoice | 'music' | 'volume' | 'copter';
 
 /** The music settings the menu shows and changes (GameShell saves and applies them). */
@@ -21,7 +21,7 @@ export interface PauseSettings {
 const VOLUME_STEP = 10;
 
 /** Written in the game's own menu style, like "<< TITLE SELECTION" on the level menu. */
-const ITEMS: readonly ItemId[] = ['resume', 'music', 'volume', 'copter', 'menu', 'title'];
+const ITEMS: readonly ItemId[] = ['resume', 'music', 'volume', 'copter', 'settings', 'menu', 'title'];
 
 function itemLabel(id: ItemId, s: PauseSettings): string {
   switch (id) {
@@ -29,6 +29,7 @@ function itemLabel(id: ItemId, s: PauseSettings): string {
     case 'music': return `MUSIC IN LEVELS: ${s.levelMusic ? 'ON' : 'OFF'}`;
     case 'volume': return `MUSIC VOLUME: ${s.musicVolume}%`;
     case 'copter': return `HELICOPTER: ${copterMenuLabel(s.copter ?? 'hh65')}`;
+    case 'settings': return 'ALL SETTINGS';
     case 'menu': return 'LEVEL MENU';
     case 'title': return 'TITLE SELECTION';
   }
@@ -37,11 +38,11 @@ function itemLabel(id: ItemId, s: PauseSettings): string {
 const STAGE_W = 512;
 const STAGE_H = 330;
 const ITEM_W = 320;
-const ITEM_H = 34;
+const ITEM_H = 33;
 const ITEM_X = (STAGE_W - ITEM_W) / 2;
-const ITEM_TOP = 96;
-const ITEM_GAP = 36;
-const HEADER = { x: ITEM_X, y: 38, w: ITEM_W, h: 50 };
+const ITEM_TOP = 80;
+const ITEM_GAP = 34;
+const HEADER = { x: ITEM_X, y: 24, w: ITEM_W, h: 50 };
 const Z = 9000;
 
 const itemStyle = (size: number, lineSpacing: number): TextStyles => ({
@@ -68,7 +69,7 @@ export function pauseItemAt(x: number, y: number): number {
 
 /**
  * The menu drawn over a level while the game is paused (P / Esc / Start / ❚❚): resume,
- * turn the music on in levels and set its volume, pick the helicopter, go back to the level menu, or go back to
+ * turn the music on in levels and set its volume, pick the helicopter, open all the settings, go back to the level menu, or go back to
  * the split start screen. Arrows, D-pad or stick move between items, left / right change a
  * setting, Space / Enter / A picks one, and the mouse or a tap picks directly (on the volume,
  * the left half of the line lowers it and the right half raises it).

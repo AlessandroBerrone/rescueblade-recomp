@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_FOCUS_BACK } from '../../engine/runtime/MovieGlobals.ts';
+import { MENU_FOCUS_BACK, MENU_FOCUS_SETTINGS } from '../../engine/runtime/MovieGlobals.ts';
 import { createHeadlessRuntime, enterLevelGameplay, frameOfLabel, loadBundleFromDisk } from './helpers.ts';
 
 type PadState = { axes: number[]; buttons: number[] };
@@ -169,12 +169,17 @@ describe('level menu without a mouse', () => {
     expect(rt.globals.gMenuFocus).toBe(MENU_FOCUS_BACK);
     tap(0); // the shell handles A here: the score must not start a level
     expect(rt.currentFrame).toBe(menu);
-    tap(12); // wraps to the last level
+    tap(12); // wraps to SETTINGS, below the last level
+    expect(rt.globals.gMenuFocus).toBe(MENU_FOCUS_SETTINGS);
+    tap(0); // the shell opens it: the game stays on the menu
+    expect(rt.currentFrame).toBe(menu);
+    tap(12);
     expect(rt.globals.gMenuFocus).toBe(9);
     tap(0); // locked level: stays on the menu
     expect(rt.currentFrame).toBe(menu);
 
-    tap(13); // wraps to TITLE SELECTION, then level 1
+    tap(13); // wraps past SETTINGS and TITLE SELECTION to level 1
+    tap(13);
     tap(13);
     tap(13);
     tap(0);
@@ -200,12 +205,15 @@ describe('level menu without a mouse', () => {
     press('ArrowDown');
     press('ArrowDown');
     press('ArrowDown');
-    press('ArrowDown'); // past level 4: TITLE SELECTION
+    press('ArrowDown'); // past level 4: SETTINGS, then TITLE SELECTION
+    expect(rt.globals.gMenuFocus).toBe(MENU_FOCUS_SETTINGS);
+    press('ArrowDown');
     expect(rt.globals.gMenuFocus).toBe(MENU_FOCUS_BACK);
     press('ArrowDown'); // wraps to 1
     expect(rt.globals.gMenuFocus).toBe(1);
     press('ArrowUp');
-    press('ArrowUp'); // TITLE SELECTION, then level 4
+    press('ArrowUp');
+    press('ArrowUp'); // TITLE SELECTION, SETTINGS, then level 4
     press('Enter');
     expect(rt.currentFrame).toBe(frameOfLabel(rt, 'Level4'));
   });
