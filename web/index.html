@@ -13,6 +13,19 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>RescueBlade Recomp (WebGL2 + WebAudio)</title>
+    <!-- Right after a deploy the browser can still hold the previous page, whose script is no
+         longer online: load the page again (once a minute at most) instead of staying stuck. -->
+    <script>
+      window.addEventListener('error', function (e) {
+        if (!e.target || e.target.tagName !== 'SCRIPT' || !navigator.onLine) return;
+        try {
+          var last = Number(sessionStorage.getItem('rc_script_retry')) || 0;
+          if (Date.now() - last < 60000) return;
+          sessionStorage.setItem('rc_script_retry', String(Date.now()));
+          location.reload();
+        } catch (err) { /* storage blocked: no way to avoid a reload loop */ }
+      }, true);
+    </script>
     <link rel="preload" as="image" href="/splash/banner.jpg" fetchpriority="high" />
     <!-- Start screen: the 21:9 banner fills the screen from the very first frame, cropped to fit,
          while the games load. Inline, so it shows before style.css and the scripts arrive.

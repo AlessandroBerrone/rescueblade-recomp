@@ -38,6 +38,7 @@ import {
   type CopterId,
 } from './ui/CopterPrefs.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
+import type { UpdateMoment } from './ui/UpdateCheck.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 import { setWideMargin } from './engine/runtime/WideView.ts';
@@ -105,6 +106,9 @@ export class GameShell {
   };
   private copterBtn!: HTMLButtonElement;
   private wasPaused = false;
+  /** Last time the player touched anything (or a game was loading). */
+  private lastInputAt = 0;
+  private lastPointer = { x: 0, y: 0 };
 
   /** `initialGame` null: open on the split title screen. */
   constructor(root: HTMLElement, private readonly input: InputManager, initialGame: GameId | null = null) {
@@ -760,7 +764,24 @@ export class GameShell {
     return true;
   }
 
+  /** Whether the page may reload now to update the game (see ui/UpdateCheck.ts). */
+  public updateMoment(): UpdateMoment {
+    if (this.loading || this.touchControls?.isEditing) return 'menu';
+    const labels = this.runtime?.bundle.manifest.frameLabels;
+    const section = labels ? sectionLabel(labels, this.runtime!.currentFrame) : null;
+    if (!this.title && section !== 'StartScreen' && section !== 'MenuScreen') return 'busy';
+    return performance.now() - this.lastInputAt >= UPDATE_IDLE_MS ? 'idle' : 'menu';
+  }
+
   public tick(dtSec: number, state: InputState): void {
+    const { x, y, isDown } = state.pointer;
+    if (
+      this.loading || isDown || x !== this.lastPointer.x || y !== this.lastPointer.y ||
+      ALL_ACTIONS.some((a) => state.actions[a].isPressed)
+    ) {
+      this.lastInputAt = performance.now();
+      this.lastPointer = { x, y };
+    }
     // While a game loads, keep whatever plays: the theme carries on from the title into a menu.
     if (!this.loading) this.sound.setMusicPlaying(this.musicWanted());
     if (this.title && !this.loading) {
@@ -880,6 +901,9 @@ export class GameShell {
 
 /** Length of one loop of web/public/audio/menu-theme.mp3 (scripts/make_menu_theme.py). */
 const MENU_THEME_SEC = 60;
+
+/** On a menu, no input for this long means an update may reload the page. */
+const UPDATE_IDLE_MS = 2000;
 
 const GFX_PREF_KEY = 'rc_graphics';
 
