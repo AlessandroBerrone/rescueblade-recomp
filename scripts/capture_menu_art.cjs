@@ -3,7 +3,8 @@
 //   web/public/remaster/card-<game>.webp         each game's half of the start screen, for the title cards
 //
 // Needs the dev server (cd web && npx vite --port 5173) and Playwright. Grafica HD, HH-65.
-// Usage: node scripts/capture_menu_art.cjs [http://127.0.0.1:5173/ [rescueblade-6 bermuda-2 ...]]
+// Usage: node scripts/capture_menu_art.cjs [http://127.0.0.1:5173/]
+// Add level names after the address (rescueblade-6 bermuda-2) to retake only those.
 const path = require('node:path');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
