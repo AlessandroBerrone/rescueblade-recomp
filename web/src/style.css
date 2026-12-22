@@ -69,7 +69,15 @@ h1 {
   cursor: crosshair;
 }
 
-.stage-wrap canvas:fullscreen {
+.stage-box:fullscreen {
+  background: #000000;
+}
+
+.stage-box:fullscreen .stage-grip {
+  display: none;
+}
+
+.stage-box:fullscreen canvas {
   width: 100vw;
   height: 100vh;
   max-width: none;
@@ -150,6 +158,54 @@ h1 {
 
 .stage-box {
   position: relative;
+}
+
+/* Desktop: always in view, in the title row or (full screen) on the picture. */
+.fullscreen-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 28px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+  border: 1px solid #3a5578;
+  border-radius: 8px;
+  background: #1c2a3d;
+  color: #e6eef8;
+  font: 600 13px/1 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fullscreen-btn:hover {
+  background: #2a3f5b;
+}
+
+.stage-box:fullscreen .fullscreen-btn {
+  position: absolute;
+  /* Below the fuel gauge and the SETTINGS pill, which end at 8% of the height. */
+  top: 9.5vh;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  justify-content: center;
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  opacity: 0.7;
+}
+
+.stage-box:fullscreen .fullscreen-btn:hover,
+.stage-box:fullscreen .fullscreen-btn:focus-visible {
+  opacity: 1;
+}
+
+.stage-box:fullscreen .fullscreen-btn span {
+  display: none;
 }
 
 /* Desktop: drag this corner to resize the game window. */

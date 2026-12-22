@@ -42,6 +42,7 @@ import {
   type CopterId,
 } from './ui/CopterPrefs.ts';
 import { CanvasLayer } from './ui/canvasKit.ts';
+import { FullscreenButton } from './ui/FullscreenButton.ts';
 import { SettingsMenu, type SettingsPage, type SetupPage } from './ui/SettingsMenu.ts';
 import { SettingsButton } from './ui/SettingsButton.ts';
 import {
@@ -106,8 +107,11 @@ export class GameShell {
   private readonly actionEls = new Map<ActionId, HTMLElement>();
   private readonly axisEls: Record<'moveX' | 'moveY' | 'throttle', { val: HTMLElement; fill: HTMLElement }>;
   private readonly stageWrap: HTMLElement;
+  /** The canvas and what is drawn over it: what goes full screen on desktop. */
+  private readonly stageBox: HTMLElement;
   private readonly touchControls: TouchControls | null = null;
   private readonly resizer: StageResizer | null = null;
+  private readonly fullscreenButton: FullscreenButton | null = null;
   private lastDevice = '';
   /** Phones and tablets go full screen on the first tap, until the player leaves it with ⛶. */
   private autoFullscreen = true;
@@ -196,11 +200,12 @@ export class GameShell {
     }
 
     this.stageWrap = root.querySelector<HTMLElement>('.stage-wrap')!;
+    this.stageBox = root.querySelector<HTMLElement>('.stage-box')!;
     if (touch) {
       document.body.classList.add('touch-mode');
       this.input.noteActiveDevice('touch'); // until a key or a controller is used
       this.touchControls = new TouchControls({
-        host: root.querySelector<HTMLElement>('.stage-box')!,
+        host: this.stageBox,
         canvas: this.stageCanvas,
         touch: this.input.touch,
         stageWidth: 512,
@@ -229,11 +234,18 @@ export class GameShell {
     } else {
       // Desktop: the corner grip resizes the game window; the render resolution follows.
       this.resizer = new StageResizer(
-        root.querySelector<HTMLElement>('.stage-box')!,
+        this.stageBox,
         root.querySelector<HTMLElement>('.layout')!,
         () => { if (this.hdHud) this.applyHudMode(); },
       );
       if (this.hdHud) this.applyHudMode();
+      if (document.fullscreenEnabled) {
+        this.fullscreenButton = new FullscreenButton(
+          this.stageWrap.querySelector<HTMLElement>('.row')!,
+          this.stageBox,
+          () => this.toggleFullscreen(),
+        );
+      }
     }
 
     setEasyGrab(readEasyGrabPref());
@@ -270,6 +282,7 @@ export class GameShell {
     });
 
     document.addEventListener('fullscreenchange', () => {
+      this.fullscreenButton?.update(this.isFullscreen());
       this.applyScreenFit();
     });
     window.addEventListener('resize', () => this.applyScreenFit());
@@ -573,8 +586,8 @@ export class GameShell {
   }
 
   /**
-   * Desktop: the canvas alone goes fullscreen. Touch: the whole stage panel does, so the
-   * on-screen controls stay visible, and phones are asked to stay in landscape.
+   * Desktop: the stage box goes fullscreen, so the button to leave it stays visible.
+   * Touch: the whole stage panel does, with the on-screen controls, and phones are asked to stay in landscape.
    */
   private toggleFullscreen(): void {
     if (document.fullscreenElement) {
@@ -607,7 +620,7 @@ export class GameShell {
 
   private enterFullscreen(): void {
     if (this.fullscreenPending) return; // one tap fires both touchend and click
-    const target = this.touchControls ? this.stageWrap : this.stageCanvas;
+    const target = this.touchControls ? this.stageWrap : this.stageBox;
     const req = target.requestFullscreen?.({ navigationUI: 'hide' });
     if (!req) return;
     this.fullscreenPending = true;
@@ -623,7 +636,7 @@ export class GameShell {
 
   private isFullscreen(): boolean {
     const el = document.fullscreenElement;
-    return el !== null && (el === this.stageCanvas || el === this.stageWrap);
+    return el !== null && (el === this.stageBox || el === this.stageWrap);
   }
 
   /** The picture fills the screen: full screen, or the phone layout, which always does. */
@@ -659,7 +672,7 @@ export class GameShell {
    * (Alessandro wants the game edge to edge, even under the camera).
    */
   private availableScreenSize(): [number, number] {
-    const box = this.touchControls ? this.stageWrap.querySelector<HTMLElement>('.stage-box') : null;
+    const box = this.touchControls ? this.stageBox : null;
     if (box && box.clientWidth > 0 && box.clientHeight > 0) {
       const cs = getComputedStyle(box);
       const px = (v: string) => Number.parseFloat(v) || 0;
