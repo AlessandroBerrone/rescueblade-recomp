@@ -1,5 +1,5 @@
 """Renders the HD frames of the Rescue Control building (Rescue Blade members 3:69 HQ_000
-and 3:70 HQ_001) from a 3D model, for the "Grafica: HD" set.
+and 3:70 HQ_001) from a 3D model, for the "Graphics: HD" set.
 
 The original is one 256x200 pre-render cut into two 128x200 halves, drawn side by side.
 The upscaler blurred its lettering ("SeaBlade 6527" came out garbled) and bent its dishes

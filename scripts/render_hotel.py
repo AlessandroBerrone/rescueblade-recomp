@@ -1,5 +1,5 @@
 """Renders the HD frames of Hotel Bermuda (Bermuda Triangle members 3:69 HOTELB~2 and
-3:70 HOTELB~1) from a 3D model, for the "Grafica: HD" set.
+3:70 HOTELB~1) from a 3D model, for the "Graphics: HD" set.
 
 Like Rescue Control in Rescue Blade (scripts/render_hq.py), the hotel is one 256x170
 pre-render cut into two 128x170 halves. The model is laid out in original pixels (x to

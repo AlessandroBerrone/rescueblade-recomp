@@ -1,5 +1,5 @@
 """Renders the HD frames of the buildings, structures and remaining objects of both games, for the
-"Grafica: HD" set: oil rig, transformer, cooling tower, reactor, waste building, snow hut with its
+"Graphics: HD" set: oil rig, transformer, cooling tower, reactor, waste building, snow hut with its
 mast and drift, icebergs, fuel rods with their glow and casks, steam valve, snowball, missile with
 its mask, level padlock and the parasol, umbrella and ball lying on the beach.
 

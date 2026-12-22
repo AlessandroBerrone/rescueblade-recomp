@@ -1,5 +1,5 @@
 """Renders the player helicopter's 42 HD frames (21 headings x 2 rotor poses) from a
-textured 3D model of the HH-65 Dolphin, for the "Grafica: HD" set.
+textured 3D model of the HH-65 Dolphin, for the "Graphics: HD" set.
 
 The original frames are 128x32 pre-renders: member 1 faces left, member 11 faces the
 camera, member 21 faces right (9 degrees a step), and members 22-42 repeat them with

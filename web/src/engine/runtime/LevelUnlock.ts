@@ -1,7 +1,7 @@
 import { browserStorage } from './SaveData.ts';
 
 /**
- * "Sblocca tutti i livelli": a player setting that opens every level on the choose-level
+ * "Levels: All unlocked": a player setting that opens every level on the choose-level
  * menu without touching the saved progress. Turned off, the menu goes back to the
  * levels the player has really earned. It is kept apart from the rc_pref_* progress,
  * so exporting or importing saves leaves it as it is.

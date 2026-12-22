@@ -1094,7 +1094,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
             sp.locH = 78; sp.locV = 32;
             sp.text = 'MISSION FAILED\nYou froze your cableGuy!';
           }
-          // Not in the original: "Cable Guy: Realistico" (CableGuyCare.ts).
+          // Not in the original: "Cable Guy: Realistic" (CableGuyCare.ts).
           if (g.gGuyDoom === 'KNOCKOUT') {
             g.gLevelResult = 'KNOCKOUT';
             missionState = 'FAILED';

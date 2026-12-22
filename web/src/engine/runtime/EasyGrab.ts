@@ -1,12 +1,12 @@
 /**
- * "Aggancio: Facile". In the original, a survivor checks for the cable guy only every
+ * "Pickup: Easy". In the original, a survivor checks for the cable guy only every
  * 5 ticks (on its animation step) and needs him inside a box the size of its own
  * sprite (about 12x14 px) on two checks in a row. On a bobbing ship with the spray
  * shoving the helicopter that window is very hard to hit (level 5).
  *
  * When this is on, survivors check every tick, grab on the first hit and use a box
  * EASY_GRAB_SCALE_X wider and EASY_GRAB_SCALE_Y taller. The cable must still be at
- * least half out and empty, as in the original. Off by default: "Originale" keeps the
+ * least half out and empty, as in the original. Off by default: "Original" keeps the
  * Lingo rule untouched.
  */
 

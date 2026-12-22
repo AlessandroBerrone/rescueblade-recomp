@@ -48,7 +48,7 @@ export class StageQuadDemoView {
         <div class="panel stage-wrap">
           <div class="row">
             <h1>WebGL2 Stage 512×330 — Sprite Quad &amp; Ink</h1>
-            <span id="dbg-status" class="badge">Caricamento...</span>
+            <span id="dbg-status" class="badge">Loading...</span>
           </div>
           <canvas id="stage-canvas" width="512" height="330"></canvas>
           <div class="row" style="margin-top:10px;flex-wrap:wrap">
@@ -70,12 +70,12 @@ export class StageQuadDemoView {
         <div class="panel">
           <div class="row">
             <span>Input: <span id="dbg-device" class="badge">keyboard</span></span>
-            <span id="dbg-pad">Gamepad: nessuno</span>
+            <span id="dbg-pad">Gamepad: none</span>
           </div>
           <div class="row">
-            <label for="dbg-dz">Deadzone radiale: <b id="dbg-dz-val">0.15</b></label>
+            <label for="dbg-dz">Radial deadzone: <b id="dbg-dz-val">0.15</b></label>
             <input id="dbg-dz" type="range" min="0" max="0.40" step="0.01" value="0.15" />
-            <button id="btn-sim-touch" type="button">Simula Touch</button>
+            <button id="btn-sim-touch" type="button">Simulate Touch</button>
           </div>
           <div class="stick-box">
             <canvas id="stick-canvas" width="110" height="110" style="background:#0b111a;border:1px solid #263952;border-radius:8px"></canvas>
@@ -169,7 +169,7 @@ export class StageQuadDemoView {
 
   private async ensureGameLoaded(gameId: GameId): Promise<void> {
     if (!this.bundles.has(gameId)) {
-      this.statusLabel.textContent = `Carico ${gameId}...`;
+      this.statusLabel.textContent = `Loading ${gameId}...`;
       const bundle = await loadGameAssets(gameId, this.renderer);
       this.bundles.set(gameId, bundle);
     }
@@ -361,7 +361,7 @@ export class StageQuadDemoView {
     this.deviceBadge.textContent = state.lastActiveDevice;
     this.padLabel.textContent = state.activeGamepad
       ? `Gamepad #${state.activeGamepad.index}: ${state.activeGamepad.id.slice(0, 26)}`
-      : `Gamepad: nessuno (${state.connectedGamepads})`;
+      : `Gamepad: none (${state.connectedGamepads})`;
     this.pointerLabel.textContent = `Pointer: (${state.pointer.x.toFixed(1)}, ${state.pointer.y.toFixed(1)}) ${state.pointer.isDown ? 'DOWN' : ''}`;
 
     for (const axis of ['moveX', 'moveY', 'throttle'] as const) {

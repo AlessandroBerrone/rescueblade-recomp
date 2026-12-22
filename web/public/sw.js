@@ -109,7 +109,7 @@ self.addEventListener('fetch', (event) => {
  * The file as it is online now. For the page itself the request is built from scratch:
  * Chrome may answer a copy of the browser's own navigation request from its HTTP cache
  * (GitHub Pages allows 10 minutes) even with 'no-cache'. Right after a deploy that is the
- * previous page, whose script is gone, and the game would stay on "Caricamento".
+ * previous page, whose script is gone, and the game would stay on "Loading".
  */
 function fresh(req) {
   if (req.mode === 'navigate') {

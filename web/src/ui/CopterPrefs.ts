@@ -2,7 +2,7 @@
  * Which helicopter the player flies: the original HH-65 Dolphin of the US Coast Guard, or
  * the AW139 of the Piedmont air ambulance (Elisoccorso 118 Piemonte), in its yellow livery or
  * the earlier white one with the green cheat line, or the AW139 of the Italian fire service
- * (Vigili del Fuoco), all drawn from the 3D model in scripts/build_aw139_model.py. An AW139's frames replace the player helicopter's 42 frames
+ * (Italian fire service), all drawn from the 3D model in scripts/build_aw139_model.py. An AW139's frames replace the player helicopter's 42 frames
  * (see skins.json in the game assets); everything else in the game stays the same.
  */
 export type CopterId = 'hh65' | 'aw139' | 'aw139w' | 'aw139vf';
@@ -21,9 +21,9 @@ const AW139_DRAW_SCALE = 1.12;
  */
 export const COPTERS: readonly { id: CopterId; label: string; menuLabel: string; drawScale: number }[] = [
   { id: 'hh65', label: 'HH-65', menuLabel: 'HH-65', drawScale: 1 },
-  { id: 'aw139', label: 'AW139 giallo', menuLabel: 'AW139 YELLOW', drawScale: AW139_DRAW_SCALE },
-  { id: 'aw139w', label: 'AW139 bianco', menuLabel: 'AW139 WHITE', drawScale: AW139_DRAW_SCALE },
-  { id: 'aw139vf', label: 'AW139 Vigili del Fuoco', menuLabel: 'AW139 VIGILI DEL FUOCO', drawScale: AW139_DRAW_SCALE },
+  { id: 'aw139', label: 'AW139 yellow', menuLabel: 'AW139 YELLOW', drawScale: AW139_DRAW_SCALE },
+  { id: 'aw139w', label: 'AW139 white', menuLabel: 'AW139 WHITE', drawScale: AW139_DRAW_SCALE },
+  { id: 'aw139vf', label: 'AW139 Fire Service', menuLabel: 'AW139 FIRE SERVICE', drawScale: AW139_DRAW_SCALE },
 ];
 
 /** The original engine loop, cast member 7 "copterengine", started when a level begins. */

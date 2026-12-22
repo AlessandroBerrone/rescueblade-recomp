@@ -1,6 +1,6 @@
 """Renders the lifting eye on top of Rescue Blade's "Secret message" sign (member 3:149
 SECRET~1, the sign the cable guy hooks and lifts in mission 2) in 3D, for the
-"Grafica: HD" set.
+"Graphics: HD" set.
 
 The sign itself (flat black board with text) upscales well; its 14x19 px eye bolt does
 not. The eye is modelled in original pixels (x to the right, y down) from the original:

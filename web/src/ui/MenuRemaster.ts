@@ -4,7 +4,7 @@ import type { WebGL2StageRenderer } from '../engine/render/WebGL2StageRenderer.t
 import type { MovieRuntime } from '../engine/runtime/MovieRuntime.ts';
 
 /**
- * "Remastered" start screen, level menus and mission briefings (Grafica HD only).
+ * "Remastered" start screen, level menus and mission briefings (HD graphics only).
  *
  * The original screens draw a pre-rendered helicopter (members 3:87 / 3:89, the same in
  * both games) on a flat sky blue, with white text straight over it. Here the helicopter is

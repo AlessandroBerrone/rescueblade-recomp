@@ -45,7 +45,7 @@ export class StageResizer {
 
     this.grip = document.createElement('div');
     this.grip.className = 'stage-grip';
-    this.grip.title = 'Trascina per ridimensionare la finestra di gioco (doppio clic: dimensione originale)';
+    this.grip.title = 'Drag to resize the game window (double-click: original size)';
     host.appendChild(this.grip);
     this.bindGrip();
 

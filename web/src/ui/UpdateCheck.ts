@@ -45,7 +45,7 @@ export function startUpdateCheck(currentBuild: string, baseUrl: string, moment: 
       const step = nextUpdateStep(moment(), alreadyTried(id));
       if (step === 'reload' && rememberTried(id)) {
         applying = true;
-        showBar('Aggiorno il gioco alla nuova versione…');
+        showBar('Updating the game to the new version…');
         void applyUpdate();
       } else if (step !== 'wait' && !asked) {
         asked = true;
@@ -124,7 +124,7 @@ function showBar(message: string, ...buttons: HTMLButtonElement[]): HTMLElement 
 function askToUpdate(update: () => void): void {
   const reload = document.createElement('button');
   reload.type = 'button';
-  reload.textContent = 'Aggiorna';
+  reload.textContent = 'Update';
   reload.addEventListener('click', () => {
     reload.disabled = true;
     update();
@@ -132,9 +132,9 @@ function askToUpdate(update: () => void): void {
   const later = document.createElement('button');
   later.type = 'button';
   later.className = 'update-banner-later';
-  later.textContent = 'Dopo';
-  later.setAttribute('aria-label', 'Chiudi, aggiorna dopo');
-  const bar = showBar('È disponibile una nuova versione del gioco.', reload, later);
+  later.textContent = 'Later';
+  later.setAttribute('aria-label', 'Close, update later');
+  const bar = showBar('A new version of the game is available.', reload, later);
   later.addEventListener('click', () => bar.remove());
 }
 

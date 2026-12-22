@@ -97,7 +97,7 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
     spriteNum: 0,
     exitFrame(ctx) {
       if (ctx.getInput().actions.cheatUnlock.justPressed) {
-        // R+I+X turns on "Sblocca tutti i livelli" instead of overwriting the saved progress.
+        // R+I+X turns on "Levels: All unlocked" instead of overwriting the saved progress.
         setUnlockAll(true);
         ctx.go(ctx.currentFrame - 1);
         return;

@@ -1,5 +1,5 @@
 """Renders HD frames of the fuel barrel and tool box pickups and of the bell buoy from simple
-3D models, for the "Grafica: HD" set.
+3D models, for the "Graphics: HD" set.
 
 The originals (members 3:85 FUELBA~2 and 3:86 TOOLBO~1, 32x20 in both games) are tiny
 pre-renders: an upscaler has too little to work with, so the barrel came out as a smeared

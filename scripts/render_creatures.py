@@ -1,4 +1,4 @@
-"""Renders the HD frames of the creatures of both games, for the "Grafica: HD" set: shark, blue
+"""Renders the HD frames of the creatures of both games, for the "Graphics: HD" set: shark, blue
 marlin (jumping and swimming), whale, seagull and feathers, Bodzilla (body, arms, tail, three
 heads), giant squid with its pupil and its tentacle.
 

@@ -96,18 +96,18 @@ export function parseSaveFile(text: string): Record<string, string> {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Il file non è un salvataggio valido.');
+    throw new Error('This file is not a valid save.');
   }
   const d = data as Partial<SaveFile> | null;
   if (!d || d.format !== SAVE_FILE_FORMAT || typeof d.prefs !== 'object' || d.prefs === null) {
-    throw new Error('Il file non è un salvataggio di RescueBlade Recomp.');
+    throw new Error('This file is not a RescueBlade Recomp save.');
   }
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(d.prefs)) {
     if (!/^RBlade2?(_hi|_progress)?$/.test(key) || typeof value !== 'string' || value.length > 4096) continue;
     out[key] = value;
   }
-  if (Object.keys(out).length === 0) throw new Error('Il salvataggio è vuoto.');
+  if (Object.keys(out).length === 0) throw new Error('The save is empty.');
   return out;
 }
 
@@ -129,7 +129,7 @@ export function importSave(
 export function downloadSave(): void {
   const storage = browserStorage();
   if (!storage) {
-    window.alert('Questo browser non permette di salvare i progressi.');
+    window.alert('This browser does not allow saving progress.');
     return;
   }
   const save = exportSave(storage);
@@ -137,7 +137,7 @@ export function downloadSave(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `rescueblade-salvataggio-${save.exportedAt.slice(0, 10)}.json`;
+  a.download = `rescueblade-save-${save.exportedAt.slice(0, 10)}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -154,9 +154,9 @@ export function pickAndImportSave(): void {
     if (!file) return;
     const storage = browserStorage();
     try {
-      if (!storage) throw new Error('Questo browser non permette di salvare i progressi.');
+      if (!storage) throw new Error('This browser does not allow saving progress.');
       const prefs = parseSaveFile(await file.text());
-      if (!window.confirm('Importare questo salvataggio? I progressi attuali verranno sostituiti.')) return;
+      if (!window.confirm('Import this save? Your current progress will be replaced.')) return;
       importSave(storage, prefs);
       window.location.reload();
     } catch (err) {

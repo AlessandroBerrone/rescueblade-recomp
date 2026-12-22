@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Redraws every person of both games (and the alien) for the "Grafica: HD" set.
+"""Redraws every person of both games (and the alien) for the "Graphics: HD" set.
 
 The originals are pixel-art figures 6 to 25 px wide: upscaled they came out as smears. Here
 each one is drawn again in 2D from its measured pose: limbs, torso, head and gear are shapes

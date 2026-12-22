@@ -1,8 +1,8 @@
 {
   "name": "RescueBlade Recomp",
   "short_name": "RescueBlade",
-  "description": "RescueBlade e Bermuda, ricompilati per il browser.",
-  "lang": "it",
+  "description": "RescueBlade and Bermuda Triangle, recompiled for the browser.",
+  "lang": "en",
   "id": "./",
   "start_url": "./",
   "scope": "./",

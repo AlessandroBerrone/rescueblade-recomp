@@ -231,7 +231,7 @@ export class FeedbackFx {
     this.effects = this.effects.filter((e) => e.age < e.life);
   }
 
-  /** `alpha`: how far the display is between the last two ticks (Fluido motion). */
+  /** `alpha`: how far the display is between the last two ticks (Smooth motion). */
   public sprites(tex: FxTextureSource, alpha = 1): RenderSprite[] {
     const out: RenderSprite[] = [];
     let n = 0;

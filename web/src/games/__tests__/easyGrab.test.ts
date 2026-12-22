@@ -55,7 +55,7 @@ function tryToHook(target: number, seed: number, maxTicks: number): number {
   return -1;
 }
 
-describe('Aggancio: Facile', () => {
+describe('Pickup: Easy', () => {
   afterEach(() => {
     setEasyGrab(false);
     vi.restoreAllMocks();

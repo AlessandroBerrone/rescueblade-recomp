@@ -24,17 +24,17 @@ export class InputDebugView {
           <h1>Stage Debug 512×330 (InputManager)</h1>
           <canvas id="stage-canvas" width="512" height="330"></canvas>
           <div class="row" style="margin-top:10px">
-            <span>Controlli: <b>Frecce / WASD</b>, <b>Spazio</b> (azione), <b>P</b> (pausa), <b>Gamepad</b></span>
-            <button id="btn-sim-touch" type="button">Simula Touch</button>
+            <span>Controls: <b>Arrows / WASD</b>, <b>Space</b> (action), <b>P</b> (pause), <b>Gamepad</b></span>
+            <button id="btn-sim-touch" type="button">Simulate Touch</button>
           </div>
         </div>
         <div class="panel">
           <div class="row">
-            <span>Dispositivo attivo: <span id="dbg-device" class="badge">keyboard</span></span>
-            <span id="dbg-pad">Gamepad: nessuno</span>
+            <span>Active device: <span id="dbg-device" class="badge">keyboard</span></span>
+            <span id="dbg-pad">Gamepad: none</span>
           </div>
           <div class="row">
-            <label for="dbg-dz">Deadzone radiale: <b id="dbg-dz-val">0.15</b></label>
+            <label for="dbg-dz">Radial deadzone: <b id="dbg-dz-val">0.15</b></label>
             <input id="dbg-dz" type="range" min="0" max="0.40" step="0.01" value="0.15" />
           </div>
           <div class="stick-box">
@@ -137,7 +137,7 @@ export class InputDebugView {
     this.deviceBadge.textContent = state.lastActiveDevice;
     this.padLabel.textContent = state.activeGamepad
       ? `Gamepad #${state.activeGamepad.index}: ${state.activeGamepad.id.slice(0, 28)}`
-      : `Gamepad: nessuno (${state.connectedGamepads})`;
+      : `Gamepad: none (${state.connectedGamepads})`;
     this.pointerLabel.textContent = `Pointer: (${state.pointer.x.toFixed(1)}, ${state.pointer.y.toFixed(1)}) ${state.pointer.isDown ? 'DOWN' : ''}`;
 
     for (const axis of ['moveX', 'moveY', 'throttle'] as const) {

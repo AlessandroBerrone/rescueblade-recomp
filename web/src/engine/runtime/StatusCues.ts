@@ -10,7 +10,7 @@ import { HURT_LIMIT } from './CableGuyCare.ts';
  * - damage taken flashes the screen edges red, stronger for bigger hits;
  * - the cable guy's time in the sea (his sharkCounter: at 150 the shark, or the ice,
  *   gets him the next time he leaves the water) shows as an air bar over his head,
- *   also while he gets his breath back ("Cable Guy: Realistico", CableGuyCare.ts);
+ *   also while he gets his breath back ("Cable Guy: Realistic", CableGuyCare.ts);
  * - with that option, his knocks on the ground show as a "HURT" bar above it;
  * - refuelling on the helipad shows "FUEL nn%" under the helicopter.
  */

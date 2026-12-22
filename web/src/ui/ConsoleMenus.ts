@@ -8,7 +8,7 @@ import { isLevelOpen, tryStartLevel } from '../games/shared/coreBehaviors.ts';
 import { isMenuCopter } from './MenuRemaster.ts';
 
 /**
- * Console-style start screen, level menu and mission briefing (Grafica HD; the "B" mockup
+ * Console-style start screen, level menu and mission briefing (HD graphics; the "B" mockup
  * Alessandro picked in Dec 2026).
  *
  * The game's own frames keep running underneath (scores, lock tier, sounds, R+I+X), but
@@ -60,11 +60,11 @@ interface SpecialPiece {
 
 const LEVEL_COUNT: Record<GameId, number> = { rescueblade: 9, bermuda: 4 };
 /** What a locked level asks for (lock tier 1 opens 4-6, tier 2 opens 7-9). */
-const UNLOCK_HINT = (lv: number) => (lv <= 6 ? 'Completa Training' : 'Completa Coastal');
+const UNLOCK_HINT = (lv: number) => (lv <= 6 ? 'Complete Training' : 'Complete Coastal');
 
 const GAME_INFO: Record<GameId, { first: string; second: string; kicker: string; unit: string }> = {
-  rescueblade: { first: 'RESCUE', second: 'BLADE', kicker: '9 MISSIONI', unit: 'completate' },
-  bermuda: { first: 'BERMUDA', second: 'TRIANGLE', kicker: 'RESCUEBLADE · 4 GIORNI', unit: 'completati' },
+  rescueblade: { first: 'RESCUE', second: 'BLADE', kicker: '9 MISSIONS', unit: 'completed' },
+  bermuda: { first: 'BERMUDA', second: 'TRIANGLE', kicker: 'RESCUEBLADE · 4 DAYS', unit: 'completed' },
 };
 
 export type MenuChoice = { kind: 'back' } | { kind: 'none' };
@@ -213,14 +213,14 @@ export class ConsoleMenus {
     const device = state.lastActiveDevice;
     const key = `title|${W}|${selected}|${ri.total}|${ri.done}|${bi.total}|${bi.done}|${device}|${this.imagesVersion}`;
     this.paint(key, W, (g) => {
-      this.topBar(g, W, e, 'RESCUE', 'BLADE', ' RECOMP', 'SCEGLI IL GIOCO');
+      this.topBar(g, W, e, 'RESCUE', 'BLADE', ' RECOMP', 'CHOOSE A GAME');
       for (const game of ['rescueblade', 'bermuda'] as const) {
         const r = { ...cards[game], x: cards[game].x + e };
         const sel = game === selected;
         const i = game === 'rescueblade' ? ri : bi;
-        this.gameCard(g, r, game, sel, `Punteggio totale ${pad7(i.total)} · ${i.done}/${LEVEL_COUNT[game]} ${GAME_INFO[game].unit}`);
+        this.gameCard(g, r, game, sel, `Total score ${pad7(i.total)} · ${i.done}/${LEVEL_COUNT[game]} ${GAME_INFO[game].unit}`);
       }
-      this.bottomBar(g, W, e, device, [['A', 'Gioca']], null);
+      this.bottomBar(g, W, e, device, [['A', 'Play']], null);
     });
     return [this.layer()];
   }
@@ -357,7 +357,7 @@ export class ConsoleMenus {
 
     this.paint(key, W, (c) => {
       const info = GAME_INFO[game];
-      this.topBar(c, W, e, info.first, info.second, '', '› SCEGLI LO SCENARIO');
+      this.topBar(c, W, e, info.first, info.second, '', '› CHOOSE A SCENARIO');
       tabRects.forEach((r, i) => {
         const on = i === this.tab;
         const focused = this.menuFocus.kind === 'tab' && this.menuFocus.i === i;
@@ -378,8 +378,8 @@ export class ConsoleMenus {
       c.fill();
       text(c, 'GAME TOTAL', gridX + e + 10, totalY, 10.5, PALE, 700);
       text(c, pad7(total), gridX + e + 18 + textWidth('GAME TOTAL', 10.5, 700), totalY + 0.5, 13, '#fff', 700);
-      this.backPill(c, { ...backR, x: backR.x + e }, '‹ CAMBIA GIOCO', this.menuFocus.kind === 'back');
-      this.bottomBar(c, W, e, device, [['A', 'Briefing'], ['B', 'Cambia gioco']], backR);
+      this.backPill(c, { ...backR, x: backR.x + e }, '‹ CHANGE GAME', this.menuFocus.kind === 'back');
+      this.bottomBar(c, W, e, device, [['A', 'Briefing'], ['B', 'Change game']], backR);
     });
 
     // The game's own copter (cut out by MenuRemaster) stays behind; its text and padlocks go.
@@ -521,7 +521,7 @@ export class ConsoleMenus {
       // Preview of the level with its record and the helicopter flown.
       const V = { ...preview, x: preview.x + e };
       this.picture(c, V, this.images.get(`${game}-${lv}`), 8, false);
-      chip(c, V.x + 7, V.y + 7, 'ANTEPRIMA');
+      chip(c, V.x + 7, V.y + 7, 'PREVIEW');
       const statY = V.y + V.h - 22;
       c.fillStyle = 'rgba(3, 14, 34, 0.78)';
       roundRect(c, V.x + 6, statY, V.w - 12, 16, 4);
@@ -532,7 +532,7 @@ export class ConsoleMenus {
       // Box for the briefing's pictures (drawn by the renderer on top).
       const B = { ...pieces, x: pieces.x + e };
       glass(c, B, 8);
-      text(c, 'IN QUESTA MISSIONE', B.x + 10, B.y + 13, 9, PALE, 700, 'left', 1.2);
+      text(c, 'IN THIS MISSION', B.x + 10, B.y + 13, 9, PALE, 700, 'left', 1.2);
       // TAKE OFF.
       const G = { ...go, x: go.x + e };
       const lit = this.briefFocus.kind === 'takeoff';
@@ -563,8 +563,8 @@ export class ConsoleMenus {
         text(c, glyph, gx + 8, G.y + G.h / 2 + 4, 10, '#e2540a', 700, 'center');
       }
       text(c, label, gx + (glyph ? 22 : 0), G.y + G.h / 2 + 7, 20, '#fff', 700, 'left', 1);
-      this.backPill(c, { ...backR, x: backR.x + e }, '‹ INDIETRO', this.briefFocus.kind === 'back');
-      this.bottomBar(c, W, e, device, [['A', 'Decolla'], ['B', 'Indietro']], backR);
+      this.backPill(c, { ...backR, x: backR.x + e }, '‹ BACK', this.briefFocus.kind === 'back');
+      this.bottomBar(c, W, e, device, [['A', 'Take off'], ['B', 'Back']], backR);
     });
 
     const out: RenderSprite[] = [this.layer()];
@@ -658,7 +658,7 @@ export class ConsoleMenus {
       x -= lw;
       text(g, label, x, STAGE_H - 9.5, 11, '#d6e6f8', 400);
       x -= 6;
-      const glyph = device === 'gamepad' ? btn : btn === 'A' ? 'INVIO' : 'ESC';
+      const glyph = device === 'gamepad' ? btn : btn === 'A' ? 'ENTER' : 'ESC';
       x = keyGlyph(g, glyph, x, STAGE_H - 13.5, device === 'gamepad' ? (btn === 'A' ? '#7ee07e' : '#ff7b6b') : null);
       x -= 14;
     }

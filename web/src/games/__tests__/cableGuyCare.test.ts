@@ -30,10 +30,10 @@ function fly(level: number, plan: (t: number, gx: number, copterV: number) => Ke
 
 const hover = (want: number, v: number): Keys => ({ U: v > want + 2, D: v < want - 2 });
 
-describe('Cable Guy: Realistico', () => {
+describe('Cable Guy: Realistic', () => {
   afterEach(() => setGuyCare(true));
 
-  it('gets his air back once out of the sea, and not in "Originale"', () => {
+  it('gets his air back once out of the sea, and not in "Original"', () => {
     for (const care of [true, false]) {
       setGuyCare(care);
       let peak = 0;
@@ -63,7 +63,7 @@ describe('Cable Guy: Realistico', () => {
     expect(Number(soft.guy.vars.hurt)).toBeLessThan(60);
   });
 
-  it('takes no hurt in "Originale"', () => {
+  it('takes no hurt in "Original"', () => {
     setGuyCare(false);
     const { g, guy } = fly(2, (t, gx, v) => ({ S: t === 5, ...hover(t < 60 ? 150 : 205, v), R: t > 120 && -gx < 6 }), 400);
     expect(g.gGuyDoom).toBeNull();

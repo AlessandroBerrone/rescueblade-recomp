@@ -1,4 +1,4 @@
-"""Renders the HD frames of the mission vehicles of both games, for the "Grafica: HD" set:
+"""Renders the HD frames of the mission vehicles of both games, for the "Graphics: HD" set:
 cargo ship and spray, liner, catamaran, DECON 01 and its hatch, nuclear submarine and
 warhead, life raft and lifeboat, yellow and black helicopters, weather balloon, the UFOs with
 their seat, dome and gun, the player's submarine and the Avenger wrecks.
