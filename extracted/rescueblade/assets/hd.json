@@ -887,8 +887,9 @@
   "scale": 6
  },
  "bitmaps/3_149__SECRET_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_149__SECRET_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_150__unnamed.png": {
   "alpha": true,
