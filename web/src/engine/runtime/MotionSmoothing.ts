@@ -29,6 +29,8 @@ export interface SpritePose {
   readonly height: number;
   readonly rotation: number;
   readonly quad: Quad2D | null;
+  /** The player helicopter's fractional heading (see CopterTurn.ts). */
+  readonly heading?: number;
 }
 
 export function capturePose(sp: SpriteInstance): SpritePose {
@@ -43,7 +45,12 @@ export function capturePose(sp: SpriteInstance): SpritePose {
     quad: sp.quad
       ? (sp.quad.map((p) => ({ x: p.x, y: p.y })) as unknown as Quad2D)
       : null,
+    heading: headingOf(sp),
   };
+}
+
+export function headingOf(sp: SpriteInstance): number | undefined {
+  return typeof sp.vars.heading === 'number' ? sp.vars.heading : undefined;
 }
 
 export interface BlendedPose {
@@ -53,6 +60,7 @@ export interface BlendedPose {
   height: number;
   rotation: number;
   quad: Quad2D | null;
+  heading?: number;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -85,6 +93,7 @@ export function blendPose(prev: SpritePose, sp: SpriteInstance, t: number): Blen
   turn -= Math.round(turn / 360) * 360;
   const rotation = Math.abs(turn) > MAX_TURN ? sp.rotation : prev.rotation + turn * t;
 
+  const heading = headingOf(sp);
   // A new member (animation frame) brings its own size: only the position is blended.
   const sameMember = prev.member === sp.member;
   return {
@@ -94,6 +103,7 @@ export function blendPose(prev: SpritePose, sp: SpriteInstance, t: number): Blen
     height: sameMember ? lerp(prev.height, sp.height, t) : sp.height,
     rotation,
     quad,
+    heading: heading !== undefined && prev.heading !== undefined ? lerp(prev.heading, heading, t) : heading,
   };
 }
 

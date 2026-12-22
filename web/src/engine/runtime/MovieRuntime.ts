@@ -18,7 +18,8 @@ import { angleGrind, createInitialGlobals, directorRandom } from './MovieGlobals
 import { earnedLockOut } from './LevelUnlock.ts';
 import { FeedbackFx, type FeedbackKind, type FxTextureSource } from './FeedbackFx.ts';
 import { snapshot, StatusCues, type StatusTextureSource } from './StatusCues.ts';
-import { blendPose, capturePose, type SpritePose } from './MotionSmoothing.ts';
+import { turnFrame } from './CopterTurn.ts';
+import { blendPose, capturePose, headingOf, type SpritePose } from './MotionSmoothing.ts';
 import { tilesNeeded, wideMargin } from './WideView.ts';
 import {
   applyProgress,
@@ -666,6 +667,15 @@ export class MovieRuntime implements MovieRuntimeContext {
       const mem = this.bundle.membersByKey.get(key);
       let tex = this.bundle.texturesByKey.get(key) ?? null;
       let maskTex: TextureEntry | null = null;
+
+      const heading = this.smoothMotion ? (pose?.heading ?? headingOf(sp)) : undefined;
+      if (heading !== undefined) {
+        const turn = turnFrame(heading, sp.member);
+        tex =
+          (turn.key ? this.bundle.copterTurn?.get(turn.key) : undefined) ??
+          this.bundle.texturesByKey.get(memberKey(sp.castLib, turn.member)) ??
+          tex;
+      }
 
       // Gfx member 68 is a 1x1 pixel that the terrain scripts use as "no scenery here".
       // The scenery sprites keep their 128x100 score rect, so it was stretched into a

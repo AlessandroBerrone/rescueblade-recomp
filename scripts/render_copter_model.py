@@ -20,9 +20,15 @@ they go to extracted/<game>/assets/bitmaps_hd/skins/NAME/ with entries in skins.
 model (for example the AW139 built by scripts/build_aw139_model.py) brings its own painted
 materials and an empty named "rotor" holding the main blades, so the HH-65 clean-up is skipped.
 
+With --turn the script renders the headings in between instead (every 2.25 degrees, both rotor
+poses, 120 frames), which the game shows while the helicopter turns with "Motion: Smooth"
+(web/src/engine/runtime/CopterTurn.ts). They go to
+extracted/rescueblade/assets/bitmaps_hd/turn/<hh65 or skin>/, one copy for both games, named
+a (first rotor pose) or b (second), then the heading in 2.25-degree steps from nose-left.
+
 Needs: pip install bpy pillow
 Run from the repository root:  python scripts/render_copter_model.py path/to/hh65.blend [--preview DIR]
-                               python scripts/render_copter_model.py aw139.blend --skin aw139
+                               python scripts/render_copter_model.py aw139.blend --skin aw139 [--turn]
 """
 
 from __future__ import annotations
@@ -44,6 +50,7 @@ FRAME_W, FRAME_H = 128, 32
 REG = (64, 16)
 HEADINGS = 21
 STEP_DEG = 9.0
+TURN_STEPS = 4  # in-between headings split each step in this many (CopterTurn.ts)
 CAM_ELEVATION_DEG = 8.0
 SAMPLES = 64
 # Tone: the photo texture is a cooler, paler red than the game's saturated art.
@@ -137,7 +144,10 @@ def main() -> None:
     ap.add_argument("--frames", nargs="*", type=int, help="only these members (1-42)")
     ap.add_argument("--tone", help="try a tone: sat,value,sky,sun[,look]")
     ap.add_argument("--skin", help="write the frames as this alternative helicopter (see skins.json)")
+    ap.add_argument("--turn", action="store_true", help="render the in-between headings instead")
+    ap.add_argument("--part", default="1/1", help="only every Nth frame from the Kth, as K/N, to share the work between processes")
     args = ap.parse_args(argv)
+    part, parts = map(int, args.part.split("/"))
     if args.tone:
         global TEX_SAT, TEX_VALUE, SKY_STRENGTH, SUN_ENERGY, LOOK
         t = args.tone.split(",")
@@ -223,11 +233,20 @@ def main() -> None:
     tail_base = tail.matrix_basis.copy() if tail is not None else None
     tail_blades = int(tail.get("blades", 4)) if tail is not None else 4
 
-    members = args.frames or list(range(1, 2 * HEADINGS + 1))
+    # (file name, heading in 9-degree steps, rotor pose)
+    jobs = []
+    if args.turn:
+        for pose in range(2):
+            for step in range((HEADINGS - 1) * TURN_STEPS):
+                if step % TURN_STEPS:
+                    jobs.append((f"{'ab'[pose]}{step:02d}", step / TURN_STEPS, pose))
+    else:
+        bitmaps = ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps"
+        for member in args.frames or range(1, 2 * HEADINGS + 1):
+            name = next(bitmaps.glob(f"3_{member:03d}__*.png")).stem
+            jobs.append((name, (member - 1) % HEADINGS, (member - 1) // HEADINGS))
     outs = []
-    for member in members:
-        heading = (member - 1) % HEADINGS
-        pose = (member - 1) // HEADINGS
+    for name, heading, pose in jobs[part - 1::parts]:
         # Turn the camera around the model: member 1 sees the left side with the nose to the
         # left of the screen, member 11 looks at the nose, member 21 sees the right side.
         az = math.radians(-heading * STEP_DEG)
@@ -238,8 +257,7 @@ def main() -> None:
         if tail is not None:
             # half a blade spacing on the second pose, so the tail rotor turns as well
             tail.matrix_basis = tail_base @ mathutils.Matrix.Rotation(pose * math.pi / tail_blades, 4, "Z")
-        name = next((ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps").glob(f"3_{member:03d}__*.png")).stem
-        out = Path(args.preview) / f"{name}.png" if args.preview else Path("/tmp") / f"copter_{name}.png"
+        out = Path(args.preview) / f"{name}.png" if args.preview else Path("/tmp") / f"copter_{args.skin or 'hh65'}_{name}.png"
         sc.render.filepath = str(out)
         bpy.ops.render.render(write_still=True)
         outs.append((name, out))
@@ -247,6 +265,13 @@ def main() -> None:
         return
 
     from PIL import Image
+    if args.turn:
+        folder = ROOT / "extracted" / GAMES[0] / "assets" / "bitmaps_hd" / "turn" / (args.skin or "hh65")
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, out in outs:
+            Image.open(out).save(folder / f"{name}.webp", "WEBP", quality=92, method=6, alpha_quality=100)
+        print(f"{len(outs)} in-between frames in {folder.relative_to(ROOT)}")
+        return
     for game in GAMES:
         assets = ROOT / "extracted" / game / "assets"
         index_file = assets / ("skins.json" if args.skin else "hd.json")
