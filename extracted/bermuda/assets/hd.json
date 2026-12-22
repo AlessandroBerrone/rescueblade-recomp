@@ -592,8 +592,9 @@
   "scale": 4
  },
  "bitmaps/3_043__Ship_Wreck_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_043__Ship_Wreck_1.webp",
-  "scale": 2
+  "scale": 4
  },
  "bitmaps/3_044__BLUESK_1.png": {
   "file": "bitmaps_hd/3_044__BLUESK_1.webp",
@@ -793,8 +794,9 @@
   "scale": 4
  },
  "bitmaps/3_115__CRUMPU_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_115__CRUMPU_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_116__LIGHTN_1.png": {
   "file": "bitmaps_hd/3_116__LIGHTN_1.webp",
@@ -889,8 +891,9 @@
   "scale": 2
  },
  "bitmaps/3_170__UFO_GR_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_170__UFO_GR_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_171__UFO_GR_1.png": {
   "alpha": true,
@@ -898,12 +901,14 @@
   "scale": 8
  },
  "bitmaps/3_172__UFO_GR_3.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_172__UFO_GR_3.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_173__UFO_GR_4.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_173__UFO_GR_4.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_174__UFO_BE_1.png": {
   "file": "bitmaps_hd/3_174__UFO_BE_1.webp",
@@ -957,12 +962,14 @@
   "scale": 8
  },
  "bitmaps/3_186__UF6DAF_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_186__UF6DAF_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_187__UFO_MO_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_187__UFO_MO_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_188__unnamed.png": {
   "alpha": true,
@@ -1036,22 +1043,26 @@
   "scale": 2
  },
  "bitmaps/3_205__CATAMA_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_205__CATAMA_1.webp",
   "scale": 4
  },
  "bitmaps/3_206__LINER__1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_206__LINER__1.webp",
-  "scale": 2
+  "scale": 4
  },
  "bitmaps/3_207__unnamed.png": {
   "file": "bitmaps_hd/3_207__unnamed.webp",
   "scale": 4
  },
  "bitmaps/3_208__UFO_GU_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_208__UFO_GU_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_209__SU9A55_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_209__SU9A55_1.webp",
   "scale": 4
  },
@@ -1576,104 +1587,129 @@
   "scale": 16
  },
  "bitmaps/3_343__TBM_AV_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_343__TBM_AV_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_344__TBM_AV_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_344__TBM_AV_2.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_345__TBM_AV_3.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_345__TBM_AV_3.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_346__TBM_AV_4.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_346__TBM_AV_4.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_347__TBC82A_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_347__TBC82A_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_348__SUBMAR_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_348__SUBMAR_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_349__SUBMAR_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_349__SUBMAR_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_350__SUBMAR_3.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_350__SUBMAR_3.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_351__SUBMAR_4.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_351__SUBMAR_4.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_352__SU7CBE_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_352__SU7CBE_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_353__SU70CE_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_353__SU70CE_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_354__SU74CE_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_354__SU74CE_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_355__SU78CE_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_355__SU78CE_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_356__SU7CCE_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_356__SU7CCE_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_357__SU88AC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_357__SU88AC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_358__SU8CAC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_358__SU8CAC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_359__SU80BC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_359__SU80BC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_360__SU84BC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_360__SU84BC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_361__SU88BC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_361__SU88BC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_362__SU8CBC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_362__SU8CBC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_363__SU80CC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_363__SU80CC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_364__SU84CC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_364__SU84CC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_365__SU88CC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_365__SU88CC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_366__SU8CCC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_366__SU8CCC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_367__SU88AA_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_367__SU88AA_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_368__unnamed.png": {
   "alpha": true,
