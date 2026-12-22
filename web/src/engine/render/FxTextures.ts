@@ -1,6 +1,7 @@
 import type { FxTextureSource } from '../runtime/FeedbackFx.ts';
 import type { StatusTextureSource } from '../runtime/StatusCues.ts';
 import { AGENCY_SUBSTITUTE } from './textFonts.ts';
+import type { LookTextures } from './LevelLook.ts';
 import type { TextureEntry } from './types.ts';
 import type { WebGL2StageRenderer } from './WebGL2StageRenderer.ts';
 
@@ -8,7 +9,7 @@ import type { WebGL2StageRenderer } from './WebGL2StageRenderer.ts';
 const SCALE = 4;
 
 /** The textures of the gameplay cues (FeedbackFx), drawn once on canvases. */
-export class FxTextures implements FxTextureSource, StatusTextureSource {
+export class FxTextures implements FxTextureSource, StatusTextureSource, LookTextures {
   private rippleTex: TextureEntry | null = null;
   private wavesTex: TextureEntry | null = null;
   private readonly pointsTex = new Map<number, TextureEntry>();
@@ -185,6 +186,60 @@ export class FxTextures implements FxTextureSource, StatusTextureSource {
         grad.addColorStop(1, 'rgba(220, 235, 255, 0)');
         g.fillStyle = grad;
         g.fillRect(0, 0, 8, 8);
+      }),
+    );
+  }
+
+  /** Soft dark ellipse where something meets the ground; `half`: only its lower half. */
+  public contactShade(half: boolean): TextureEntry {
+    return this.cached(`contact:${half}`, () =>
+      this.draw(64, half ? 8 : 16, (g) => {
+        g.translate(32, half ? 0 : 8);
+        g.scale(1, 0.25);
+        const grad = g.createRadialGradient(0, 0, 0, 0, 0, 32);
+        grad.addColorStop(0, 'rgba(12, 10, 16, 1)');
+        grad.addColorStop(0.6, 'rgba(12, 10, 16, 0.7)');
+        grad.addColorStop(1, 'rgba(12, 10, 16, 0)');
+        g.fillStyle = grad;
+        g.fillRect(-32, -32, 64, 64);
+      }),
+    );
+  }
+
+  /** Broken white water along a hull; the variants are crossfaded so it churns. */
+  public foam(variant: number): TextureEntry {
+    return this.cached(`foam:${variant}`, () =>
+      this.draw(128, 12, (g) => {
+        let a = 101 + variant * 977;
+        const rnd = () => {
+          a = (a * 16807) % 2147483647;
+          return a / 2147483647;
+        };
+        for (let i = 0; i < 260; i++) {
+          const u = rnd() * 2 - 1;
+          const x = 64 + u * 60;
+          const r = 0.5 + rnd() * rnd() * 2.6;
+          // Thick along the hull, only flecks further out and at the ends.
+          const y = 5 + (rnd() + rnd() - 1) * 4.6 * (1 - 0.5 * u * u);
+          g.fillStyle = `rgba(240, 250, 252, ${(0.25 + 0.5 * rnd()) * (1 - u ** 6)})`;
+          g.beginPath();
+          g.ellipse(x, y, r * 2.4, r * 0.55, (rnd() - 0.5) * 0.3, 0, Math.PI * 2);
+          g.fill();
+        }
+      }),
+    );
+  }
+
+  /** Air on the horizon: a band of colour that fades up into the sky and down into the ground. */
+  public haze(color: string): TextureEntry {
+    return this.cached(`haze:${color}`, () =>
+      this.draw(8, 80, (g) => {
+        const grad = g.createLinearGradient(0, 0, 0, 80);
+        for (const [o, alpha] of [[0, 0], [0.2, 0.12], [0.38, 0.5], [0.5, 1], [0.6, 0.5], [0.75, 0.12], [1, 0]] as const) {
+          grad.addColorStop(o, `${color}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`);
+        }
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 8, 80);
       }),
     );
   }

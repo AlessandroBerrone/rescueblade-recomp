@@ -12,7 +12,9 @@ import {
 import { SoundEngine } from './engine/audio/SoundEngine.ts';
 import { TextTextureCache } from './engine/render/TextTextureCache.ts';
 import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
-import type { RenderSprite, TextureEntry } from './engine/render/types.ts';
+import type { LevelLook, RenderSprite, TextureEntry } from './engine/render/types.ts';
+import { applyLevelLook, levelSkyName, skyOf } from './engine/render/LevelLook.ts';
+import { LevelSky } from './engine/render/LevelSky.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
 import { setCopterShadowScale } from './games/shared/copterShadow.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
@@ -46,6 +48,8 @@ import {
   MAX_DEADZONE,
   readDeadzone,
   readHdHud,
+  readLevelFx,
+  writeLevelFx,
   readProControls,
   readSetupDone,
   readSoundOn,
@@ -89,6 +93,8 @@ export class GameShell {
   private hdGraphics = readGraphicsPref();
   private screenMode = readScreenMode(wantsTouchControls());
   private smoothMotion = readSmoothPref();
+  private levelFx = readLevelFx();
+  private levelSky: LevelSky | null = null;
   /** In-between headings of each helicopter flown so far (see CopterTurn.ts). */
   private readonly copterTurns = new Map<CopterId, Map<string, TextureEntry>>();
   private readonly turnsRequested = new Set<CopterId>();
@@ -368,6 +374,18 @@ export class GameShell {
         this.applyHudMode();
       },
     };
+    const levelFx = {
+      kind: 'choice' as const,
+      id: 'levelfx',
+      label: 'LEVEL EFFECTS',
+      help: 'Light and glow, moving skies, shadows and foam in the levels, with HD graphics. Off is lighter on slow phones.',
+      options: [{ value: 'full', label: 'FULL' }, { value: 'off', label: 'OFF' }],
+      get: () => (this.levelFx ? 'full' : 'off'),
+      set: (v: string) => {
+        this.levelFx = v === 'full';
+        writeLevelFx(this.levelFx);
+      },
+    };
     const motion = {
       kind: 'choice' as const,
       id: 'motion',
@@ -513,7 +531,7 @@ export class GameShell {
     return {
       pages: [
         { title: 'GAMEPLAY', items: [copter, pickup, guy, levels] },
-        { title: 'GRAPHICS', items: [graphics, hud, motion, screenMode, fullscreen] },
+        { title: 'GRAPHICS', items: [graphics, levelFx, hud, motion, screenMode, fullscreen] },
         { title: 'AUDIO', items: [sound, volume, musicVolume, levelMusic] },
         { title: 'CONTROLS', items: [flight, deadzone, touchLayout], notes: keys },
         { title: 'SAVES', items: [exportSaves, importSaves, setupAgain] },
@@ -737,6 +755,26 @@ export class GameShell {
     // Not every briefing shows the helicopter (Bermuda's day 4 has a submarine and SUBMERGE).
     const briefing = isLevelSection(section) && rt.getActiveSprites().some((s) => s.behaviors.some((b) => b.name === 'TakeOffButton'));
     return briefing ? 'briefing' : null;
+  }
+
+  /** Light, glow, moving sky, shadows and foam of the level in flight (HD graphics, LEVEL EFFECTS on). */
+  private levelLook(sprites: RenderSprite[], cues: RenderSprite[], tex: FxTextures): { sprites: RenderSprite[]; look?: LevelLook } {
+    const rt = this.runtime!;
+    const plain = { sprites: [...sprites, ...cues] };
+    if (!this.hdGraphics || !this.levelFx) return plain;
+    this.levelSky ??= new LevelSky(this.renderer, import.meta.env.BASE_URL);
+    if (!rt.flyingCopter()) {
+      // The briefing: time to load the sky of the level it leads to.
+      const next = levelSkyName(rt.bundle.gameId, sectionLabel(rt.bundle.manifest.frameLabels, rt.currentFrame));
+      if (next) this.levelSky.prepare(next);
+      return plain;
+    }
+    const sky = skyOf(rt.bundle.gameId, sprites);
+    if (!sky) return plain;
+    const { world, ticks } = rt.worldScroll();
+    const lit = applyLevelLook(rt.bundle.gameId, sprites, cues, tex, ticks);
+    if (!lit) return plain;
+    return { sprites: this.levelSky.replace(sky, lit.sprites, (sp) => skyOf(rt.bundle.gameId, [sp]) !== null, world, ticks), look: lit.look };
   }
 
   private copterLabel(): string {
@@ -1017,7 +1055,8 @@ export class GameShell {
       this.runtime.textRunRecolor = remaster ? remapRunColors : null;
       let sprites = this.runtime.toRenderSprites();
       this.fxTextures ??= new FxTextures(this.renderer);
-      sprites.push(...this.runtime.cueSprites(this.fxTextures));
+      const looked = this.levelLook(sprites, this.runtime.cueSprites(this.fxTextures), this.fxTextures);
+      sprites = looked.sprites;
       const nowScreen = consoleScreen ? this.consoleScreen(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) : null;
       if (nowScreen) {
         const mr = this.menuRemaster();
@@ -1049,7 +1088,7 @@ export class GameShell {
       }
       this.wasPaused = nowPaused;
       sprites.push(...this.settingsSprites(shown));
-      this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, sprites);
+      this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, sprites, looked.look);
       const lbl = this.runtime.bundle.manifest.frameLabels.find((l) => l.frame === this.runtime!.currentFrame)?.label;
       this.frameEl.textContent = lbl ? `F${this.runtime.currentFrame} (${lbl})` : `F${this.runtime.currentFrame}`;
     } else {

@@ -63,4 +63,34 @@ export interface RenderSprite {
   readonly visible?: boolean;
   /** Heads-up display: kept in its own proportions, pinned to its screen edge, when the picture is widened. */
   readonly hud?: boolean;
+  /** Cast member drawn ("3:44"), for the level's look; unset on sprites the shell adds. */
+  readonly member?: string;
+  /** The member is a text. */
+  readonly text?: boolean;
+  // The rest is set by LevelLook / LevelSky and only read when a look is drawn.
+  /** How much of the level's ambient colour it takes, 0..1 (lights reach it fully); unset = not lit. */
+  readonly lit?: number;
+  /** Share of the level's lights that shows on it, for the clouds: no ambient colour. */
+  readonly skyLit?: number;
+  /** How strongly its bright parts glow, 0..1. */
+  readonly glow?: number;
+  /** Fire: black is transparent, and its colours cover what is behind. */
+  readonly fire?: boolean;
+  /** Spans the whole view: stage x of the picture's left end, and its width in stage px. */
+  readonly panorama?: { readonly offset: number; readonly period: number };
+}
+
+export interface LevelLight {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly color: readonly [number, number, number];
+}
+
+/** Light of a whole level, see LevelLook.ts. */
+export interface LevelLook {
+  readonly tint: readonly [number, number, number];
+  readonly lights: readonly LevelLight[];
+  /** Strength of the glow around bright things. */
+  readonly bloom: number;
 }

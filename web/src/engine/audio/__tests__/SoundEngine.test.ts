@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import cleanSounds from '../cleanSounds.json';
 import { leadingSilenceSec, SoundEngine, type AudioContextLike } from '../SoundEngine.ts';
 
 function makeMockAudioContext() {
@@ -256,5 +258,57 @@ describe('SoundEngine in the background', () => {
     snd.setBackground(false);
     await Promise.resolve();
     expect(calls).toEqual(['suspend', 'resume']);
+  });
+});
+
+describe('restored game sounds', () => {
+  const manifest = {
+    members: [
+      { type: 6, member: 8, name: 'getPOints', file: 'sounds/5_008__getPOints.wav', sound: { loop: false } },
+      { type: 6, member: 7, name: 'copterengine', file: 'sounds/5_007__copterengine.wav', sound: { loop: true } },
+    ],
+  } as never;
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubFetch(missing: (url: string) => boolean): string[] {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      return { ok: !missing(url), status: missing(url) ? 404 : 200, arrayBuffer: async () => new ArrayBuffer(0) };
+    });
+    return urls;
+  }
+
+  it('loads the restored file, and the original where there is none', async () => {
+    const urls = stubFetch(() => false);
+    await new SoundEngine(() => makeMockAudioContext().ctx).loadGameSounds('rescueblade', manifest);
+    expect(urls.sort()).toEqual([
+      '/assets/rescueblade/sounds/5_007__copterengine.wav',
+      `/audio/clean/${cleanSounds.rescueblade['8']}`,
+    ]);
+  });
+
+  it('falls back to the original when the restored file does not load', async () => {
+    const urls = stubFetch((u) => u.includes('/clean/'));
+    const mock = makeMockAudioContext();
+    const snd = new SoundEngine(() => mock.ctx);
+    await snd.loadGameSounds('bermuda', manifest);
+    expect(urls).toContain('/assets/bermuda/sounds/5_008__getPOints.wav');
+    snd.puppetSound(3, 8);
+    expect(mock.started).toHaveLength(1);
+  });
+
+  it('has a file for every sound of both games except the replaced engine loop', () => {
+    for (const game of ['rescueblade', 'bermuda'] as const) {
+      const root = new URL('../../../../../', import.meta.url);
+      const m = JSON.parse(fs.readFileSync(new URL(`extracted/${game}/assets/manifest.json`, root), 'utf8'));
+      const members = m.members.filter((e: { type: number; file?: string }) => e.type === 6 && e.file);
+      const files: Record<string, string> = cleanSounds[game];
+      for (const { member } of members) {
+        if (member === 7) continue;
+        expect(fs.existsSync(new URL(`web/public/audio/clean/${files[member]}`, root)), `${game} ${member}`).toBe(true);
+      }
+    }
   });
 });

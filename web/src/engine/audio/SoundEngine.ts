@@ -1,4 +1,5 @@
 import type { GameId, GameManifest } from '../assets/AssetLoader.ts';
+import cleanSounds from './cleanSounds.json';
 
 export interface SoundAsset {
   readonly member: number;
@@ -40,6 +41,9 @@ interface AmbientVoice {
   readonly panner: StereoPannerNode | null;
   touched: boolean;
 }
+
+/** Restored version of each game's sounds, by cast member (scripts/clean_sounds.py). */
+const CLEAN_SOUNDS: Record<GameId, Record<string, string>> = cleanSounds;
 
 /** How fast an ambient voice follows its volume and pan, and fades out when it is left. */
 const AMBIENT_SMOOTH_SEC = 0.06;
@@ -270,12 +274,7 @@ export class SoundEngine {
       if (m.type === 6 && m.file) {
         const loop = Boolean(m.sound?.loop);
         tasks.push(
-          fetch(`${base}/${m.file}`)
-            .then((r) => {
-              if (!r.ok) throw new Error(`HTTP ${r.status}`);
-              return r.arrayBuffer();
-            })
-            .then((ab) => ctx.decodeAudioData(ab))
+          this.fetchGameSound(ctx, gameId, m.member, `${base}/${m.file}`)
             .then((buf) => {
               this.registerBuffer(m.member, m.name, buf, loop);
             })
@@ -284,6 +283,29 @@ export class SoundEngine {
       }
     }
     await Promise.all(tasks);
+  }
+
+  /** The restored sound if there is one, else (or if it does not load) the extracted original. */
+  private async fetchGameSound(
+    ctx: AudioContextLike,
+    gameId: GameId,
+    member: number,
+    originalUrl: string
+  ): Promise<AudioBuffer> {
+    const load = async (url: string): Promise<AudioBuffer> => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return ctx.decodeAudioData(await r.arrayBuffer());
+    };
+    const clean = CLEAN_SOUNDS[gameId][member];
+    if (clean) {
+      try {
+        return await load(`${import.meta.env.BASE_URL}audio/clean/${clean}`);
+      } catch {
+        // fall through to the original
+      }
+    }
+    return load(originalUrl);
   }
 
   /**
