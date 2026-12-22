@@ -97,15 +97,20 @@ const EMITTERS: Record<string, Map<string, Emitter>> = {
   ]),
 };
 
-/** Members standing on the ground or floating: how wide they touch it, as a share of the bitmap. */
-const FOOT: Record<string, Record<string, number>> = {
+/**
+ * Members standing on the ground or floating: how wide they touch it, as a share of the bitmap,
+ * and how far from its middle, where part of the picture sticks out (the tool box's spanner).
+ */
+type Foot = number | readonly [width: number, offset: number];
+const TOOL_BOX: Foot = [0.72, -0.137];
+const FOOT: Record<string, Record<string, Foot>> = {
   rescueblade: {
     '3:71': 0.55, '3:139': 0.55, '3:69': 1, '3:70': 1, '3:148': 0.9, '3:153': 1, '3:156': 0.95, '3:161': 1, '3:188': 1, '3:154': 0.95, '3:155': 0.95,
-    '3:84': 0.95, '3:85': 1, '3:86': 1, '3:101': 0.95, '3:43': 0.86, '3:190': 0.95, '3:192': 0.95, '3:118': 0.95, '3:112': 0.95,
+    '3:84': 0.95, '3:85': 1, '3:86': TOOL_BOX, '3:101': 0.95, '3:43': 0.86, '3:190': 0.95, '3:192': 0.95, '3:118': 0.95, '3:112': 0.95,
     '3:199': 1, '3:200': 1,
   },
   bermuda: {
-    '3:71': 0.55, '3:139': 0.55, '3:69': 1, '3:70': 1, '3:84': 0.95, '3:85': 1, '3:86': 1, '3:101': 0.95,
+    '3:71': 0.55, '3:139': 0.55, '3:69': 1, '3:70': 1, '3:84': 0.95, '3:85': 1, '3:86': TOOL_BOX, '3:101': 0.95,
     '3:193': 0.95, '3:206': 0.98, '3:205': 0.8, '3:343': 0.5, '3:344': 0.5, '3:345': 0.5, '3:346': 0.5, '3:347': 0.5,
   },
 };
@@ -121,7 +126,6 @@ const NEAR_Z = 1000;
 /** Height of the near ground row's upper edge at x, and whether it is sea there. */
 export interface Ground {
   y: number;
-  slope: number;
   sea: boolean;
 }
 
@@ -130,9 +134,8 @@ export function groundAt(sprites: readonly RenderSprite[], x: number): Ground | 
     if (sp.locZ !== NEAR_Z || !sp.quad || !sp.member) continue;
     const [tl, tr] = sp.quad;
     if (x < tl.x || x >= tr.x || tr.x - tl.x < 1) continue;
-    const slope = (tr.y - tl.y) / (tr.x - tl.x);
     const [cast, member] = sp.member.split(':').map(Number);
-    return { y: tl.y + (x - tl.x) * slope, slope, sea: cast === 2 && (member <= 20 || (member >= 71 && member <= 88)) };
+    return { y: tl.y + ((x - tl.x) * (tr.y - tl.y)) / (tr.x - tl.x), sea: cast === 2 && (member <= 20 || (member >= 71 && member <= 88)) };
   }
   return null;
 }
@@ -143,13 +146,33 @@ export interface LookTextures {
   haze(color: string): TextureEntry;
 }
 
-/** A strip lying along the ground line, from `up` above it to `down` below. */
-function strip(x: number, w: number, g: Ground, up: number, down: number): Quad2D {
+/** A piece of a strip on the ground: where it goes and which part of the picture it shows. */
+interface StripPiece {
+  quad: Quad2D;
+  uSpan: readonly [number, number];
+}
+
+/**
+ * A strip of width w around x lying on the near ground, from `up` above its line to `down` below.
+ * It is cut where two tiles meet, so it follows the line exactly when the slope changes there:
+ * off by a fraction of a pixel, the bare ground shows as a pale hairline.
+ */
+export function groundStrip(sprites: readonly RenderSprite[], x: number, w: number, up: number, down: number): StripPiece[] {
   const l = x - w / 2;
-  const r = x + w / 2;
-  const yl = g.y - (g.slope * w) / 2;
-  const yr = g.y + (g.slope * w) / 2;
-  return [{ x: l, y: yl - up }, { x: r, y: yr - up }, { x: r, y: yr + down }, { x: l, y: yl + down }];
+  const pieces: StripPiece[] = [];
+  for (const sp of sprites) {
+    if (sp.locZ !== NEAR_Z || !sp.quad || !sp.member) continue;
+    const [tl, tr] = sp.quad;
+    const a = Math.max(l, tl.x);
+    const b = Math.min(l + w, tr.x);
+    if (b <= a) continue;
+    const at = (px: number): number => tl.y + ((px - tl.x) * (tr.y - tl.y)) / (tr.x - tl.x);
+    pieces.push({
+      quad: [{ x: a, y: at(a) - up }, { x: b, y: at(b) - up }, { x: b, y: at(b) + down }, { x: a, y: at(a) + down }],
+      uSpan: [(a - l) / w, (b - l) / w],
+    });
+  }
+  return pieces;
 }
 
 const FOAM_FRAMES = 4;
@@ -215,12 +238,13 @@ export function applyLevelLook(
     }
     out.push({ ...sp, lit: readable && !(foot && sp.width > 100) ? READABLE : 1 });
     if (foot && sp.texture && !sp.quad) {
-      const [cx] = centre(sp);
+      const [width, offset] = typeof foot === 'number' ? [foot, 0] : foot;
+      const cx = centre(sp)[0] + offset * sp.width * (sp.flipH ? -1 : 1);
       const g = cx > -260 && cx < 772 ? groundAt(sprites, cx) : null;
       const bottom = bottomOf(sp);
       const gap = g ? g.y - bottom : 99;
       if (g && gap < 8) {
-        const w = sp.width * foot;
+        const w = sp.width * width;
         const near = Math.min(1, (8 - Math.max(0, gap)) / 6);
         if (g.sea) {
           const h = Math.min(11, 5 + w * 0.03);
@@ -228,13 +252,14 @@ export function applyLevelLook(
           const frame = Math.floor(phase);
           const mix = phase - frame;
           for (const [f, a] of [[frame, 1 - mix], [frame + 1, mix]] as const) {
-            add({ texture: tex.foam(((f % FOAM_FRAMES) + FOAM_FRAMES) % FOAM_FRAMES), quad: strip(cx, w * 1.16, g, h * 0.55, h * 0.75), locZ: NEAR_Z + 1, blend: Math.round(82 * near * a), lit: 1 });
+            for (const p of groundStrip(sprites, cx, w * 1.16, h * 0.55, h * 0.75)) add({ ...p, texture: tex.foam(((f % FOAM_FRAMES) + FOAM_FRAMES) % FOAM_FRAMES), locZ: NEAR_Z + 1, blend: Math.round(82 * near * a), lit: 1 });
           }
         } else {
           const h = Math.min(12, 5 + w * 0.05);
           const blend = Math.round((sky === 'night' || sky === 'volcano' ? 70 : 60) * near);
-          add({ texture: tex.contactShade(false), quad: strip(cx + 3, w * 1.2, g, h, h), locZ: 49, blend });
-          add({ texture: tex.contactShade(true), quad: strip(cx + 3, w * 1.2, g, 0, h), locZ: NEAR_Z + 1, blend });
+          const x = cx + Math.min(3, w * 0.05);
+          for (const p of groundStrip(sprites, x, w * 1.2, h, h)) add({ ...p, texture: tex.contactShade(false), locZ: 49, blend });
+          for (const p of groundStrip(sprites, x, w * 1.2, 0, h)) add({ ...p, texture: tex.contactShade(true), locZ: NEAR_Z + 1, blend });
         }
       }
     }

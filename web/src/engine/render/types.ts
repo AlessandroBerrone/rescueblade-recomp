@@ -60,6 +60,8 @@ export interface RenderSprite {
    * fades it in over that strip, so the edge blends into what lies above it.
    */
   readonly featherTopPx?: number;
+  /** Shows only this part of the picture across the sprite's width (0..1 = all of it). */
+  readonly uSpan?: readonly [number, number];
   readonly visible?: boolean;
   /** Heads-up display: kept in its own proportions, pinned to its screen edge, when the picture is widened. */
   readonly hud?: boolean;
