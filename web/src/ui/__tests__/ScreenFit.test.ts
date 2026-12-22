@@ -19,7 +19,7 @@ describe('fitAspect', () => {
   });
 });
 
-describe('fitAspect in Pieno mode', () => {
+describe('fitAspect in Full mode', () => {
   it('fills a Pixel 9a held sideways (20:9)', () => {
     expect(fitAspect(2424, 1080, 'full')).toBeCloseTo(2424 / 1080);
   });
@@ -36,7 +36,7 @@ describe('fitAspect in Pieno mode', () => {
 });
 
 describe('nextScreenMode', () => {
-  it('cycles 16:9, Pieno, Originale', () => {
+  it('cycles 16:9, Full, Original', () => {
     expect(nextScreenMode('wide')).toBe('full');
     expect(nextScreenMode('full')).toBe('orig');
     expect(nextScreenMode('orig')).toBe('wide');
@@ -63,7 +63,7 @@ describe('contentRect', () => {
 });
 
 describe('readScreenMode', () => {
-  it('starts phones on Pieno and desktops on 16:9 when nothing is saved', async () => {
+  it('starts phones on Full and desktops on 16:9 when nothing is saved', async () => {
     const store = new Map<string, string>();
     (globalThis as { localStorage?: unknown }).localStorage = {
       getItem: (k: string) => store.get(k) ?? null,

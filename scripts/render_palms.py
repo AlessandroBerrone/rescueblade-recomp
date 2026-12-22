@@ -1,5 +1,5 @@
 """Renders the HD frames of the palm group (members 3:71 PALMTR~1 and 3:139 PALMTR~2 in
-both games) from a 3D model, for the "Grafica: HD" set.
+both games) from a 3D model, for the "Graphics: HD" set.
 
 The palms are 128x128 terrain scenery: three palms (a tall one on the left with a big
 drooping crown, a second trunk behind it, a short one on the right), cut off by the

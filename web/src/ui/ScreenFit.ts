@@ -4,27 +4,27 @@
  * on the screen's edges.
  * - "16:9" widens the view up to a 16:9 shape (16:9 and 16:10 screens are filled edge to
  *   edge, wider ones keep bars at the sides);
- * - "Pieno" widens it to any screen shape up to 2.4:1 (phones like the Pixel 9a at 20:9,
+ * - "Full" widens it to any screen shape up to 2.4:1 (phones like the Pixel 9a at 20:9,
  *   21:9 ultrawide monitors);
- * - "Originale" keeps the original shape with black bars at the sides.
+ * - "Original" keeps the original shape with black bars at the sides.
  * The choice is remembered.
  */
 
 export const STAGE_ASPECT = 512 / 330;
 export const WIDE_ASPECT = 16 / 9;
-/** Widest shape "Pieno" follows: a little past 21:9 (2.33), so 3440x1440 monitors are filled. */
+/** Widest shape "Full" follows: a little past 21:9 (2.33), so 3440x1440 monitors are filled. */
 export const FULL_ASPECT = 2.4;
 const PREF_KEY = 'rc_widescreen';
 
 export type ScreenMode = 'wide' | 'full' | 'orig';
 
-/** Button order: 16:9 → Pieno → Originale → 16:9. */
+/** Button order: 16:9 → Full → Original → 16:9. */
 export function nextScreenMode(mode: ScreenMode): ScreenMode {
   return mode === 'wide' ? 'full' : mode === 'full' ? 'orig' : 'wide';
 }
 
 export function screenModeLabel(mode: ScreenMode): string {
-  return mode === 'wide' ? '16:9' : mode === 'full' ? 'Pieno' : 'Originale';
+  return mode === 'wide' ? '16:9' : mode === 'full' ? 'Full' : 'Original';
 }
 
 /** Shape of the picture for a screen of viewW x viewH: never narrower than the original, never wider than the mode allows. */
@@ -79,7 +79,7 @@ export function onPicture(el: HTMLElement, clientX: number, clientY: number): bo
   return clientX >= r.left && clientX <= r.left + r.width && clientY >= r.top && clientY <= r.top + r.height;
 }
 
-/** Saved choice; with none, phones and tablets start on "Pieno", desktops on "16:9". */
+/** Saved choice; with none, phones and tablets start on "Full", desktops on "16:9". */
 export function readScreenMode(touch = false): ScreenMode {
   const fallback: ScreenMode = touch ? 'full' : 'wide';
   try {

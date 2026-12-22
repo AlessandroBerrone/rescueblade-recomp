@@ -1,5 +1,5 @@
 /**
- * "Cable Guy: Realistico". Not in the original, asked for by Alessandro:
+ * "Cable Guy: Realistic". Not in the original, asked for by Alessandro:
  *
  * - Air. The original only ever adds to the cable guy's sharkCounter (one a tick under
  *   water with the cable fully out) and the shark, or the ice, gets him when he leaves
@@ -10,7 +10,7 @@
  *   a drag by how fast he slides. At 100 he is knocked out and the mission fails, like
  *   the helicopter's own damage. The helipad cushions him: only hard landings count.
  *
- * On by default. "Originale" keeps the Lingo rules untouched.
+ * On by default. "Original" keeps the Lingo rules untouched.
  */
 import type { SpriteInstance } from './DirectorTypes.ts';
 

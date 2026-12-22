@@ -2,7 +2,7 @@
 //   web/public/remaster/levels/<game>-<n>.webp  a moment of flight in each level, for its card
 //   web/public/remaster/card-<game>.webp         each game's half of the start screen, for the title cards
 //
-// Needs the dev server (cd web && npx vite --port 5173) and Playwright. Grafica HD, HH-65.
+// Needs the dev server (cd web && npx vite --port 5173) and Playwright. HD graphics, HH-65.
 // Usage: node scripts/capture_menu_art.cjs [http://127.0.0.1:5173/]
 const path = require('node:path');
 const fs = require('node:fs');

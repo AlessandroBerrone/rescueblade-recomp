@@ -1,5 +1,5 @@
 """Renders the HD frames of the tornado debris in Bermuda Triangle (members 3:221-3:316)
-from 3D models, for the "Grafica: HD" set.
+from 3D models, for the "Graphics: HD" set.
 
 Each piece of debris is an animation of 12 frames, 30 degrees of tumbling apart: a beach
 ball (16x16), a wooden chair, a striped towel (32x32), a thatched parasol, a sun lounger,

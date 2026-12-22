@@ -1,4 +1,4 @@
-"""Redraws the HD effects of both games, for the "Grafica: HD" set: fire, Bodzilla's fireball,
+"""Redraws the HD effects of both games, for the "Graphics: HD" set: fire, Bodzilla's fireball,
 explosion, smoke, water jet, splash, steam, the snow raised by the rotor, tornado, lightning,
 electric arc, UFO beam, laser and flashes, helicopter shadows.
 

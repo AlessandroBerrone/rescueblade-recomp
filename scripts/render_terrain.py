@@ -1,4 +1,4 @@
-"""Redraws the HD ground and sky textures of both games, for the "Grafica: HD" set: animated sea
+"""Redraws the HD ground and sky textures of both games, for the "Graphics: HD" set: animated sea
 (2:1-20 and copies 2:71-88), animated shore (2:24-63), sand, snow, lava, sea bed, the skies and
 the bands that blend them into the horizon.
 

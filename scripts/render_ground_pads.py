@@ -1,5 +1,5 @@
 """Redraws the HD ground textures of the helipads and the medbay pad in front of Rescue
-Control (Rescue Blade cast 2, members 64-67), for the "Grafica: HD" set.
+Control (Rescue Blade cast 2, members 64-67), for the "Graphics: HD" set.
 
 Each pad is a 128x128 square of concrete split into two 128x64 textures: the far half
 (2:65 HELIPA~1, 2:67 HQFRON~1) and the near half (2:64, 2:66), which the game lays on

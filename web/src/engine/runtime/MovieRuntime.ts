@@ -90,7 +90,7 @@ export class MovieRuntime implements MovieRuntimeContext {
   private carriedInput: InputState | null = null;
   private readonly prefStore = new Map<string, string>();
   private lastSavedProgress = '';
-  /** Draw sprites between ticks on fast screens ("Movimento: Fluido", see MotionSmoothing.ts). */
+  /** Draw sprites between ticks on fast screens ("Motion: Smooth", see MotionSmoothing.ts). */
   public smoothMotion = false;
   /** Bumped whenever a score frame is entered: poses from another frame are never blended. */
   private frameEpoch = 0;
@@ -129,7 +129,7 @@ export class MovieRuntime implements MovieRuntimeContext {
     const progress = parseProgress(this.getPref(progressKey(gameName)), this.numLevels);
     if (progress) applyProgress(this.globals, progress);
     // The lock-out tier follows the levels really completed. Older saves could hold '2'
-    // from the R+I+X cheat; that is now the "Sblocca tutti i livelli" setting instead.
+    // from the R+I+X cheat; that is now the "Levels: All unlocked" setting instead.
     // Without per-level scores (saves from before they were kept) the saved tier stands.
     const savedLock = this.getPref(gameName);
     const lock = progress ? earnedLockOut(this.globals.gLevelScoreList) : savedLock ?? '0';

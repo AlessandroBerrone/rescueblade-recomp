@@ -1,4 +1,4 @@
-"""Builds the HD bitmap set used by the "Grafica: HD" mode.
+"""Builds the HD bitmap set used by the "Graphics: HD" mode.
 
 Every extracted bitmap is upscaled 4x with Real-ESRGAN's compact general model
 (realesr-general-x4v3, BSD-3-Clause, https://github.com/xinntao/Real-ESRGAN), run on

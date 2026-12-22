@@ -21,7 +21,7 @@ export interface TouchControlsOptions {
   fullscreenSupported: boolean;
   /** iPhone Safari: tell the player that the Home Screen app runs full screen. */
   homeScreenHint?: boolean;
-  /** Called when the player opens or closes "Sposta controlli". */
+  /** Called when the player opens or closes "Move controls". */
   onEditingChange?: (editing: boolean) => void;
 }
 
@@ -71,24 +71,24 @@ export class TouchControls {
     this.root.className = 'touch-ui';
     this.root.innerHTML = `
       <div class="tc-top">
-        <button type="button" class="tc-icon" id="tc-options" aria-label="Opzioni">⚙</button>
-        ${opts.fullscreenSupported ? '<button type="button" class="tc-icon" id="tc-fs" aria-label="Schermo intero">⛶</button>' : ''}
+        <button type="button" class="tc-icon" id="tc-options" aria-label="Options">⚙</button>
+        ${opts.fullscreenSupported ? '<button type="button" class="tc-icon" id="tc-fs" aria-label="Full screen">⛶</button>' : ''}
       </div>
       <div class="tc-edit-shade"></div>
-      <div class="tc-stick-zone tc-movable" id="tc-stick" aria-label="Stick di volo">
+      <div class="tc-stick-zone tc-movable" id="tc-stick" aria-label="Flight stick">
         <div class="tc-stick-base"><div class="tc-stick-knob"></div></div>
       </div>
       ${BUTTONS.map((b) => `<button type="button" id="${b.id}" class="${b.className}">${b.label}</button>`).join('')}
       <div class="tc-edit-bar">
-        <span>Trascina i controlli dove ti sono comodi</span>
+        <span>Drag the controls where they are comfortable for you</span>
         <div class="tc-edit-actions">
-          <button type="button" data-edit="size">Dimensione</button>
-          <button type="button" data-edit="reset">Ripristina</button>
-          <button type="button" data-edit="done">Fatto</button>
+          <button type="button" data-edit="size">Size</button>
+          <button type="button" data-edit="reset">Reset</button>
+          <button type="button" data-edit="done">Done</button>
         </div>
       </div>
-      ${opts.homeScreenHint ? '<button type="button" class="tc-home-hint">Per lo schermo intero: Condividi → «Aggiungi alla schermata Home», poi apri il gioco da lì. <b>OK</b></button>' : ''}
-      <div class="tc-rotate-hint">Ruota il telefono in orizzontale per uno schermo più grande</div>
+      ${opts.homeScreenHint ? '<button type="button" class="tc-home-hint">For full screen: Share → “Add to Home Screen”, then open the game from there. <b>OK</b></button>' : ''}
+      <div class="tc-rotate-hint">Turn your phone sideways for a bigger screen</div>
     `;
     opts.host.appendChild(this.root);
 
@@ -241,7 +241,7 @@ export class TouchControls {
   private applyLayout(): void {
     this.root.style.setProperty('--tc-scale', String(this.layout.scale));
     const sizeBtn = this.root.querySelector<HTMLButtonElement>('[data-edit="size"]');
-    if (sizeBtn) sizeBtn.textContent = `Dimensione: ${Math.round(this.layout.scale * 100)}%`;
+    if (sizeBtn) sizeBtn.textContent = `Size: ${Math.round(this.layout.scale * 100)}%`;
     const saved = this.layout[this.orientation()];
     for (const el of this.movables()) {
       const pos = saved[el.id];
@@ -281,7 +281,7 @@ export class TouchControls {
     return this.editing;
   }
 
-  /** "Sposta controlli": the controls stop playing and can be dragged around instead. */
+  /** "Move controls": the controls stop playing and can be dragged around instead. */
   public startEditing(): void {
     if (this.editing) return;
     this.releaseAll();

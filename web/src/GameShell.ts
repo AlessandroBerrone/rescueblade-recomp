@@ -56,7 +56,7 @@ export class GameShell {
   private runtime: MovieRuntime | null = null;
   private activeGame: GameId = 'rescueblade';
   private loadingNow = false;
-  /** True while a game's files load; the stage shows a "Caricamento" veil meanwhile. */
+  /** True while a game's files load; the stage shows a "Loading" veil meanwhile. */
   private get loading(): boolean {
     return this.loadingNow;
   }
@@ -93,10 +93,10 @@ export class GameShell {
   private menuBack: MenuBackButton | null = null;
   private pauseMenu: PauseMenu | null = null;
   private fxTextures: FxTextures | null = null;
-  /** Remastered start screen, level menus and briefings, drawn with Grafica HD. */
+  /** Remastered start screen, level menus and briefings, drawn with HD graphics. */
   private remaster: MenuRemaster | null = null;
   private console: ConsoleMenus | null = null;
-  /** Tools only (scripts/capture_menu_art.cjs): show the game's own menus even with Grafica HD. */
+  /** Tools only (scripts/capture_menu_art.cjs): show the game's own menus even with HD graphics. */
   public consoleMenusOff = false;
   /** Pause-menu settings: the music, and the helicopter the player flies. */
   private readonly music: PauseSettings = {
@@ -118,36 +118,36 @@ export class GameShell {
         <div class="panel stage-wrap">
           <div class="row">
             <h1>RescueBlade Recomp</h1>
-            <span id="gs-status" class="badge">Caricamento...</span>
+            <span id="gs-status" class="badge">Loading...</span>
           </div>
-          <div class="stage-box"><canvas id="stage-canvas" width="512" height="330"></canvas><div class="loading-veil" aria-live="polite"><span class="loading-spinner"></span>Caricamento…</div></div>
+          <div class="stage-box"><canvas id="stage-canvas" width="512" height="330"></canvas><div class="loading-veil" aria-live="polite"><span class="loading-spinner"></span>Loading…</div></div>
           <div id="gs-options" class="row options-row" style="margin-top:10px;flex-wrap:wrap">
-            <button id="gs-controls" type="button">Controlli: Simplified</button>
+            <button id="gs-controls" type="button">Controls: Simplified</button>
             <button id="gs-menu" type="button">Menu</button>
-            <button id="gs-unlock" type="button" aria-pressed="false" title="Apre tutti i livelli nel menu senza toccare i progressi salvati (R+I+X lo attiva)">Livelli: Progressi</button>
-            <button id="gs-gfx" type="button" title="Grafica originale o ridisegnata in alta risoluzione (tasto G)">Grafica: HD</button>
-            <button id="gs-copter" type="button" title="L'elicottero che piloti: HH-65 della Guardia Costiera (originale), AW139 dell'Elisoccorso 118 Piemonte, giallo o bianco, o AW139 dei Vigili del Fuoco (anche dal menu di pausa)">Elicottero: HH-65</button>
+            <button id="gs-unlock" type="button" aria-pressed="false" title="Opens every level in the menu without touching your saved progress (R+I+X turns it on)">Levels: Progress</button>
+            <button id="gs-gfx" type="button" title="Original graphics, or redrawn in high resolution (G key)">Graphics: HD</button>
+            <button id="gs-copter" type="button" title="The helicopter you fly: the Coast Guard HH-65 (original), the Piedmont air ambulance AW139 in yellow or white, or the Italian fire service AW139 (also in the pause menu)">Helicopter: HH-65</button>
             <button id="gs-hud" type="button">HUD: HD</button>
             <button id="gs-mute" type="button">Audio: ON</button>
             <button id="gs-fs" type="button">Fullscreen</button>
-            <button id="gs-smooth" type="button" title="Fluido: disegna il movimento anche tra un fotogramma e l'altro del gioco (30 al secondo), più morbido sugli schermi a 60 Hz e oltre">Movimento: Fluido</button>
-            <button id="gs-grab" type="button" title="Facile: il verricello aggancia le persone appena l'omino le tocca, con un margine un po' più largo (utile sulla nave del livello 5). Originale: la regola del gioco originale">Aggancio: Originale</button>
-            <button id="gs-guy" type="button" title="Realistico: fuori dall'acqua l'omino riprende fiato (la barra AIR si ricarica) e se lo sbatti o lo trascini a terra accumula danni (barra HURT): al massimo è KO e la missione fallisce. Originale: come nel gioco originale, l'aria non torna e gli urti fanno solo rumore">Cable Guy: Realistico</button>
-            <button id="gs-touch-layout" type="button" title="Trascina stick e pulsanti a schermo dove ti sono comodi e scegli la loro dimensione">Sposta controlli</button>
-            <button id="gs-wide" type="button" title="A schermo intero mostra più scena ai lati, senza deformare: 16:9 fino al 16:9, Pieno anche schermi più larghi (telefoni 20:9, monitor 21:9), Originale con le bande nere">Schermo: 16:9</button>
-            <button id="gs-home" type="button" title="Torna alla schermata iniziale per scegliere il gioco">Cambia gioco</button>
-            <button id="gs-export" type="button" title="Scarica i progressi in un file">Esporta salvataggi</button>
-            <button id="gs-import" type="button" title="Carica i progressi da un file">Importa salvataggi</button>
+            <button id="gs-smooth" type="button" title="Smooth: also draws the motion between the game's own frames (30 a second), smoother on screens of 60 Hz and above">Motion: Smooth</button>
+            <button id="gs-grab" type="button" title="Easy: the winch picks people up as soon as the cable guy touches them, with a slightly wider margin (handy on the level 5 ship). Original: the original game's rule">Pickup: Original</button>
+            <button id="gs-guy" type="button" title="Realistic: out of the water the cable guy gets his breath back (the AIR bar refills), and slamming or dragging him along the ground hurts him (HURT bar): when it is full he is knocked out and the mission fails. Original: as in the original game, air never comes back and knocks only make a noise">Cable Guy: Realistic</button>
+            <button id="gs-touch-layout" type="button" title="Drag the on-screen stick and buttons where they are comfortable for you and choose their size">Move controls</button>
+            <button id="gs-wide" type="button" title="In full screen, shows more of the scene at the sides without distortion: 16:9 goes up to 16:9, Full also fills wider screens (20:9 phones, 21:9 monitors), Original keeps the black bars">Screen: 16:9</button>
+            <button id="gs-home" type="button" title="Back to the start screen to choose a game">Change game</button>
+            <button id="gs-export" type="button" title="Download your progress to a file">Export saves</button>
+            <button id="gs-import" type="button" title="Load your progress from a file">Import saves</button>
           </div>
           <div class="row hints-row" style="font-size:12px;color:#94a3b8;margin-top:4px">
-            <span>Frecce/WASD o Stick: Volo &bull; Spazio/A: Verricello / Acqua / Foto &bull; P/Start: Pausa &bull; G: Grafica HD/originale &bull; Angolo del gioco: ridimensiona &bull; R+I+X: Sblocca tutti i livelli</span>
+            <span>Arrows/WASD or Stick: Fly &bull; Space/A: Winch / Water / Photo &bull; P/Start: Pause &bull; G: HD/original graphics &bull; Game corner: resize &bull; R+I+X: Unlock all levels</span>
             <span id="gs-frame">F1</span>
           </div>
         </div>
         <div class="panel">
           <div class="row">
             <span>Input: <span id="dbg-device" class="badge">keyboard</span></span>
-            <span id="dbg-pad">Gamepad: nessuno</span>
+            <span id="dbg-pad">Gamepad: none</span>
           </div>
           <div class="row">
             <label for="dbg-dz">Deadzone: <b id="dbg-dz-val">0.15</b></label>
@@ -278,12 +278,12 @@ export class GameShell {
     this.controlsBtn.addEventListener('click', () => {
       if (!this.runtime) return;
       this.runtime.globals.gProControls = this.runtime.globals.gProControls === 1 ? 0 : 1;
-      this.controlsBtn.textContent = `Controlli: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
+      this.controlsBtn.textContent = `Controls: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
     });
 
     const unlockBtn = root.querySelector<HTMLButtonElement>('#gs-unlock')!;
     const showUnlock = (on: boolean) => {
-      unlockBtn.textContent = `Livelli: ${on ? 'Tutti sbloccati' : 'Progressi'}`;
+      unlockBtn.textContent = `Levels: ${on ? 'All unlocked' : 'Progress'}`;
       unlockBtn.setAttribute('aria-pressed', String(on));
     };
     showUnlock(isUnlockAll());
@@ -329,7 +329,7 @@ export class GameShell {
 
     const wideBtn = root.querySelector<HTMLButtonElement>('#gs-wide')!;
     const showWide = () => {
-      wideBtn.textContent = `Schermo: ${screenModeLabel(this.screenMode)}`;
+      wideBtn.textContent = `Screen: ${screenModeLabel(this.screenMode)}`;
     };
     showWide();
     wideBtn.addEventListener('click', (e) => {
@@ -344,7 +344,7 @@ export class GameShell {
     const grabBtn = root.querySelector<HTMLButtonElement>('#gs-grab')!;
     setEasyGrab(readEasyGrabPref());
     const showGrab = () => {
-      grabBtn.textContent = `Aggancio: ${easyGrab() ? 'Facile' : 'Originale'}`;
+      grabBtn.textContent = `Pickup: ${easyGrab() ? 'Easy' : 'Original'}`;
       grabBtn.setAttribute('aria-pressed', String(easyGrab()));
     };
     showGrab();
@@ -359,7 +359,7 @@ export class GameShell {
     const guyBtn = root.querySelector<HTMLButtonElement>('#gs-guy')!;
     setGuyCare(readGuyCarePref());
     const showGuy = () => {
-      guyBtn.textContent = `Cable Guy: ${guyCare() ? 'Realistico' : 'Originale'}`;
+      guyBtn.textContent = `Cable Guy: ${guyCare() ? 'Realistic' : 'Original'}`;
       guyBtn.setAttribute('aria-pressed', String(guyCare()));
     };
     showGuy();
@@ -373,7 +373,7 @@ export class GameShell {
 
     const smoothBtn = root.querySelector<HTMLButtonElement>('#gs-smooth')!;
     const showSmooth = () => {
-      smoothBtn.textContent = `Movimento: ${this.smoothMotion ? 'Fluido' : 'Originale'}`;
+      smoothBtn.textContent = `Motion: ${this.smoothMotion ? 'Smooth' : 'Original'}`;
       smoothBtn.setAttribute('aria-pressed', String(this.smoothMotion));
     };
     showSmooth();
@@ -469,7 +469,7 @@ export class GameShell {
   /**
    * Full screen (and the phone layout, which always fills the screen) widens the view to
    * the screen's shape, showing more of the scene at the sides without stretching it:
-   * up to 16:9 with "Schermo: 16:9", up to 2.4:1 with "Schermo: Pieno".
+   * up to 16:9 with "Screen: 16:9", up to 2.4:1 with "Screen: Full".
    * The windowed game keeps 512x330.
    */
   private applyScreenFit(): void {
@@ -512,7 +512,7 @@ export class GameShell {
     this.title = null;
     this.loading = true;
     this.sound.stopAll();
-    this.statusEl.textContent = `Carico ${gameId}...`;
+    this.statusEl.textContent = `Loading ${gameId}...`;
 
     const bundle = await this.loadBundle(gameId);
     await this.sound.loadGameSounds(gameId, bundle.manifest);
@@ -521,7 +521,7 @@ export class GameShell {
     const registry = createBehaviorRegistry(gameId);
     this.runtime = new MovieRuntime(bundle, this.input, this.sound, this.textCache, registry);
     this.runtime.smoothMotion = this.smoothMotion;
-    this.controlsBtn.textContent = `Controlli: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
+    this.controlsBtn.textContent = `Controls: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
     this.statusEl.textContent = `${gameId} (${bundle.texturesByKey.size} tex)`;
     this.loading = false;
   }
@@ -535,7 +535,7 @@ export class GameShell {
       this.bundles.set(gameId, bundle);
     }
     if (this.hdGraphics && !bundle.hdBitmapTexturesByKey) {
-      this.statusEl.textContent = 'Carico la grafica HD...';
+      this.statusEl.textContent = 'Loading HD graphics...';
       await loadHdBitmaps(bundle, this.renderer);
     }
     setCopterShadowScale(copterDrawScale(this.copter));
@@ -554,7 +554,7 @@ export class GameShell {
     this.runtime = null;
     this.sound.stopAll();
     history.replaceState(null, '', gameUrl(null, window.location));
-    this.statusEl.textContent = 'Carico i giochi...';
+    this.statusEl.textContent = 'Loading games...';
     const [rescue, bermuda] = await Promise.all([this.loadBundle('rescueblade'), this.loadBundle('bermuda')]);
     this.title = new SplitTitle(
       {
@@ -566,7 +566,7 @@ export class GameShell {
       this.activeGame,
     );
     this.title.setSmoothMotion(this.smoothMotion);
-    this.statusEl.textContent = 'Scegli il gioco';
+    this.statusEl.textContent = 'Choose a game';
     this.loading = false;
   }
 
@@ -575,7 +575,7 @@ export class GameShell {
     return this.console;
   }
 
-  /** Console-style menus: with Grafica HD, once the remastered helicopter art has loaded. */
+  /** Console-style menus: with HD graphics, once the remastered helicopter art has loaded. */
   private consoleOn(): boolean {
     return this.hdGraphics && !this.consoleMenusOff && this.menuRemaster().ready();
   }
@@ -623,14 +623,14 @@ export class GameShell {
     this.title = null;
     this.loading = true;
     this.activeGame = gameId;
-    this.statusEl.textContent = `Carico ${gameId}...`;
+    this.statusEl.textContent = `Loading ${gameId}...`;
     const runtime = title.runtimeOf(gameId);
     await this.sound.loadGameSounds(gameId, runtime.bundle.manifest);
     if (this.activeGame !== gameId || this.title) return;
     runtime.go('MenuScreen');
     this.runtime = runtime;
     runtime.smoothMotion = this.smoothMotion;
-    this.controlsBtn.textContent = `Controlli: ${runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
+    this.controlsBtn.textContent = `Controls: ${runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
     this.statusEl.textContent = `${gameId} (${runtime.bundle.texturesByKey.size} tex)`;
     this.loading = false;
   }
@@ -654,7 +654,7 @@ export class GameShell {
     for (const bundle of this.bundles.values()) {
       applyTextureModes(bundle, this.textureModes());
     }
-    this.hudBtn.textContent = `HUD: ${this.hdHud ? 'HD' : 'Originale'}`;
+    this.hudBtn.textContent = `HUD: ${this.hdHud ? 'HD' : 'Original'}`;
   }
 
   private textureModes() {
@@ -666,7 +666,7 @@ export class GameShell {
   }
 
   private updateCopterButton(): void {
-    this.copterBtn.textContent = `Elicottero: ${copterLabel(this.copter)}`;
+    this.copterBtn.textContent = `Helicopter: ${copterLabel(this.copter)}`;
   }
 
   /** Swaps the player helicopter's frames in every loaded game (loading them once) and saves the choice. */
@@ -699,7 +699,7 @@ export class GameShell {
   }
 
   private updateGraphicsButton(): void {
-    this.gfxBtn.textContent = `Grafica: ${this.hdGraphics ? 'HD' : 'Originale'}`;
+    this.gfxBtn.textContent = `Graphics: ${this.hdGraphics ? 'HD' : 'Original'}`;
   }
 
   /** Switches every loaded game between original and upscaled bitmaps (loading them once). */
@@ -709,7 +709,7 @@ export class GameShell {
       const bundle = this.bundles.get(this.activeGame);
       if (bundle && !bundle.hdBitmapTexturesByKey) {
         this.gfxBtn.disabled = true;
-        this.gfxBtn.textContent = 'Grafica: carico HD...';
+        this.gfxBtn.textContent = 'Graphics: loading HD...';
         await loadHdBitmaps(bundle, this.renderer);
         this.gfxBtn.disabled = false;
         this.updateGraphicsButton();
@@ -792,7 +792,7 @@ export class GameShell {
         sprites = [...this.menuRemaster().sky(), ...this.consoleMenus().titleSprites(this.title.selection, runtimes, state)];
       } else if (this.hdGraphics) sprites = this.menuRemaster().decorateTitle(this.title.runtimeOf('bermuda'), sprites);
       this.renderer.renderFrame(this.title.bgColor, sprites);
-      this.frameEl.textContent = `Titolo: ${this.title.selection}`;
+      this.frameEl.textContent = `Title: ${this.title.selection}`;
       if (picked) void this.startFromTitle(picked);
     } else if (this.runtime && !this.loading) {
       const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
@@ -878,7 +878,7 @@ export class GameShell {
     }
     this.padEl.textContent = state.activeGamepad
       ? `Gamepad #${state.activeGamepad.index}: ${state.activeGamepad.id.slice(0, 24)}`
-      : `Gamepad: nessuno (${state.connectedGamepads})`;
+      : `Gamepad: none (${state.connectedGamepads})`;
 
     for (const axis of ['moveX', 'moveY', 'throttle'] as const) {
       const v = state.axes[axis];
@@ -950,7 +950,7 @@ function wantsHomeScreenHint(): boolean {
 
 /**
  * Fades out the start screen of index.html (the banner shown while the games first load)
- * and then removes it. Later loads use the in-game "Caricamento" veil instead.
+ * and then removes it. Later loads use the in-game "Loading" veil instead.
  */
 function hideSplash(): void {
   const splash = document.getElementById('splash');

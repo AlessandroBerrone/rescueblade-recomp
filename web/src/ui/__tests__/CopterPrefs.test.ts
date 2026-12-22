@@ -12,9 +12,9 @@ describe('helicopter choice', () => {
 
   it('names each helicopter as the menus show it', () => {
     expect(copterLabel('hh65')).toBe('HH-65');
-    expect(copterLabel('aw139')).toBe('AW139 giallo');
-    expect(copterLabel('aw139w')).toBe('AW139 bianco');
+    expect(copterLabel('aw139')).toBe('AW139 yellow');
+    expect(copterLabel('aw139w')).toBe('AW139 white');
     expect(copterMenuLabel('aw139w')).toBe('AW139 WHITE');
-    expect(copterLabel('aw139vf')).toBe('AW139 Vigili del Fuoco');
+    expect(copterLabel('aw139vf')).toBe('AW139 Fire Service');
   });
 });

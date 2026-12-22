@@ -320,7 +320,7 @@ body.touch-mode.touch-hidden .touch-ui:not(.tc-editing) .tc-movable {
 }
 
 /* Default spots. --tc-edge-* are the gaps from the screen corners, --tc-s the control size
-   (short phone screens x the size chosen in "Sposta controlli"). A control the player moved
+   (short phone screens x the size chosen in "Move controls"). A control the player moved
    gets inline left/top from TouchControls.ts instead. */
 .touch-ui {
   --tc-edge-x: 12px;
@@ -416,7 +416,7 @@ body.touch-mode.touch-hidden .touch-ui:not(.tc-editing) .tc-movable {
   font-size: calc(15px * var(--tc-s));
 }
 
-/* ---------- "Sposta controlli": drag the controls where they are comfortable ---------- */
+/* ---------- "Move controls": drag the controls where they are comfortable ---------- */
 
 .tc-edit-shade,
 .tc-edit-bar {

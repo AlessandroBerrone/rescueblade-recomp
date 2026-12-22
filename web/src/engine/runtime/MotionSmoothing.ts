@@ -1,5 +1,5 @@
 /**
- * "Movimento: Fluido". The Director score runs at 30 ticks a second; on a 60-144 Hz
+ * "Motion: Smooth". The Director score runs at 30 ticks a second; on a 60-144 Hz
  * screen every tick is shown for two or more display frames, so the helicopter and the
  * terrain move in small jumps. Here each drawn frame places the sprites between their
  * pose before the last tick and their pose after it, by how far the display is into
