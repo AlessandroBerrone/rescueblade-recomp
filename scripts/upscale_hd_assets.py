@@ -22,7 +22,8 @@ scripts/draw_characters.py (every person of both games and the alien),
 scripts/render_vehicles.py (ships, submarines, saucers, other aircraft),
 scripts/render_creatures.py (shark, marlin, whale, seagull, Bodzilla, giant squid),
 scripts/render_structures.py (oil rig, power plant, snow station, icebergs, small objects) and
-scripts/render_terrain.py (sea, shore, sand, snow, lava, sea bed, skies).
+scripts/render_terrain.py (sea, shore, sand, snow, lava, sea bed, skies) and
+scripts/render_effects.py (fire, smoke, water, steam, tornado, lightning, beams, shadows).
 
 Not run in CI. Needs: pip install numpy pillow onnx onnxruntime
 Run from the repository root:  python scripts/upscale_hd_assets.py [--only rescueblade|bermuda]

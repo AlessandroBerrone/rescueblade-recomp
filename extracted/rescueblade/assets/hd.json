@@ -538,12 +538,14 @@
   "scale": 8
  },
  "bitmaps/3_047__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_047__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_048__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_048__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_049__COPTER_1.png": {
   "file": "bitmaps_hd/3_049__COPTER_1.webp",
@@ -642,11 +644,11 @@
  },
  "bitmaps/3_072__Smoke.png": {
   "file": "bitmaps_hd/3_072__Smoke.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_073__Smoke.png": {
   "file": "bitmaps_hd/3_073__Smoke.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_074__SHARK__1.png": {
   "alpha": true,
@@ -778,7 +780,7 @@
  },
  "bitmaps/3_116__LIGHTN_1.png": {
   "file": "bitmaps_hd/3_116__LIGHTN_1.webp",
-  "scale": 4
+  "scale": 5
  },
  "bitmaps/3_118__LIFEBO_1.png": {
   "alpha": true,
@@ -797,11 +799,11 @@
  },
  "bitmaps/3_126__HOSEPL_2.png": {
   "file": "bitmaps_hd/3_126__HOSEPL_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_127__unnamed.png": {
   "file": "bitmaps_hd/3_127__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_128__FLAMES_1.png": {
   "file": "bitmaps_hd/3_128__FLAMES_1.webp",
@@ -858,11 +860,11 @@
  },
  "bitmaps/3_142__TRANSF_2.png": {
   "file": "bitmaps_hd/3_142__TRANSF_2.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_143__TRANSF_1.png": {
   "file": "bitmaps_hd/3_143__TRANSF_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_144__FUELRO_1.png": {
   "alpha": true,
@@ -934,7 +936,7 @@
  },
  "bitmaps/3_162__NUCLEA_2.png": {
   "file": "bitmaps_hd/3_162__NUCLEA_2.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_163__LOCKOU_1.png": {
   "alpha": true,
@@ -965,35 +967,35 @@
  },
  "bitmaps/3_175__SNOWBL_1.png": {
   "file": "bitmaps_hd/3_175__SNOWBL_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_176__SNOWBL_2.png": {
   "file": "bitmaps_hd/3_176__SNOWBL_2.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_177__SNOWBL_3.png": {
   "file": "bitmaps_hd/3_177__SNOWBL_3.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_178__SNOWBL_4.png": {
   "file": "bitmaps_hd/3_178__SNOWBL_4.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_179__SN3006_1.png": {
   "file": "bitmaps_hd/3_179__SN3006_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_180__SN400A_1.png": {
   "file": "bitmaps_hd/3_180__SN400A_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_181__SN400E_1.png": {
   "file": "bitmaps_hd/3_181__SN400E_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_182__SN4002_1.png": {
   "file": "bitmaps_hd/3_182__SN4002_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_183__unnamed.png": {
   "alpha": true,
@@ -1125,7 +1127,7 @@
  },
  "bitmaps/3_210__MISSIL_1.png": {
   "file": "bitmaps_hd/3_210__MISSIL_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_212__unnamed.png": {
   "alpha": true,
