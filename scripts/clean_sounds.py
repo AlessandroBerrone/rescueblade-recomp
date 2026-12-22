@@ -14,7 +14,7 @@ For each sound, in this order:
 4. treble: the holes and the octave the codec cut off are filled, quietly, with harmonics of
    the sound's own upper mids, following the slope it already has;
 5. ends: loops are joined with a crossfade, other sounds start and stop without a click;
-6. level: matched to the original, so the balance between sounds does not change.
+6. level: matched to the original (rebuilt peaks cost up to about 1 dB), so the balance between sounds does not change.
 
 One-shot sounds keep their exact length: the game waits for some of them to end.
 
@@ -50,7 +50,10 @@ NOISY_BERMUDA = {71, 84, 85, 86, 87, 93, 94, 98}
 
 HISS_MAX_DB = 10.0
 LOOP_JOIN_SEC = 0.05
-MAKEUP_MAX_DB = 1.5
+EASE_MAX_DB = 1.0
+PEAK_KNEE, PEAK_TOP = 0.8, 0.98
+REBUILT_PEAK = 1.5  # how far past full scale a clipped peak may be rebuilt
+TREBLE_DB = -18.0  # fill level against the line through the mids: more sounds raspy on phones
 
 
 def read_wav(path):
@@ -107,8 +110,8 @@ def declip(x, steps=120):
         spec = stft(y, 512, 128)
         spec[np.abs(spec) < thr] = 0
         est = istft(spec, 512, 128, len(x))
-        y[hi] = np.clip(est[hi], 1.0, 2.0)
-        y[lo] = np.clip(est[lo], -2.0, -1.0)
+        y[hi] = np.clip(est[hi], 1.0, REBUILT_PEAK)
+        y[lo] = np.clip(est[lo], -REBUILT_PEAK, -1.0)
     return y
 
 
@@ -158,7 +161,7 @@ def fill_treble(x):
     o = octave[fit] - octave[fit].mean()
     slope = np.clip((db[:, fit] * o).sum(axis=1) / (o ** 2).sum(), -30, -9)
     level = db[:, (f > 3000) & (f < 4500)].mean(axis=1)
-    line = level[:, None] + slope[:, None] * np.maximum(octave, 0)[None, :] - 5
+    line = level[:, None] + slope[:, None] * np.maximum(octave, 0)[None, :] + TREBLE_DB
     line -= 12 * np.maximum(np.log2(np.maximum(f, 1) / 9000), 0)[None, :]
     target = 10 ** (smooth(line, 3, 0) / 20)
 
@@ -184,15 +187,23 @@ def soften_ends(x):
     return x
 
 
-def limit(x, loop, ceiling=0.98):
-    """Turns the gain down smoothly around peaks over the ceiling, instead of cutting them off."""
-    half = int(0.003 * SR)
+def ease_peaks(x, loop):
+    """Fits rebuilt peaks under full scale without a rasp.
+
+    A gain that follows single peaks shakes at the pitch of a voice, which a phone speaker
+    turns into crackle. So the gain moves slowly, by EASE_MAX_DB at most, and the few peaks
+    still too tall are rounded off.
+    """
+    half = int(0.04 * SR)
     if loop:  # the gain must meet itself at the join
-        k = 4 * half
-        return limit(np.concatenate([x[-k:], x, x[:k]]), False, ceiling)[k:-k]
-    need = np.minimum(1, ceiling / np.maximum(np.abs(x), 1e-9))
+        x = np.concatenate([x[-4 * half:], x, x[:4 * half]])
+    need = np.clip(PEAK_KNEE / np.maximum(np.abs(x), 1e-9), 10 ** (-EASE_MAX_DB / 20), 1)
     lowest = np.lib.stride_tricks.sliding_window_view(np.pad(need, half, mode="edge"), 2 * half + 1).min(axis=1)
-    return np.clip(x * smooth(lowest, 2 * half + 1, 0), -ceiling, ceiling)
+    y = x * smooth(smooth(lowest, half, 0), half, 0)
+    over = np.maximum(np.abs(y) - PEAK_KNEE, 0)
+    room = PEAK_TOP - PEAK_KNEE
+    y = np.where(over > 0, np.sign(y) * (PEAK_KNEE + room * np.tanh(over / room)), y)
+    return y[4 * half:-4 * half] if loop else y
 
 
 def mid_rms(x, rate):
@@ -212,13 +223,7 @@ def clean(source, original, noisy, loop):
         x = reduce_hiss(x)
     x = fill_treble(upsample2(x))
     x = join_loop(x) if loop else soften_ends(x)
-    level = mid_rms(original, SR_IN)
-    gain = level / mid_rms(x, SR)
-    most = gain * 10 ** (MAKEUP_MAX_DB / 20)
-    for _ in range(4):  # the limiter takes back a little of the level: allow for it
-        y = limit(x * gain, loop)
-        gain = min(most, gain * level / mid_rms(y, SR))
-    return limit(x * gain, loop)
+    return ease_peaks(x * mid_rms(original, SR_IN) / mid_rms(x, SR), loop)
 
 
 # --- Files --------------------------------------------------------------------------------------
