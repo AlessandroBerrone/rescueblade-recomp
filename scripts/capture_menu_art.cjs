@@ -118,6 +118,8 @@ im.save(sys.argv[2], quality=82, method=6)
         }),
       );
   });
+  // No first-run setup over the start screen.
+  await page.addInitScript(() => localStorage.setItem('rc_setup_done', '1'));
 
   // Title cards: the split start screen without its titles and without the dimmed half.
   if (!only.length) {
@@ -130,6 +132,9 @@ im.save(sys.argv[2], quality=82, method=6)
       t.title = () => [];
       const overlay = t.overlay.bind(t);
       t.overlay = (...a) => ({ ...overlay(...a), blend: 0 });
+      const b = shell.settingsButton;
+      const label = b.labelSprite.bind(b);
+      b.labelSprite = (...a) => ({ ...label(...a), blend: 0 });
     });
     await page.waitForTimeout(5000);
     const title = path.join(TMP, 'title.png');

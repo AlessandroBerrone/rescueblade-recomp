@@ -11,7 +11,7 @@ import {
 import { SoundEngine } from './engine/audio/SoundEngine.ts';
 import { TextTextureCache } from './engine/render/TextTextureCache.ts';
 import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
-import type { TextureEntry } from './engine/render/types.ts';
+import type { RenderSprite, TextureEntry } from './engine/render/types.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
 import { setCopterShadowScale } from './games/shared/copterShadow.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
@@ -24,25 +24,44 @@ import { FxTextures } from './engine/render/FxTextures.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MenuRemaster, remapRunColors } from './ui/MenuRemaster.ts';
 import { ConsoleMenus } from './ui/ConsoleMenus.ts';
-import { MENU_FOCUS_BACK } from './engine/runtime/MovieGlobals.ts';
+import { MENU_FOCUS_BACK, MENU_FOCUS_SETTINGS } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
 import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPrefs.ts';
 import {
   copterDrawScale,
   copterEngineSound,
   copterLabel,
+  copterMenuLabel,
+  COPTERS,
   ENGINE_SOUND_MEMBER,
-  nextCopter,
   readCopter,
   writeCopter,
   type CopterId,
 } from './ui/CopterPrefs.ts';
+import { CanvasLayer } from './ui/canvasKit.ts';
+import { SettingsMenu, type SettingsPage, type SetupPage } from './ui/SettingsMenu.ts';
+import { SettingsButton } from './ui/SettingsButton.ts';
+import {
+  MAX_DEADZONE,
+  readDeadzone,
+  readHdHud,
+  readProControls,
+  readSetupDone,
+  readSoundOn,
+  readVolume,
+  writeDeadzone,
+  writeHdHud,
+  writeProControls,
+  writeSetupDone,
+  writeSoundOn,
+  writeVolume,
+} from './ui/ShellPrefs.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import type { UpdateMoment } from './ui/UpdateCheck.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 import { setWideMargin } from './engine/runtime/WideView.ts';
-import { fitAspect, nextScreenMode, readScreenMode, screenModeLabel, STAGE_ASPECT, writeScreenMode } from './ui/ScreenFit.ts';
+import { fitAspect, readScreenMode, STAGE_ASPECT, writeScreenMode, type ScreenMode } from './ui/ScreenFit.ts';
 import { readSmoothPref, writeSmoothPref } from './engine/runtime/MotionSmoothing.ts';
 import { easyGrab, readEasyGrabPref, setEasyGrab, writeEasyGrabPref } from './engine/runtime/EasyGrab.ts';
 import { guyCare, readGuyCarePref, setGuyCare, writeGuyCarePref } from './engine/runtime/CableGuyCare.ts';
@@ -65,7 +84,7 @@ export class GameShell {
     this.stageWrap?.classList.toggle('is-loading', on);
     if (!on) hideSplash();
   }
-  private hdHud = true;
+  private hdHud = readHdHud();
   private hdGraphics = readGraphicsPref();
   private screenMode = readScreenMode(wantsTouchControls());
   private smoothMotion = readSmoothPref();
@@ -74,10 +93,6 @@ export class GameShell {
   private readonly frameEl: HTMLElement;
   private readonly deviceEl: HTMLElement;
   private readonly padEl: HTMLElement;
-  private readonly controlsBtn: HTMLButtonElement;
-  private readonly muteBtn: HTMLButtonElement;
-  private readonly hudBtn: HTMLButtonElement;
-  private gfxBtn!: HTMLButtonElement;
   private readonly actionEls = new Map<ActionId, HTMLElement>();
   private readonly axisEls: Record<'moveX' | 'moveY' | 'throttle', { val: HTMLElement; fill: HTMLElement }>;
   private readonly stageWrap: HTMLElement;
@@ -104,7 +119,13 @@ export class GameShell {
     musicVolume: readMusicVolume(),
     copter: readCopter(),
   };
-  private copterBtn!: HTMLButtonElement;
+  /** The in-game settings and first-run setup, drawn over whatever screen is showing. */
+  private settingsMenu: SettingsMenu | null = null;
+  private settingsButton: SettingsButton | null = null;
+  /** HD art still downloading after switching to it: the setting waits. */
+  private graphicsLoading = false;
+  /** "Move controls" was opened from the settings: go back there when it closes. */
+  private settingsAfterEditing = false;
   private wasPaused = false;
   /** Last time the player touched anything (or a game was loading). */
   private lastInputAt = 0;
@@ -113,47 +134,21 @@ export class GameShell {
   /** `initialGame` null: open on the split title screen. */
   constructor(root: HTMLElement, private readonly input: InputManager, initialGame: GameId | null = null) {
     const touch = wantsTouchControls();
+    // ?debug=1 shows the live input monitor and the current frame.
+    document.body.classList.toggle('debug', new URLSearchParams(window.location.search).has('debug'));
     root.innerHTML = `
       <div class="layout">
         <div class="panel stage-wrap">
           <div class="row">
             <h1>RescueBlade Recomp</h1>
-            <span id="gs-status" class="badge">Loading...</span>
+            <span class="debug-only"><span id="gs-status" class="badge">Loading...</span> <span id="gs-frame">F1</span></span>
           </div>
           <div class="stage-box"><canvas id="stage-canvas" width="512" height="330"></canvas><div class="loading-veil" aria-live="polite"><span class="loading-spinner"></span>Loading…</div></div>
-          <div id="gs-options" class="row options-row" style="margin-top:10px;flex-wrap:wrap">
-            <button id="gs-controls" type="button">Controls: Simplified</button>
-            <button id="gs-menu" type="button">Menu</button>
-            <button id="gs-unlock" type="button" aria-pressed="false" title="Opens every level in the menu without touching your saved progress (R+I+X turns it on)">Levels: Progress</button>
-            <button id="gs-gfx" type="button" title="Original graphics, or redrawn in high resolution (G key)">Graphics: HD</button>
-            <button id="gs-copter" type="button" title="The helicopter you fly: the Coast Guard HH-65 (original), the Piedmont air ambulance AW139 in yellow or white, or the Italian fire service AW139 (also in the pause menu)">Helicopter: HH-65</button>
-            <button id="gs-hud" type="button">HUD: HD</button>
-            <button id="gs-mute" type="button">Audio: ON</button>
-            <button id="gs-fs" type="button">Fullscreen</button>
-            <button id="gs-smooth" type="button" title="Smooth: also draws the motion between the game's own frames (30 a second), smoother on screens of 60 Hz and above">Motion: Smooth</button>
-            <button id="gs-grab" type="button" title="Easy: the winch picks people up as soon as the cable guy touches them, with a slightly wider margin (handy on the level 5 ship). Original: the original game's rule">Pickup: Original</button>
-            <button id="gs-guy" type="button" title="Realistic: out of the water the cable guy gets his breath back (the AIR bar refills), and slamming or dragging him along the ground hurts him (HURT bar): when it is full he is knocked out and the mission fails. Original: as in the original game, air never comes back and knocks only make a noise">Cable Guy: Realistic</button>
-            <button id="gs-touch-layout" type="button" title="Drag the on-screen stick and buttons where they are comfortable for you and choose their size">Move controls</button>
-            <button id="gs-wide" type="button" title="In full screen, shows more of the scene at the sides without distortion: 16:9 goes up to 16:9, Full also fills wider screens (20:9 phones, 21:9 monitors), Original keeps the black bars">Screen: 16:9</button>
-            <button id="gs-home" type="button" title="Back to the start screen to choose a game">Change game</button>
-            <button id="gs-export" type="button" title="Download your progress to a file">Export saves</button>
-            <button id="gs-import" type="button" title="Load your progress from a file">Import saves</button>
-          </div>
-          <div class="row hints-row" style="font-size:12px;color:#94a3b8;margin-top:4px">
-            <span>Arrows/WASD or Stick: Fly &bull; Space/A: Winch / Water / Photo &bull; P/Start: Pause &bull; G: HD/original graphics &bull; Game corner: resize &bull; R+I+X: Unlock all levels</span>
-            <span id="gs-frame">F1</span>
-          </div>
         </div>
-        <div class="panel">
+        <div class="panel debug-only">
           <div class="row">
             <span>Input: <span id="dbg-device" class="badge">keyboard</span></span>
             <span id="dbg-pad">Gamepad: none</span>
-          </div>
-          <div class="row">
-            <label for="dbg-dz">Deadzone: <b id="dbg-dz-val">0.15</b></label>
-            <input id="dbg-dz" type="range" min="0" max="0.40" step="0.01" value="0.15" />
-            <label for="gs-vol">Vol:</label>
-            <input id="gs-vol" type="range" min="0" max="1" step="0.05" value="0.8" style="width:70px" />
           </div>
           <div style="margin:8px 0">
             <div class="row"><span>moveX</span><div class="axis-bar"><div id="fill-moveX" class="axis-fill"></div></div><b id="val-moveX">0.00</b></div>
@@ -175,9 +170,6 @@ export class GameShell {
     this.frameEl = root.querySelector('#gs-frame')!;
     this.deviceEl = root.querySelector('#dbg-device')!;
     this.padEl = root.querySelector('#dbg-pad')!;
-    this.controlsBtn = root.querySelector('#gs-controls')!;
-    this.muteBtn = root.querySelector('#gs-mute')!;
-    this.hudBtn = root.querySelector('#gs-hud')!;
     this.axisEls = {
       moveX: { val: root.querySelector('#val-moveX')!, fill: root.querySelector('#fill-moveX')! },
       moveY: { val: root.querySelector('#val-moveY')!, fill: root.querySelector('#fill-moveY')! },
@@ -196,23 +188,24 @@ export class GameShell {
     this.stageWrap = root.querySelector<HTMLElement>('.stage-wrap')!;
     if (touch) {
       document.body.classList.add('touch-mode');
+      this.input.noteActiveDevice('touch'); // until a key or a controller is used
       this.touchControls = new TouchControls({
         host: root.querySelector<HTMLElement>('.stage-box')!,
         canvas: this.stageCanvas,
         touch: this.input.touch,
         stageWidth: 512,
         stageHeight: 330,
-        onToggleOptions: () => this.stageWrap.classList.toggle('show-options'),
         onToggleFullscreen: () => this.toggleFullscreen(),
         fullscreenSupported: Boolean(document.fullscreenEnabled),
         homeScreenHint: wantsHomeScreenHint(),
+        onEditingChange: (editing) => {
+          if (editing || !this.settingsAfterEditing) return;
+          this.settingsAfterEditing = false;
+          this.openSettings('settings', 'CONTROLS');
+        },
       });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) this.touchControls?.releaseAll();
-      });
-      root.querySelector('#gs-touch-layout')!.addEventListener('click', () => {
-        this.stageWrap.classList.remove('show-options');
-        this.touchControls?.startEditing();
       });
       // A controller hides the on-screen controls; any finger on the screen brings them back,
       // also outside the game picture.
@@ -233,29 +226,23 @@ export class GameShell {
       if (this.hdHud) this.applyHudMode();
     }
 
-    this.gfxBtn = root.querySelector<HTMLButtonElement>('#gs-gfx')!;
-    this.updateGraphicsButton();
-    this.copterBtn = root.querySelector<HTMLButtonElement>('#gs-copter')!;
-    this.updateCopterButton();
-    this.copterBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.copterBtn.blur(); // keep Space/Enter going to the game, not to this button
-      this.music.copter = nextCopter(this.copter);
-      void this.setCopter(this.music.copter);
-    });
-
+    setEasyGrab(readEasyGrabPref());
+    setGuyCare(readGuyCarePref());
+    this.input.setDeadzone(readDeadzone() / 100);
+    this.sound.setMasterVolume(readVolume() / 100);
+    this.sound.setMuted(!readSoundOn());
     this.sound.setMusicVolume(this.music.musicVolume / 100);
     // No music or effects while the app sits in the background.
     document.addEventListener('visibilitychange', () => this.sound.setBackground(document.hidden));
     void this.sound.loadMusic(`${import.meta.env.BASE_URL}audio/menu-theme.mp3`, MENU_THEME_SEC);
     this.applyCopterSound(this.copter);
-    this.bindUI(root);
+    this.bindUI();
     this.applyScreenFit();
     if (initialGame) void this.switchGame(initialGame);
     else void this.showTitle();
   }
 
-  private bindUI(root: HTMLElement): void {
+  private bindUI(): void {
     const unlockAudio = () => { void this.sound.unlock(); };
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
     // iOS Safari only lets audio start from touchend/click, not pointerdown.
@@ -264,59 +251,12 @@ export class GameShell {
 
     if (this.touchControls) this.bindAutoFullscreen();
 
-    const homeBtn = root.querySelector<HTMLButtonElement>('#gs-home')!;
-    homeBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      homeBtn.blur(); // keep Space/Enter going to the game, not to this button
-      this.stageWrap.classList.remove('show-options');
-      void this.showTitle();
-    });
+    onUnlockAllChange(() => this.refreshMenuLocks());
 
-    root.querySelector<HTMLButtonElement>('#gs-export')!.addEventListener('click', () => downloadSave());
-    root.querySelector<HTMLButtonElement>('#gs-import')!.addEventListener('click', () => pickAndImportSave());
-
-    this.controlsBtn.addEventListener('click', () => {
-      if (!this.runtime) return;
-      this.runtime.globals.gProControls = this.runtime.globals.gProControls === 1 ? 0 : 1;
-      this.controlsBtn.textContent = `Controls: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
-    });
-
-    const unlockBtn = root.querySelector<HTMLButtonElement>('#gs-unlock')!;
-    const showUnlock = (on: boolean) => {
-      unlockBtn.textContent = `Levels: ${on ? 'All unlocked' : 'Progress'}`;
-      unlockBtn.setAttribute('aria-pressed', String(on));
-    };
-    showUnlock(isUnlockAll());
-    onUnlockAllChange((on) => {
-      showUnlock(on);
-      this.refreshMenuLocks();
-    });
-    unlockBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      unlockBtn.blur(); // keep Space/Enter going to the game, not to this button
-      setUnlockAll(!isUnlockAll());
-    });
-
-    root.querySelector<HTMLButtonElement>('#gs-menu')!.addEventListener('click', () => {
-      if (!this.runtime || this.title) return;
-      this.sound.stopAll();
-      this.runtime.go('MenuScreen');
-    });
-
-    this.hudBtn.addEventListener('click', () => {
-      this.hdHud = !this.hdHud;
-      this.applyHudMode();
-    });
-
-    this.gfxBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.gfxBtn.blur(); // keep Space/Enter going to the game, not to this button
-      this.toggleGraphics();
-    });
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyG' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      this.toggleGraphics();
+      this.setGraphics(!this.hdGraphics);
     });
 
     document.addEventListener('fullscreenchange', () => {
@@ -326,87 +266,283 @@ export class GameShell {
       this.applyScreenFit();
     });
     window.addEventListener('resize', () => this.applyScreenFit());
+  }
 
-    const wideBtn = root.querySelector<HTMLButtonElement>('#gs-wide')!;
-    const showWide = () => {
-      wideBtn.textContent = `Screen: ${screenModeLabel(this.screenMode)}`;
+  // ---------------------------------------------------------------- settings
+
+  private settings(): SettingsMenu {
+    if (!this.settingsMenu) {
+      const { pages, setup } = this.settingsPages();
+      this.settingsMenu = new SettingsMenu(new CanvasLayer(this.renderer, 9500), pages, setup, (mode) => {
+        document.body.classList.remove('settings-open');
+        if (mode === 'setup') writeSetupDone();
+      });
+    }
+    return this.settingsMenu;
+  }
+
+  private openSettings(mode: 'settings' | 'setup', tab?: string): void {
+    this.settings().open(mode, tab);
+    // The on-screen stick and buttons would cover the lines, which are tapped directly.
+    document.body.classList.add('settings-open');
+  }
+
+  /** Every setting of the game, by tab, and the few of them the first-run setup asks about. */
+  private settingsPages(): { pages: SettingsPage[]; setup: SetupPage[] } {
+    const onOff = [{ value: 'on', label: 'ON' }, { value: 'off', label: 'OFF' }];
+    const copter = {
+      kind: 'choice' as const,
+      id: 'copter',
+      label: 'HELICOPTER',
+      help: 'The Coast Guard HH-65 of the original game, or an Italian AW139: air ambulance or fire service.',
+      options: COPTERS.map((c) => ({ value: c.id, label: copterMenuLabel(c.id) })),
+      get: () => this.copter,
+      set: (v: string) => this.changeMusicSettings({ copter: v as CopterId }),
     };
-    showWide();
-    wideBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      wideBtn.blur(); // keep Space/Enter going to the game, not to this button
-      this.screenMode = nextScreenMode(this.screenMode);
-      writeScreenMode(this.screenMode);
-      showWide();
-      this.applyScreenFit();
-    });
-
-    const grabBtn = root.querySelector<HTMLButtonElement>('#gs-grab')!;
-    setEasyGrab(readEasyGrabPref());
-    const showGrab = () => {
-      grabBtn.textContent = `Pickup: ${easyGrab() ? 'Easy' : 'Original'}`;
-      grabBtn.setAttribute('aria-pressed', String(easyGrab()));
+    const flight = {
+      kind: 'choice' as const,
+      id: 'flight',
+      label: 'FLIGHT CONTROLS',
+      help: 'Simplified: the helicopter steadies itself. Pro: you balance tilt and throttle.',
+      options: [{ value: 'simple', label: 'SIMPLIFIED' }, { value: 'pro', label: 'PRO' }],
+      get: () => (this.proControls() ? 'pro' : 'simple'),
+      set: (v: string) => {
+        writeProControls(v === 'pro');
+        this.applyProControls();
+      },
     };
-    showGrab();
-    grabBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      grabBtn.blur(); // keep Space/Enter going to the game, not to this button
-      setEasyGrab(!easyGrab());
-      writeEasyGrabPref(easyGrab());
-      showGrab();
-    });
-
-    const guyBtn = root.querySelector<HTMLButtonElement>('#gs-guy')!;
-    setGuyCare(readGuyCarePref());
-    const showGuy = () => {
-      guyBtn.textContent = `Cable Guy: ${guyCare() ? 'Realistic' : 'Original'}`;
-      guyBtn.setAttribute('aria-pressed', String(guyCare()));
+    const pickup = {
+      kind: 'choice' as const,
+      id: 'pickup',
+      label: 'PICKUP',
+      help: 'Easy: the cable guy grabs people as soon as he touches them. Original: he must stay on them for a moment.',
+      options: [{ value: 'easy', label: 'EASY' }, { value: 'original', label: 'ORIGINAL' }],
+      get: () => (easyGrab() ? 'easy' : 'original'),
+      set: (v: string) => {
+        setEasyGrab(v === 'easy');
+        writeEasyGrabPref(easyGrab());
+      },
     };
-    showGuy();
-    guyBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      guyBtn.blur(); // keep Space/Enter going to the game, not to this button
-      setGuyCare(!guyCare());
-      writeGuyCarePref(guyCare());
-      showGuy();
-    });
-
-    const smoothBtn = root.querySelector<HTMLButtonElement>('#gs-smooth')!;
-    const showSmooth = () => {
-      smoothBtn.textContent = `Motion: ${this.smoothMotion ? 'Smooth' : 'Original'}`;
-      smoothBtn.setAttribute('aria-pressed', String(this.smoothMotion));
+    const guy = {
+      kind: 'choice' as const,
+      id: 'guy',
+      label: 'CABLE GUY',
+      help: 'Realistic: he gets his breath back out of the water, but hard knocks hurt him. Original: neither.',
+      options: [{ value: 'realistic', label: 'REALISTIC' }, { value: 'original', label: 'ORIGINAL' }],
+      get: () => (guyCare() ? 'realistic' : 'original'),
+      set: (v: string) => {
+        setGuyCare(v === 'realistic');
+        writeGuyCarePref(guyCare());
+      },
     };
-    showSmooth();
-    smoothBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      smoothBtn.blur(); // keep Space/Enter going to the game, not to this button
-      this.smoothMotion = !this.smoothMotion;
-      writeSmoothPref(this.smoothMotion);
-      showSmooth();
-      if (this.runtime) this.runtime.smoothMotion = this.smoothMotion;
-      this.title?.setSmoothMotion(this.smoothMotion);
-    });
+    const levels = {
+      kind: 'choice' as const,
+      id: 'levels',
+      label: 'LEVELS',
+      help: 'All unlocked opens every level without touching your saved progress.',
+      options: [{ value: 'progress', label: 'PROGRESS' }, { value: 'all', label: 'ALL UNLOCKED' }],
+      get: () => (isUnlockAll() ? 'all' : 'progress'),
+      set: (v: string) => setUnlockAll(v === 'all'),
+    };
+    const graphics = {
+      kind: 'choice' as const,
+      id: 'graphics',
+      label: 'GRAPHICS',
+      help: 'HD: everything redrawn in high resolution. Original: the pictures and menus of the original game.',
+      options: [{ value: 'hd', label: 'HD' }, { value: 'original', label: 'ORIGINAL' }],
+      get: () => (this.hdGraphics ? 'hd' : 'original'),
+      set: (v: string) => this.setGraphics(v === 'hd'),
+      busy: () => (this.graphicsLoading ? 'LOADING HD…' : null),
+    };
+    const hud = {
+      kind: 'choice' as const,
+      id: 'hud',
+      label: 'HUD',
+      help: 'The gauges and texts shown in flight: sharp, or at the original resolution.',
+      options: [{ value: 'hd', label: 'HD' }, { value: 'original', label: 'ORIGINAL' }],
+      get: () => (this.hdHud ? 'hd' : 'original'),
+      set: (v: string) => {
+        this.hdHud = v === 'hd';
+        writeHdHud(this.hdHud);
+        this.applyHudMode();
+      },
+    };
+    const motion = {
+      kind: 'choice' as const,
+      id: 'motion',
+      label: 'MOTION',
+      help: 'Smooth also draws the movement between the 30 frames a second of the original game.',
+      options: [{ value: 'smooth', label: 'SMOOTH' }, { value: 'original', label: 'ORIGINAL' }],
+      get: () => (this.smoothMotion ? 'smooth' : 'original'),
+      set: (v: string) => {
+        this.smoothMotion = v === 'smooth';
+        writeSmoothPref(this.smoothMotion);
+        if (this.runtime) this.runtime.smoothMotion = this.smoothMotion;
+        this.title?.setSmoothMotion(this.smoothMotion);
+      },
+    };
+    const screenMode = {
+      kind: 'choice' as const,
+      id: 'screen',
+      label: 'SCREEN SHAPE',
+      help: 'In full screen: up to 16:9, the whole of wider screens (Full), or the original shape with black bars.',
+      options: [{ value: 'wide', label: '16:9' }, { value: 'full', label: 'FULL' }, { value: 'orig', label: 'ORIGINAL' }],
+      get: () => this.screenMode,
+      set: (v: string) => {
+        this.screenMode = v as ScreenMode;
+        writeScreenMode(this.screenMode);
+        this.applyScreenFit();
+      },
+    };
+    const fullscreen = {
+      kind: 'choice' as const,
+      id: 'fullscreen',
+      label: 'FULL SCREEN',
+      help: 'Your browser only allows this from a key, a click or a tap, not from a gamepad.',
+      options: onOff,
+      visible: () => Boolean(document.fullscreenEnabled),
+      get: () => (document.fullscreenElement ? 'on' : 'off'),
+      set: () => this.toggleFullscreen(),
+    };
+    const sound = {
+      kind: 'choice' as const,
+      id: 'sound',
+      label: 'SOUND',
+      help: 'Turns off everything you hear, music included.',
+      options: onOff,
+      get: () => (this.sound.isMuted() ? 'off' : 'on'),
+      set: (v: string) => {
+        this.sound.setMuted(v === 'off');
+        writeSoundOn(v === 'on');
+      },
+    };
+    const volume = {
+      kind: 'range' as const,
+      id: 'volume',
+      label: 'VOLUME',
+      help: 'Overall volume of the game.',
+      min: 0,
+      max: 100,
+      step: 10,
+      get: () => Math.round(this.sound.getMasterVolume() * 100),
+      set: (v: number) => {
+        this.sound.setMasterVolume(v / 100);
+        writeVolume(v);
+      },
+    };
+    const musicVolume = {
+      kind: 'range' as const,
+      id: 'musicVolume',
+      label: 'MUSIC VOLUME',
+      help: 'The music only, compared with the other sounds.',
+      min: 0,
+      max: 100,
+      step: 10,
+      get: () => this.music.musicVolume,
+      set: (v: number) => this.changeMusicSettings({ musicVolume: v }),
+    };
+    const levelMusic = {
+      kind: 'choice' as const,
+      id: 'levelMusic',
+      label: 'MUSIC IN LEVELS',
+      help: 'The original game has no music during a mission: turn this on to hear the menu theme there too.',
+      options: onOff,
+      get: () => (this.music.levelMusic ? 'on' : 'off'),
+      set: (v: string) => this.changeMusicSettings({ levelMusic: v === 'on' }),
+    };
+    const deadzone = {
+      kind: 'range' as const,
+      id: 'deadzone',
+      label: 'GAMEPAD DEAD ZONE',
+      help: 'How far the stick moves before the helicopter reacts. Raise it if it drifts by itself.',
+      min: 0,
+      max: MAX_DEADZONE,
+      step: 5,
+      get: () => Math.round(this.input.getDeadzone() * 100),
+      set: (v: number) => {
+        this.input.setDeadzone(v / 100);
+        writeDeadzone(v);
+      },
+    };
+    const touchLayout = {
+      kind: 'action' as const,
+      id: 'touchLayout',
+      label: 'TOUCH CONTROLS',
+      help: 'Drag the on-screen stick and buttons where they are comfortable for you, and choose their size.',
+      button: 'MOVE CONTROLS',
+      visible: () => this.touchControls !== null,
+      run: () => {
+        this.settingsAfterEditing = true;
+        this.settings().close();
+        this.touchControls?.startEditing();
+      },
+    };
+    const exportSaves = {
+      kind: 'action' as const,
+      id: 'export',
+      label: 'EXPORT SAVES',
+      help: 'Downloads your progress in both games as a file.',
+      button: 'DOWNLOAD',
+      run: () => downloadSave(),
+    };
+    const importSaves = {
+      kind: 'action' as const,
+      id: 'import',
+      label: 'IMPORT SAVES',
+      help: 'Loads your progress from a file, in place of the current one. Use a key, a click or a tap for this one.',
+      button: 'CHOOSE FILE',
+      run: () => pickAndImportSave(),
+    };
+    const setupAgain = {
+      kind: 'action' as const,
+      id: 'setup',
+      label: 'FIRST SETUP',
+      help: 'Goes through the questions of the first start again. Your current choices are kept until you change them.',
+      button: 'RUN AGAIN',
+      run: () => this.openSettings('setup'),
+    };
 
-    this.muteBtn.addEventListener('click', () => {
-      this.sound.setMuted(!this.sound.isMuted());
-      this.muteBtn.textContent = `Audio: ${this.sound.isMuted() ? 'OFF' : 'ON'}`;
-    });
+    const keys = (device: string): [string, string][] => {
+      if (device === 'gamepad') {
+        return [['FLY', 'Left stick or D-pad'], ['WINCH, WATER, PHOTO', 'A, X or RT'], ['PAUSE', 'Start'], ['BACK', 'B']];
+      }
+      if (device === 'touch') return [['FLY', 'Stick'], ['WINCH, WATER, PHOTO', 'A'], ['PAUSE', '❚❚'], ['BACK', 'B']];
+      return [['FLY', 'Arrow keys or W A S D'], ['WINCH, WATER, PHOTO', 'Space'], ['PAUSE', 'P or Esc'], ['HD / ORIGINAL GRAPHICS', 'G']];
+    };
+    return {
+      pages: [
+        { title: 'GAMEPLAY', items: [copter, pickup, guy, levels] },
+        { title: 'GRAPHICS', items: [graphics, hud, motion, screenMode, fullscreen] },
+        { title: 'AUDIO', items: [sound, volume, musicVolume, levelMusic] },
+        { title: 'CONTROLS', items: [flight, deadzone, touchLayout], notes: keys },
+        { title: 'SAVES', items: [exportSaves, importSaves, setupAgain] },
+      ],
+      setup: [
+        { title: 'CHOOSE YOUR HELICOPTER', intro: 'You can change everything later in SETTINGS.', items: [copter], pictures: copterPictures() },
+        { title: 'HOW DO YOU WANT TO FLY?', intro: 'Easier or closer to the original game: it is up to you.', items: [flight, pickup, guy] },
+        { title: 'PICTURE AND SOUND', intro: 'Find these and more in SETTINGS, on the start screen, the level menus and the pause menu.', items: [graphics, screenMode, volume, levelMusic] },
+      ],
+    };
+  }
 
-    root.querySelector<HTMLButtonElement>('#gs-fs')!.addEventListener('click', () => {
-      this.toggleFullscreen();
-    });
+  /** Changes the settings the pause menu shows too, so both always agree. */
+  private changeMusicSettings(change: Partial<PauseSettings>): void {
+    Object.assign(this.music, change);
+    this.applyMusicSettings(this.music);
+  }
 
-    const dzSlider = root.querySelector<HTMLInputElement>('#dbg-dz')!;
-    const dzVal = root.querySelector('#dbg-dz-val')!;
-    dzSlider.addEventListener('input', () => {
-      const v = Number(dzSlider.value);
-      dzVal.textContent = v.toFixed(2);
-      this.input.setDeadzone(v);
-    });
+  /** Pro controls in the running game or, before one starts, as last chosen or saved. */
+  private proControls(): boolean {
+    const rt = this.runtime ?? this.title?.runtimeOf(this.activeGame);
+    return rt ? rt.globals.gProControls === 1 : readProControls() ?? false;
+  }
 
-    root.querySelector<HTMLInputElement>('#gs-vol')!.addEventListener('input', (e) => {
-      this.sound.setMasterVolume(Number((e.target as HTMLInputElement).value));
-    });
+  /** Gives the games the chosen flight controls; with no choice yet, each keeps its save's. */
+  private applyProControls(): void {
+    const pro = readProControls();
+    if (pro === null) return;
+    const games = [this.runtime, this.title?.runtimeOf('rescueblade'), this.title?.runtimeOf('bermuda')];
+    for (const rt of games) if (rt) rt.globals.gProControls = pro ? 1 : 0;
   }
 
   /** On the menu, enter it again so the lock signs over levels 4-6 and 7-9 follow the setting. */
@@ -521,7 +657,7 @@ export class GameShell {
     const registry = createBehaviorRegistry(gameId);
     this.runtime = new MovieRuntime(bundle, this.input, this.sound, this.textCache, registry);
     this.runtime.smoothMotion = this.smoothMotion;
-    this.controlsBtn.textContent = `Controls: ${this.runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
+    this.applyProControls();
     this.statusEl.textContent = `${gameId} (${bundle.texturesByKey.size} tex)`;
     this.loading = false;
   }
@@ -566,6 +702,8 @@ export class GameShell {
       this.activeGame,
     );
     this.title.setSmoothMotion(this.smoothMotion);
+    this.applyProControls();
+    if (!readSetupDone()) this.openSettings('setup');
     this.statusEl.textContent = 'Choose a game';
     this.loading = false;
   }
@@ -630,7 +768,7 @@ export class GameShell {
     runtime.go('MenuScreen');
     this.runtime = runtime;
     runtime.smoothMotion = this.smoothMotion;
-    this.controlsBtn.textContent = `Controls: ${runtime.globals.gProControls === 1 ? 'Pro' : 'Simplified'}`;
+    this.applyProControls();
     this.statusEl.textContent = `${gameId} (${runtime.bundle.texturesByKey.size} tex)`;
     this.loading = false;
   }
@@ -654,7 +792,6 @@ export class GameShell {
     for (const bundle of this.bundles.values()) {
       applyTextureModes(bundle, this.textureModes());
     }
-    this.hudBtn.textContent = `HUD: ${this.hdHud ? 'HD' : 'Original'}`;
   }
 
   private textureModes() {
@@ -665,15 +802,10 @@ export class GameShell {
     return this.savedMusic.copter ?? 'hh65';
   }
 
-  private updateCopterButton(): void {
-    this.copterBtn.textContent = `Helicopter: ${copterLabel(this.copter)}`;
-  }
-
   /** Swaps the player helicopter's frames in every loaded game (loading them once) and saves the choice. */
   private async setCopter(id: CopterId): Promise<void> {
     this.savedMusic = { ...this.savedMusic, copter: id };
     writeCopter(id);
-    this.updateCopterButton();
     setCopterShadowScale(copterDrawScale(id));
     this.applyCopterSound(id);
     if (id !== 'hh65') {
@@ -690,16 +822,11 @@ export class GameShell {
     void this.sound.setSoundOverride(ENGINE_SOUND_MEMBER, url, true);
   }
 
-  private toggleGraphics(): void {
-    if (this.gfxBtn.disabled) return;
-    this.hdGraphics = !this.hdGraphics;
-    writeGraphicsPref(this.hdGraphics);
-    this.updateGraphicsButton();
+  private setGraphics(hd: boolean): void {
+    if (this.graphicsLoading || hd === this.hdGraphics) return;
+    this.hdGraphics = hd;
+    writeGraphicsPref(hd);
     void this.applyGraphicsMode();
-  }
-
-  private updateGraphicsButton(): void {
-    this.gfxBtn.textContent = `Graphics: ${this.hdGraphics ? 'HD' : 'Original'}`;
   }
 
   /** Switches every loaded game between original and upscaled bitmaps (loading them once). */
@@ -708,11 +835,12 @@ export class GameShell {
     if (want) {
       const bundle = this.bundles.get(this.activeGame);
       if (bundle && !bundle.hdBitmapTexturesByKey) {
-        this.gfxBtn.disabled = true;
-        this.gfxBtn.textContent = 'Graphics: loading HD...';
-        await loadHdBitmaps(bundle, this.renderer);
-        this.gfxBtn.disabled = false;
-        this.updateGraphicsButton();
+        this.graphicsLoading = true;
+        try {
+          await loadHdBitmaps(bundle, this.renderer);
+        } finally {
+          this.graphicsLoading = false;
+        }
       }
     }
     if (this.hdGraphics !== want) return;
@@ -748,7 +876,7 @@ export class GameShell {
   }
 
   /** Acts on the pause menu's choice. True when the game was left for the start screen. */
-  private leavePause(choice: PauseChoice): boolean {
+  private leavePause(choice: Exclude<PauseChoice, 'settings'>): boolean {
     const rt = this.runtime!;
     rt.globals.gPaused = 0;
     if (choice === 'resume') {
@@ -766,11 +894,15 @@ export class GameShell {
 
   /** Whether the page may reload now to update the game (see ui/UpdateCheck.ts). */
   public updateMoment(): UpdateMoment {
-    if (this.loading || this.touchControls?.isEditing) return 'menu';
+    if (this.loading || this.touchControls?.isEditing || this.settingsMenu?.isOpen) return 'menu';
     const labels = this.runtime?.bundle.manifest.frameLabels;
     const section = labels ? sectionLabel(labels, this.runtime!.currentFrame) : null;
     if (!this.title && section !== 'StartScreen' && section !== 'MenuScreen') return 'busy';
     return performance.now() - this.lastInputAt >= UPDATE_IDLE_MS ? 'idle' : 'menu';
+  }
+
+  private settingsSprites(state: InputState): RenderSprite[] {
+    return this.settingsMenu?.isOpen ? this.settingsMenu.sprites(state) : [];
   }
 
   public tick(dtSec: number, state: InputState): void {
@@ -784,13 +916,24 @@ export class GameShell {
     }
     // While a game loads, keep whatever plays: the theme carries on from the title into a menu.
     if (!this.loading) this.sound.setMusicPlaying(this.musicWanted());
+    const shown = state;
+    if (this.settingsMenu?.isOpen && !this.loading) {
+      this.settingsMenu.update(state);
+      // The screen underneath goes on (a paused level stays paused) but gets none of this input.
+      state = withoutInput(state);
+    }
     if (this.title && !this.loading) {
-      const picked = this.title.update(dtSec, state);
+      this.settingsButton ??= new SettingsButton(this.textCache);
+      const { pressed, rest } = this.settingsButton.updateOnTitle(state, this.consoleOn());
+      if (pressed) this.openSettings('settings');
+      const picked = this.title.update(dtSec, rest);
       let sprites = this.title.sprites();
       if (this.consoleOn()) {
         const runtimes = { rescueblade: this.title.runtimeOf('rescueblade'), bermuda: this.title.runtimeOf('bermuda') };
-        sprites = [...this.menuRemaster().sky(), ...this.consoleMenus().titleSprites(this.title.selection, runtimes, state)];
+        sprites = [...this.menuRemaster().sky(), ...this.consoleMenus().titleSprites(this.title.selection, runtimes, state, this.settingsButton.focused)];
       } else if (this.hdGraphics) sprites = this.menuRemaster().decorateTitle(this.title.runtimeOf('bermuda'), sprites);
+      if (!this.consoleOn()) sprites.push(this.settingsButton.labelSprite(state, this.settingsButton.focused));
+      sprites.push(...this.settingsSprites(shown));
       this.renderer.renderFrame(this.title.bgColor, sprites);
       this.frameEl.textContent = `Title: ${this.title.selection}`;
       if (picked) void this.startFromTitle(picked);
@@ -799,10 +942,14 @@ export class GameShell {
       const onMenu = section === 'MenuScreen';
       this.menuBack ??= new MenuBackButton(this.textCache);
       const backFocused = onMenu && this.runtime.globals.gMenuFocus === MENU_FOCUS_BACK;
+      this.settingsButton ??= new SettingsButton(this.textCache);
+      const settingsFocused = onMenu && this.runtime.globals.gMenuFocus === MENU_FOCUS_SETTINGS;
       const consoleScreen = this.consoleScreen(section);
       if (consoleScreen !== 'menu') this.console?.resetMenu();
       if (consoleScreen === 'menu') {
-        if (this.consoleMenus().menuUpdate(this.runtime, state).kind === 'back') {
+        const choice = this.consoleMenus().menuUpdate(this.runtime, state).kind;
+        if (choice === 'settings') this.openSettings('settings');
+        if (choice === 'back') {
           this.console?.resetMenu();
           void this.showTitle();
           return;
@@ -812,13 +959,17 @@ export class GameShell {
       } else if (onMenu && this.menuBack.pressed(state, backFocused)) {
         void this.showTitle();
         return;
+      } else if (onMenu && this.settingsButton.pressedOnMenu(state, settingsFocused)) {
+        this.openSettings('settings');
+        state = withoutInput(state);
       }
       const paused = isLevelSection(section) && this.runtime.globals.gPaused !== 0;
       let gameInput = state;
       if (paused && this.wasPaused && this.pauseMenu) {
         const choice = this.pauseMenu.update(state);
         if (choice) {
-          if (choice !== 'setting' && this.leavePause(choice)) return;
+          if (choice === 'settings') this.openSettings('settings');
+          else if (choice !== 'setting' && this.leavePause(choice)) return;
           // The key or tap that picked the item must not also reach the helicopter.
           gameInput = withoutInputEdges(state);
         }
@@ -848,7 +999,7 @@ export class GameShell {
       if (onMenu && !nowScreen) {
         const back = this.menuBack.sprites(state, backFocused);
         if (remaster) sprites.push(remaster.backButtonPill(back.some((b) => b.blend >= 100)));
-        sprites.push(...back);
+        sprites.push(...back, this.settingsButton.labelSprite(state, settingsFocused));
       }
       const nowPaused =
         isLevelSection(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) &&
@@ -861,6 +1012,7 @@ export class GameShell {
         sprites.push(...this.pauseMenu.sprites());
       }
       this.wasPaused = nowPaused;
+      sprites.push(...this.settingsSprites(shown));
       this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, sprites);
       const lbl = this.runtime.bundle.manifest.frameLabels.find((l) => l.frame === this.runtime!.currentFrame)?.label;
       this.frameEl.textContent = lbl ? `F${this.runtime.currentFrame} (${lbl})` : `F${this.runtime.currentFrame}`;
@@ -959,6 +1111,23 @@ function hideSplash(): void {
   const remove = () => splash.remove();
   splash.addEventListener('transitionend', remove, { once: true });
   window.setTimeout(remove, 600);
+}
+
+/** The pictures of the helicopters for the first-run setup, by id; they appear as they load. */
+function copterPictures(): Map<string, HTMLImageElement> {
+  const out = new Map<string, HTMLImageElement>();
+  for (const { id } of COPTERS) {
+    const img = new Image();
+    img.onload = () => out.set(id, img);
+    img.src = `${import.meta.env.BASE_URL}assets/rescueblade/bitmaps_hd/${id === 'hh65' ? '' : `skins/${id}/`}3_001__COASTG_4.webp`;
+  }
+  return out;
+}
+
+/** Input for a screen under the settings: nothing pressed, no pointer on it. */
+function withoutInput(state: InputState): InputState {
+  const quiet = withoutInputEdges(state);
+  return { ...quiet, pointer: { ...quiet.pointer, inside: false, isDown: false } };
 }
 
 /** Input for a game frame under a console screen: nothing but the R+I+X unlock. */
