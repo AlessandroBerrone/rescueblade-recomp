@@ -441,12 +441,20 @@ def bloom(img, lamps, scale):
     return out
 
 
-def blades(w, h, scale, rows, color="#20242e"):
-    """Motion-blurred rotor blades: rows (x0, y0, x1, y1, width0, width1, alpha0, alpha1)."""
+def blades(w, h, scale, rows, color="#20242e", edge=None, tip=None):
+    """Motion-blurred rotor blades: rows (x0, y0, x1, y1, width0, width1, alpha0, alpha1).
+
+    edge: colour of a lit strip along the upper side of each blade, tip: colour of its end;
+    together they keep dark blades readable against a dark sky."""
+
+    def rgb_of(c):
+        return np.array([int(c[i : i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
+
     ss = 2
     yy, xx = np.mgrid[0 : h * scale * ss, 0 : w * scale * ss].astype(np.float32)
     xx, yy = (xx + 0.5) / (scale * ss), (yy + 0.5) / (scale * ss)
     a = np.zeros(xx.shape, np.float32)
+    rgb = np.broadcast_to(rgb_of(color), xx.shape + (3,)).copy()
     for x0, y0, x1, y1, w0, w1, a0, a1 in rows:
         dx, dy = x1 - x0, y1 - y0
         ln = math.hypot(dx, dy)
@@ -455,10 +463,21 @@ def blades(w, h, scale, rows, color="#20242e"):
         half = (w0 + (w1 - w0) * np.clip(t, 0, 1)) / 2
         soft = np.clip(1 - (off / np.maximum(half, 0.05)) ** 2, 0, 1) ** 0.6
         along = np.clip(t * ln / 0.4, 0, 1) * np.clip((1 - t) * ln / 3, 0, 1)
-        a = np.maximum(a, soft * along * (a0 + (a1 - a0) * np.clip(t, 0, 1)))
-    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((w * scale, h * scale), Image.LANCZOS)) / 255
-    rgb = np.array([int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
-    return np.concatenate([np.broadcast_to(rgb, a.shape + (3,)), a[..., None]], -1).astype(np.float32)
+        new = soft * along * (a0 + (a1 - a0) * np.clip(t, 0, 1))
+        paint_ = np.broadcast_to(rgb_of(color), xx.shape + (3,))
+        if edge:
+            up = ((yy - y0) * dx - (xx - x0) * dy) / ln * (-1 if dx > 0 else 1) / np.maximum(half, 0.05)
+            lit = np.clip((up - 0.05) / 0.35, 0, 1)[..., None]
+            paint_ = paint_ + (rgb_of(edge) - paint_) * lit
+        if tip:
+            end = np.clip((t - 0.86) / 0.02, 0, 1)[..., None]
+            paint_ = paint_ + (rgb_of(tip) - paint_) * end
+        rgb = np.where((new > a)[..., None], paint_, rgb)
+        a = np.maximum(a, new)
+    # average colour weighted by alpha, so that edges take no colour from empty pixels
+    lay = np.concatenate([rgb * a[..., None], a[..., None]], -1).reshape(h * scale, ss, w * scale, ss, 4).mean((1, 3))
+    lay[..., :3] = np.where(lay[..., 3:] > 1e-4, lay[..., :3] / np.maximum(lay[..., 3:], 1e-4), rgb_of(color))
+    return lay.astype(np.float32)
 
 
 __all__ = [n for n in dir() if not n.startswith("_")]
