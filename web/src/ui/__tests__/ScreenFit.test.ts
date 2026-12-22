@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentRect, FULL_ASPECT, fitAspect, nextScreenMode, STAGE_ASPECT, WIDE_ASPECT } from '../ScreenFit.ts';
+import { contentRect, FULL_ASPECT, fitAspect, MAX_RENDER_SCALE, nativeRenderScale, nextScreenMode, STAGE_ASPECT, WIDE_ASPECT } from '../ScreenFit.ts';
 
 describe('fitAspect', () => {
   it('fills a 16:9 screen when widescreen is on', () => {
@@ -59,6 +59,22 @@ describe('contentRect', () => {
   it('is the element itself for a windowed canvas', () => {
     const rect = { left: 10, top: 20, width: 512, height: 330 };
     expect(contentRect(rect, 512 / 330)).toEqual(rect);
+  });
+});
+
+describe('nativeRenderScale', () => {
+  it('draws one pixel per screen pixel', () => {
+    expect(nativeRenderScale(3840, 2160, WIDE_ASPECT, 1) * 330).toBeCloseTo(2160);
+    expect(nativeRenderScale(2560, 1440, WIDE_ASPECT, 1) * 330).toBeCloseTo(1440);
+  });
+  it('counts device pixels when the system scales the page', () => {
+    expect(nativeRenderScale(1920, 1080, WIDE_ASPECT, 2) * 330).toBeCloseTo(2160);
+  });
+  it('follows the picture, not the bars above and below it', () => {
+    expect(nativeRenderScale(1920, 1200, WIDE_ASPECT, 1) * 330).toBeCloseTo(1080);
+  });
+  it('stops at 4K', () => {
+    expect(nativeRenderScale(7680, 4320, WIDE_ASPECT, 1)).toBe(MAX_RENDER_SCALE);
   });
 });
 

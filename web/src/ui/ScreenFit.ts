@@ -10,7 +10,8 @@
  * The choice is remembered.
  */
 
-export const STAGE_ASPECT = 512 / 330;
+const STAGE_H = 330;
+export const STAGE_ASPECT = 512 / STAGE_H;
 export const WIDE_ASPECT = 16 / 9;
 /** Widest shape "Full" follows: a little past 21:9 (2.33), so 3440x1440 monitors are filled. */
 export const FULL_ASPECT = 2.4;
@@ -77,6 +78,18 @@ export function canvasPictureRect(el: HTMLElement): { left: number; top: number;
 export function onPicture(el: HTMLElement, clientX: number, clientY: number): boolean {
   const r = canvasPictureRect(el);
   return clientX >= r.left && clientX <= r.left + r.width && clientY >= r.top && clientY <= r.top + r.height;
+}
+
+/** Sharpest the game is ever drawn: 4K (2160 lines). Beyond it the cost grows and the eye gains nothing. */
+export const MAX_RENDER_SCALE = 2160 / STAGE_H;
+
+/**
+ * Render pixels per stage pixel that match the screen one to one, for a picture of shape
+ * `aspect` fitted into viewW x viewH CSS px at `dpr` device pixels each. Never above 4K.
+ */
+export function nativeRenderScale(viewW: number, viewH: number, aspect: number, dpr: number): number {
+  if (!(viewW > 0 && viewH > 0 && aspect > 0 && dpr > 0)) return 1;
+  return Math.min(MAX_RENDER_SCALE, (Math.min(viewH, viewW / aspect) * dpr) / STAGE_H);
 }
 
 /** Saved choice; with none, phones and tablets start on "Full", desktops on "16:9". */

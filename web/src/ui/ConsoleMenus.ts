@@ -5,7 +5,7 @@ import type { WebGL2StageRenderer } from '../engine/render/WebGL2StageRenderer.t
 import type { MovieRuntime } from '../engine/runtime/MovieRuntime.ts';
 import { isLevelOpen, tryStartLevel } from '../games/shared/coreBehaviors.ts';
 import {
-  backPill, bottomBar, CanvasLayer, chip, fitSize, glass, inside, ORANGE, PALE, pill, ring, roundRect, SCALE, text,
+  backPill, bottomBar, CanvasLayer, chip, fitSize, glass, inside, ORANGE, PALE, pill, pxScale, ring, roundRect, text,
   textWidth, topBar, wrap, type Rect,
 } from './canvasKit.ts';
 import { SETTINGS_PILL } from './SettingsButton.ts';
@@ -531,7 +531,7 @@ export class ConsoleMenus {
       const lit = this.briefFocus.kind === 'takeoff';
       c.save();
       c.shadowColor = lit ? 'rgba(255, 120, 30, 0.6)' : 'rgba(0, 10, 30, 0.4)';
-      c.shadowBlur = (lit ? 12 : 6) * SCALE;
+      c.shadowBlur = (lit ? 12 : 6) * pxScale(c);
       roundRect(c, G.x, G.y, G.w, G.h, G.h / 2);
       const fill = c.createLinearGradient(0, G.y, 0, G.y + G.h);
       fill.addColorStop(0, lit ? '#ffa04a' : 'rgba(255, 140, 50, 0.75)');
@@ -576,8 +576,8 @@ export class ConsoleMenus {
     const R = sel ? grow(r, 3) : r;
     g.save();
     g.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    g.shadowBlur = 14 * SCALE;
-    g.shadowOffsetY = 6 * SCALE;
+    g.shadowBlur = 14 * pxScale(g);
+    g.shadowOffsetY = 6 * pxScale(g);
     roundRect(g, R.x, R.y, R.w, R.h, 10);
     g.fillStyle = '#0a2550';
     g.fill();
@@ -618,8 +618,8 @@ export class ConsoleMenus {
     const R = shake ? { ...r, x: r.x + Math.sin(performance.now() / 25) * 2 } : r;
     g.save();
     g.shadowColor = 'rgba(0, 0, 0, 0.4)';
-    g.shadowBlur = (focused ? 10 : 7) * SCALE;
-    g.shadowOffsetY = 3 * SCALE;
+    g.shadowBlur = (focused ? 10 : 7) * pxScale(g);
+    g.shadowOffsetY = 3 * pxScale(g);
     roundRect(g, R.x, R.y, R.w, R.h, 6);
     g.fillStyle = '#0a2550';
     g.fill();
@@ -670,6 +670,8 @@ export class ConsoleMenus {
       const s = Math.max(r.w / img.width, r.h / img.height);
       const w = img.width * s;
       const h = img.height * s;
+      // The pictures are sized for a 4K screen: on smaller ones they shrink a lot.
+      g.imageSmoothingQuality = 'high';
       g.drawImage(img, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
     } else {
       g.fillStyle = '#123a72';
@@ -746,7 +748,7 @@ function rewrapTip(tip: string, maxW: number, size: number): string[] {
 function padlock(g: CanvasRenderingContext2D, cx: number, cy: number, color: string): void {
   g.save();
   g.shadowColor = 'rgba(0, 0, 0, 0.5)';
-  g.shadowBlur = 4 * SCALE;
+  g.shadowBlur = 4 * pxScale(g);
   g.strokeStyle = color;
   g.lineWidth = 2.2;
   g.beginPath();

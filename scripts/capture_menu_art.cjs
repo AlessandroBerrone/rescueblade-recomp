@@ -4,7 +4,7 @@
 //
 // Needs the dev server (cd web && npx vite --port 5173) and Playwright. HD graphics, HH-65.
 // Usage: node scripts/capture_menu_art.cjs [http://127.0.0.1:5173/]
-// Add level names after the address (rescueblade-6 bermuda-2) to retake only those.
+// Add level names after the address (rescueblade-6 bermuda-2) to retake only those; "cards" is the title cards.
 const path = require('node:path');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
@@ -101,7 +101,8 @@ im.save(sys.argv[2], quality=82, method=6)
 (async () => {
   fs.mkdirSync(path.join(OUT, 'levels'), { recursive: true });
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 });
+  // A 1360 px wide game window at 2x: enough pixels for cards sharp on a 4K screen.
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1010 }, deviceScaleFactor: 2 });
   await page.addInitScript(() => {
     const raf = window.requestAnimationFrame.bind(window);
     let held = false;
@@ -118,11 +119,14 @@ im.save(sys.argv[2], quality=82, method=6)
         }),
       );
   });
-  // No first-run setup over the start screen.
-  await page.addInitScript(() => localStorage.setItem('rc_setup_done', '1'));
+  // No first-run setup over the start screen, and a large window.
+  await page.addInitScript(() => {
+    localStorage.setItem('rc_setup_done', '1');
+    localStorage.setItem('rc_stage_width', '1360');
+  });
 
   // Title cards: the split start screen without its titles and without the dimmed half.
-  if (!only.length) {
+  if (!only.length || only.includes('cards')) {
     await page.goto(URL);
     await ready(page);
     await page.evaluate(() => {
@@ -151,6 +155,7 @@ im.crop((w // 2, 0, w, h)).save(sys.argv[3], quality=84, method=6)
   }
 
   for (const [game, scenes] of Object.entries(SCENES)) {
+    if (only.length && !only.some((name) => name.startsWith(game))) continue;
     // The page draws only when asked, so the flight takes no longer than its ticks.
     await page.goto(`${URL}?game=${game}`);
     await ready(page);
@@ -165,7 +170,7 @@ im.crop((w // 2, 0, w, h)).save(sys.argv[3], quality=84, method=6)
       await page.evaluate(() => window.__draw());
       const png = path.join(TMP, `${game}-${n}.png`);
       await canvasPng(page, png);
-      toWebp(png, path.join(OUT, 'levels', `${game}-${n}.webp`), 640);
+      toWebp(png, path.join(OUT, 'levels', `${game}-${n}.webp`), 1280);
       console.log(`${game} ${n}`);
     }
   }

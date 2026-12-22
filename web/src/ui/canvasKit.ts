@@ -9,8 +9,6 @@ import type { WebGL2StageRenderer } from '../engine/render/WebGL2StageRenderer.t
 
 export const STAGE_W = 512;
 export const STAGE_H = 330;
-/** Canvas pixels per stage pixel. */
-export const SCALE = 3;
 export const FONT = `"${AGENCY_SUBSTITUTE}", "Agency FB", "Arial Narrow", sans-serif`;
 export const ORANGE = '#ff8a2a';
 export const PALE = '#9cc3ef';
@@ -35,6 +33,9 @@ export function fitSize(s: string, maxW: number, size: number, min: number, weig
   while (z > min && textWidth(s, z, weight) > maxW) z -= 0.5;
   return z;
 }
+
+/** Canvas pixels per stage pixel: shadows ignore the canvas transform, so they are sized with this. */
+export const pxScale = (g: CanvasRenderingContext2D) => g.getTransform().a;
 
 export function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, weight: number, align: CanvasTextAlign = 'left', spacing = 0): void {
   g.font = `${weight} ${size}px ${FONT}`;
@@ -92,8 +93,8 @@ export function ring(g: CanvasRenderingContext2D, r: Rect, radius: number): void
 export function glass(g: CanvasRenderingContext2D, r: Rect, radius: number): void {
   g.save();
   g.shadowColor = 'rgba(0, 8, 25, 0.45)';
-  g.shadowBlur = 12 * SCALE;
-  g.shadowOffsetY = 5 * SCALE;
+  g.shadowBlur = 12 * pxScale(g);
+  g.shadowOffsetY = 5 * pxScale(g);
   roundRect(g, r.x, r.y, r.w, r.h, radius);
   const fill = g.createLinearGradient(0, r.y, 0, r.y + r.h);
   fill.addColorStop(0, 'rgba(10, 36, 74, 0.88)');
@@ -174,7 +175,10 @@ export function backPill(g: CanvasRenderingContext2D, r: Rect, label: string, fo
   text(g, label, r.x + r.w / 2, r.y + 14, 11, focused ? '#08142c' : '#d6e6f8', 700, 'center', 0.5);
 }
 
-/** One canvas covering the whole (widened) view, repainted only when its `key` changes. */
+/**
+ * One canvas covering the whole (widened) view, repainted only when its `key` or the render
+ * scale changes. It has the render's own resolution, so type and outlines are never enlarged.
+ */
 export class CanvasLayer {
   private canvas: HTMLCanvasElement | null = null;
   private tex: TextureEntry | null = null;
@@ -211,10 +215,12 @@ export class CanvasLayer {
   }
 
   public paint(key: string, W: number, draw: (g: CanvasRenderingContext2D) => void): void {
-    if (key === this.drawnKey && this.tex) return;
-    this.drawnKey = key;
-    const cw = Math.round(W * SCALE);
-    const ch = STAGE_H * SCALE;
+    const scale = this.renderer.getRenderScale();
+    const drawKey = `${scale}|${key}`;
+    if (drawKey === this.drawnKey && this.tex) return;
+    this.drawnKey = drawKey;
+    const cw = Math.round(W * scale);
+    const ch = Math.round(STAGE_H * scale);
     this.canvas ??= document.createElement('canvas');
     const resized = this.canvas.width !== cw || this.canvas.height !== ch;
     if (resized) {
@@ -224,7 +230,7 @@ export class CanvasLayer {
     const g = this.canvas.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, cw, ch);
-    g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    g.setTransform(scale, 0, 0, scale, 0, 0);
     draw(g);
     if (!this.tex || resized) {
       if (this.tex) this.renderer.deleteTexture(this.tex);
