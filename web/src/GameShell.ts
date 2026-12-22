@@ -4,6 +4,7 @@ import {
   applyTextureModes,
   loadGameAssets,
   loadCopterSkin,
+  loadCopterTurn,
   loadHdBitmaps,
   type GameId,
   type LoadedGameBundle,
@@ -88,6 +89,9 @@ export class GameShell {
   private hdGraphics = readGraphicsPref();
   private screenMode = readScreenMode(wantsTouchControls());
   private smoothMotion = readSmoothPref();
+  /** In-between headings of each helicopter flown so far (see CopterTurn.ts). */
+  private readonly copterTurns = new Map<CopterId, Map<string, TextureEntry>>();
+  private readonly turnsRequested = new Set<CopterId>();
 
   private readonly statusEl: HTMLElement;
   private readonly frameEl: HTMLElement;
@@ -677,6 +681,7 @@ export class GameShell {
     setCopterShadowScale(copterDrawScale(this.copter));
     if (this.copter !== 'hh65') await loadCopterSkin(bundle, this.renderer, this.copter, copterDrawScale(this.copter));
     applyTextureModes(bundle, this.textureModes());
+    void this.loadTurn();
     return bundle;
   }
 
@@ -795,7 +800,24 @@ export class GameShell {
   }
 
   private textureModes() {
-    return { hdHud: this.hdHud, hdGraphics: this.hdGraphics, copter: this.copter === 'hh65' ? undefined : this.copter };
+    return {
+      hdHud: this.hdHud,
+      hdGraphics: this.hdGraphics,
+      copter: this.copter === 'hh65' ? undefined : this.copter,
+      copterTurn: this.copterTurns.get(this.copter),
+    };
+  }
+
+  /**
+   * Loads the chosen helicopter's in-between headings (once) for smooth turns, in the
+   * background: until they are ready it turns through the original headings.
+   */
+  private async loadTurn(): Promise<void> {
+    const id = this.copter;
+    if (this.turnsRequested.has(id) || (id === 'hh65' && !this.hdGraphics)) return;
+    this.turnsRequested.add(id);
+    this.copterTurns.set(id, await loadCopterTurn(this.renderer, id, copterDrawScale(id)));
+    for (const bundle of this.bundles.values()) applyTextureModes(bundle, this.textureModes());
   }
 
   private get copter(): CopterId {
@@ -814,6 +836,7 @@ export class GameShell {
     }
     if (this.copter !== id) return;
     for (const bundle of this.bundles.values()) applyTextureModes(bundle, this.textureModes());
+    void this.loadTurn();
   }
 
   /** Plays the chosen helicopter's own engine loop in place of the original one. */
@@ -848,6 +871,7 @@ export class GameShell {
       if (want && !bundle.hdBitmapTexturesByKey) await loadHdBitmaps(bundle, this.renderer);
       applyTextureModes(bundle, this.textureModes());
     }
+    void this.loadTurn();
   }
 
   /**

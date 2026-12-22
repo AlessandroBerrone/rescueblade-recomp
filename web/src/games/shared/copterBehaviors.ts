@@ -1,5 +1,6 @@
 import type { BehaviorFactory, MovieRuntimeContext, SpriteInstance } from '../../engine/runtime/DirectorTypes.ts';
 import { easyGrab, inEasyGrabBox } from '../../engine/runtime/EasyGrab.ts';
+import { HeadingFollower } from '../../engine/runtime/CopterTurn.ts';
 import { breathe, knock } from '../../engine/runtime/CableGuyCare.ts';
 import { HIT_CHANNEL, SOUND_CHANNELS, wrapWorldX } from './coreBehaviors.ts';
 import { WinchButton } from './winchInput.ts';
@@ -15,6 +16,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
     // started on 14 (three-quarter view, nose towards the player); start fully
     // facing right, the way the level scrolls.
     let thisMember = COPTER_START_MEMBER;
+    let drawnHeading = new HeadingFollower(COPTER_START_MEMBER);
     let delayCount = 0;
     let rotorToggle = 0;
     let throttle = 0.95;
@@ -241,6 +243,8 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         sp.vars.Yvel = 0;
         thisMember = COPTER_START_MEMBER;
         sp.member = thisMember;
+        drawnHeading = new HeadingFollower(thisMember);
+        sp.vars.heading = thisMember;
         delayCount = 0;
         rotorToggle = 0;
         throttle = 0.95;
@@ -297,6 +301,8 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
         }
         delayCount++;
         sp.member = thisMember + rotorToggle * 21;
+        // Only for drawing with "Motion: Smooth" (see CopterTurn.ts).
+        sp.vars.heading = drawnHeading.tick(thisMember);
         const tiltAngle = Number(sp.vars.tiltAngle ?? 0);
         const yVel = Number(sp.vars.Yvel ?? 0);
         sp.rotation = tiltAngle;

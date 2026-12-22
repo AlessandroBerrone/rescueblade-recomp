@@ -2,6 +2,7 @@ import type { TextParaStyle, TextRunStyle } from '../render/textLayout.ts';
 import { buildHdHudTextures } from '../render/HdHudTextures.ts';
 import type { TextureEntry } from '../render/types.ts';
 import type { WebGL2StageRenderer } from '../render/WebGL2StageRenderer.ts';
+import { turnKeys } from '../runtime/CopterTurn.ts';
 
 export type GameId = 'rescueblade' | 'bermuda';
 
@@ -104,6 +105,8 @@ export interface LoadedGameBundle {
   /** Alternative player helicopters (skins.json): skin id -> its frames, loaded on first use. */
   skinTexturesByKey?: Map<string, Map<string, TextureEntry>>;
   skinsLoading?: Map<string, Promise<void>>;
+  /** In-between headings of the player's helicopter as now drawn (see CopterTurn.ts); unset = none. */
+  copterTurn?: Map<string, TextureEntry>;
   mapsByLevel: Map<number, { tileIds: number[]; tileHeights: number[]; sceneryIds: number[] }>;
 }
 
@@ -114,6 +117,8 @@ export interface TextureModes {
   hdGraphics: boolean;
   /** Alternative helicopter whose frames replace the player's (when loaded), e.g. 'aw139'. */
   copter?: string;
+  /** The in-between headings of that helicopter (HH-65 when copter is unset), when loaded. */
+  copterTurn?: Map<string, TextureEntry>;
 }
 
 /** Rebuilds the active texture map: original bitmaps, then HD bitmaps, then the HD HUD. */
@@ -128,6 +133,8 @@ export function applyTextureModes(bundle: LoadedGameBundle, modes: TextureModes)
   if (skin) {
     for (const [key, tex] of skin) bundle.texturesByKey.set(key, tex);
   }
+  // They match the HD art only, not the original HH-65 frames.
+  bundle.copterTurn = skin || (modes.hdGraphics && !modes.copter) ? modes.copterTurn : undefined;
   if (modes.hdHud && bundle.hdTexturesByKey) {
     for (const [key, tex] of bundle.hdTexturesByKey) bundle.texturesByKey.set(key, tex);
   }
@@ -233,6 +240,33 @@ export function loadCopterSkin(
   })();
   bundle.skinsLoading.set(skin, task);
   return task;
+}
+
+/**
+ * Loads a player helicopter's in-between headings (scripts/render_copter_model.py --turn).
+ * They are the same in both games, so only RescueBlade's folder has them. A missing file
+ * leaves the nearest original heading in its place.
+ */
+export async function loadCopterTurn(
+  renderer: WebGL2StageRenderer,
+  copter: string,
+  drawScale = 1
+): Promise<Map<string, TextureEntry>> {
+  const out = new Map<string, TextureEntry>();
+  const base = `${import.meta.env.BASE_URL}assets/rescueblade/bitmaps_hd/turn/${copter}`;
+  await Promise.all(
+    turnKeys().map((key) =>
+      loadImage(`${base}/${key}.webp`)
+        .then((img) => {
+          out.set(
+            key,
+            renderer.createImageTexture(img, 64, 16, true, { logicalWidth: 128, logicalHeight: 32, drawScale })
+          );
+        })
+        .catch(() => undefined)
+    )
+  );
+  return out;
 }
 
 export function memberKey(castLib: number, member: number): string {
