@@ -7,11 +7,12 @@ import type { MovieRuntime } from '../engine/runtime/MovieRuntime.ts';
  * "Remastered" start screen, level menus and mission briefings (HD graphics only).
  *
  * The original screens draw a pre-rendered helicopter (members 3:87 / 3:89, the same in
- * both games) on a flat sky blue, with white text straight over it. Here the helicopter is
- * cut out of that sky (scripts/make_menu_cutouts.py) and flies over a deep gradient sky with
- * drifting clouds; the text sits on dark glass panels, the menu cursor is a lit bar and the
- * briefing buttons are pills. Layout, text, fonts and behaviours stay the game's own: this
- * only adds sprites around the runtime's and swaps the helicopter's texture.
+ * both games) on a flat sky blue, with white text straight over it. Here the helicopter is a
+ * 4K render of the HH-65 from the same viewpoints (scripts/render_menu_copter.py) and flies
+ * over a deep gradient sky with drifting clouds; the text sits on dark glass panels, the menu
+ * cursor is a lit bar and the briefing buttons are pills. Layout, text, fonts and behaviours
+ * stay the game's own: this only adds sprites around the runtime's and swaps the
+ * helicopter's texture.
  */
 
 const STAGE_W = 512;
