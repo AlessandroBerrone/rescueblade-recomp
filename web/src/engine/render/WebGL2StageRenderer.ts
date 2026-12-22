@@ -67,6 +67,20 @@ uniform vec3 u_lightColor[${MAX_LIGHTS}];
 uniform int u_fire;
 uniform int u_glowPass;
 uniform float u_glow;
+// Light from one side, see LevelLook.ts.
+uniform float u_relief;
+uniform float u_contact;
+uniform vec3 u_sun;
+uniform vec3 u_key;
+uniform vec4 u_shade;
+uniform vec3 u_rim;
+uniform int u_ground;
+uniform vec4 u_groundLook;
+uniform vec4 u_glint;
+uniform vec2 u_clock;
+uniform int u_cast;
+uniform float u_grade;
+uniform vec2 u_view;
 out vec4 outColor;
 float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
 
@@ -89,13 +103,61 @@ vec2 invBilinear(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
   return vec2(s, t);
 }
 
+float hash(vec2 p) {
+  p = fract(p * vec2(0.1031, 0.1130));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p.x * 7.13);
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float gray(vec4 c) { return dot(c.rgb, vec3(0.3, 0.59, 0.11)) * c.a; }
+
+// The flat drawing taken as a rounded shape: the outline, blurred by the mipmaps, says which way
+// each part faces, and the light and dark of the drawing add its own relief. ux, uy: one stage px.
+vec3 surface(vec2 uv, vec2 ux, vec2 uy) {
+  float perPx = max(length(ux * vec2(textureSize(u_tex, 0))), 0.01);
+  vec2 g = vec2(0.0);
+  for (int i = 0; i < 2; i++) {
+    float d = i == 0 ? 2.0 : 5.0;
+    float lod = log2(perPx * d);
+    vec2 dx = ux * d, dy = uy * d;
+    g += vec2(textureLod(u_tex, uv + dx, lod).a - textureLod(u_tex, uv - dx, lod).a,
+              textureLod(u_tex, uv + dy, lod).a - textureLod(u_tex, uv - dy, lod).a) * (i == 0 ? 0.55 : 0.75);
+  }
+  float lod = log2(perPx * 0.8);
+  vec2 dx = ux * 0.9, dy = uy * 0.9;
+  g += vec2(gray(textureLod(u_tex, uv + dx, lod)) - gray(textureLod(u_tex, uv - dx, lod)),
+            gray(textureLod(u_tex, uv + dy, lod)) - gray(textureLod(u_tex, uv - dy, lod))) * 0.7;
+  return normalize(vec3(-g, 0.62));
+}
+
 void main() {
   vec2 uv = v_uvq.xy / v_uvq.z;
   float edgeFade = 1.0;
+  vec2 st = vec2(0.0);
   if (u_bilinear == 1) {
-    vec2 st = clamp(invBilinear(v_pos, u_q0, u_q1, u_q2, u_q3), 0.0, 1.0);
+    st = clamp(invBilinear(v_pos, u_q0, u_q1, u_q2, u_q3), 0.0, 1.0);
     if (u_featherTop > 0.0) edgeFade = smoothstep(0.0, u_featherTop, st.y);
     uv = vec2(mix(u_uvRange.x, u_uvRange.y, st.x), mix(u_uvRange.z, u_uvRange.w, st.y));
+  }
+  if (u_cast > 0) {
+    // The same picture laid on the ground as its shadow, or upside down on the water.
+    if (u_cast == 2) {
+      float t = u_clock.x;
+      uv.x += (sin(v_pos.y * 1.3 + t * 0.12) + 0.6 * sin(v_pos.y * 0.55 - t * 0.07 + v_pos.x * 0.06)) * (0.4 + 2.4 * st.y) * dFdx(uv.x) / max(dFdx(v_pos.x), 1e-5);
+    }
+    vec2 sz = vec2(textureSize(u_tex, 0));
+    float foot = max(max(length(dFdx(uv) * sz), length(dFdy(uv) * sz)), 1e-4);
+    vec4 c = textureLod(u_tex, uv, log2(foot) + (u_cast == 1 ? 1.0 + 1.6 * st.y : 0.6));
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
+    float fade = u_cast == 1 ? 1.0 - 0.45 * st.y : (1.0 - st.y) * (0.75 + 0.25 * sin(v_pos.y * 2.1 - u_clock.x * 0.2));
+    outColor = vec4(u_cast == 1 ? u_shade.rgb * 0.12 : c.rgb * u_tint * 0.8, c.a * u_alpha * fade);
+    return;
   }
   vec4 texel;
   if (u_softKey == 1) {
@@ -141,6 +203,39 @@ void main() {
     a *= smoothstep(0.02, 0.6, m);
     texel.rgb *= mix(m, 1.0, 0.6) / max(m, 0.35);
   }
+  vec3 facing = vec3(0.0, 0.0, 1.0);
+  if (u_relief > 0.0) {
+    vec2 ux = dFdx(uv) / dFdx(v_pos.x), uy = dFdy(uv) / dFdy(v_pos.y);
+    facing = surface(uv, ux, uy);
+    float turn = dot(facing, u_sun) - u_sun.z;
+    float sunny = clamp(turn / (1.0 - u_sun.z), 0.0, 1.0) * u_relief;
+    float away = clamp(-turn / u_sun.z, 0.0, 1.0) * u_relief;
+    vec3 c = texel.rgb;
+    c = c * (1.0 - away * u_shade.a) + c * sunny * u_key;
+    c *= mix(vec3(1.0), u_shade.rgb, away * 0.6);
+    float low = clamp((uv.y - 0.45) / 0.55, 0.0, 1.0);
+    c *= 1.0 - 0.36 * u_contact * low * low;
+    vec2 side = -normalize(u_sun.xy) * 1.1;
+    float rim = clamp(a - textureLod(u_tex, uv - side.x * ux - side.y * uy, log2(max(length(ux * vec2(textureSize(u_tex, 0))), 0.01))).a, 0.0, 1.0);
+    texel.rgb = c + rim * u_rim * u_relief;
+  }
+  if (u_ground != 0) {
+    // Ground x where the tile meets the near line: the pattern lies still on it and widens with it.
+    bool front = u_ground > 0;
+    float gx = (front ? mix(u_q0.x, u_q1.x, st.x) : mix(u_q3.x, u_q2.x, st.x)) - u_clock.y;
+    float deep = front ? st.y : (st.y - 1.0) * 0.5;
+    vec2 p = vec2(gx / 95.0, deep * 1.7);
+    float patches = smoothstep(0.3, 0.72, 0.65 * noise(p + 7.0) + 0.35 * noise(p * 2.7));
+    texel.rgb *= mix(vec3(1.0 - u_groundLook.x), vec3(1.0) + u_groundLook.x * (0.2 + u_key), patches) * (1.0 - u_groundLook.y * pow(max(deep, 0.0), 1.2));
+    if (abs(u_ground) == 2 && u_glint.z > 0.0) {
+      // The light's path on the water: a sheen, and thin glints that come and go.
+      float w = u_glint.y * (1.0 + 2.2 * max(deep, 0.0));
+      float path = exp(-pow((v_pos.x - u_glint.x) / w, 2.0));
+      vec2 q = vec2(gx / 5.0, deep * 34.0);
+      float g = noise(q + vec2(u_clock.x * 0.05, u_clock.x * 0.02)) * noise(q * vec2(0.63, 1.0) - vec2(u_clock.x * 0.06, 31.0));
+      texel.rgb = 1.0 - (1.0 - texel.rgb) * (1.0 - clamp((u_key * 0.16 + (0.35 + u_key * 0.65) * 1.2 * smoothstep(0.42, 0.62, g) * (1.0 - 0.6 * max(deep, 0.0))) * path * u_glint.z, 0.0, 1.0));
+    }
+  }
   if (u_glowPass == 1) {
     // Only what shines, on black: everything else just hides what is behind it.
     float m = max(texel.r, max(texel.g, texel.b));
@@ -152,11 +247,25 @@ void main() {
       // Reaches a little further sideways than up, as on the ground around a fire.
       float d = length((v_pos - u_light[i].xy) * vec2(0.9, 1.0)) / u_light[i].z;
       float f = max(0.0, 1.0 - d);
-      light += u_lightColor[i] * f * f;
+      f *= f;
+      if (u_relief > 0.0) {
+        vec3 to = normalize(vec3(u_light[i].xy - v_pos, 45.0));
+        f *= mix(1.0, clamp(dot(facing, to) * 1.7, 0.0, 1.8), u_relief);
+      }
+      light += u_lightColor[i] * f;
     }
+    // Lying flat, the ground catches more of it.
+    if (u_ground != 0) light *= 1.5;
     // The light only fills what is left up to white, so pale things near a fire keep their drawing.
     vec3 base = texel.rgb * mix(vec3(1.0), u_tint, u_lit);
     texel.rgb = 1.0 - (1.0 - base) * exp(-2.4 * texel.rgb * light * u_lamps);
+  }
+  if (u_grade > 0.0) {
+    vec3 c = clamp(texel.rgb, 0.0, 1.0);
+    c = mix(vec3(dot(c, vec3(0.333))), c, 1.0 + 0.08 * u_grade);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.36 * u_grade);
+    float corner = smoothstep(0.34, 0.78, length((v_pos - 0.5 * u_view) / u_view));
+    texel.rgb = c * (1.0 - 0.3 * u_grade * corner);
   }
   a *= u_alpha * edgeFade;
   if (a <= 0.002) discard;
@@ -166,6 +275,21 @@ void main() {
     return;
   }
   outColor = vec4(texel.rgb, a);
+}
+`;
+
+/** For light, rain and the like, which cover much of the screen: the picture and its strength, nothing else. */
+const PLAIN_FRAG = `#version 300 es
+precision mediump float;
+in highp vec3 v_uvq;
+uniform sampler2D u_tex;
+uniform float u_alpha;
+uniform int u_screen;
+out vec4 outColor;
+void main() {
+  vec4 c = texture(u_tex, v_uvq.xy / v_uvq.z);
+  c.a *= u_alpha;
+  outColor = vec4(u_screen == 1 ? c.rgb * c.a : c.rgb, c.a);
 }
 `;
 
@@ -256,7 +380,9 @@ export class WebGL2StageRenderer {
   private readonly uFeatherTop: WebGLUniformLocation;
   private readonly uQuad: WebGLUniformLocation[];
   private readonly uUvRange: WebGLUniformLocation;
-  private readonly uLook: Record<'lit' | 'lamps' | 'tint' | 'light' | 'lightColor' | 'fire' | 'glowPass' | 'glow', WebGLUniformLocation>;
+  private readonly uLook: Record<'lit' | 'lamps' | 'tint' | 'light' | 'lightColor' | 'fire' | 'glowPass' | 'glow' | 'relief' | 'contact' | 'sun' | 'key' | 'shade' | 'rim' | 'ground' | 'groundLook' | 'glint' | 'clock' | 'cast' | 'grade' | 'view', WebGLUniformLocation>;
+  /** Made the first time a level has light or weather over it. */
+  private plain: { program: WebGLProgram; stageSize: WebGLUniformLocation; alpha: WebGLUniformLocation; screen: WebGLUniformLocation } | null = null;
   /** The glow's own program and buffers, made the first time a level glows. */
   private post: { program: WebGLProgram; vao: WebGLVertexArrayObject; dir: WebGLUniformLocation; gain: WebGLUniformLocation; targets: Target[]; width: number } | null = null;
   /**
@@ -310,16 +436,10 @@ export class WebGL2StageRenderer {
     this.uFeatherTop = gl.getUniformLocation(prog, 'u_featherTop')!;
     this.uQuad = [0, 1, 2, 3].map((i) => gl.getUniformLocation(prog, `u_q${i}`)!);
     this.uUvRange = gl.getUniformLocation(prog, 'u_uvRange')!;
-    this.uLook = {
-      lit: gl.getUniformLocation(prog, 'u_lit')!,
-      lamps: gl.getUniformLocation(prog, 'u_lamps')!,
-      tint: gl.getUniformLocation(prog, 'u_tint')!,
-      light: gl.getUniformLocation(prog, 'u_light')!,
-      lightColor: gl.getUniformLocation(prog, 'u_lightColor')!,
-      fire: gl.getUniformLocation(prog, 'u_fire')!,
-      glowPass: gl.getUniformLocation(prog, 'u_glowPass')!,
-      glow: gl.getUniformLocation(prog, 'u_glow')!,
-    };
+    this.uLook = Object.fromEntries(
+      (['lit', 'lamps', 'tint', 'light', 'lightColor', 'fire', 'glowPass', 'glow', 'relief', 'contact', 'sun', 'key', 'shade', 'rim', 'ground', 'groundLook', 'glint', 'clock', 'cast', 'grade', 'view'] as const)
+        .map((n) => [n, gl.getUniformLocation(prog, `u_${n}`)!]),
+    ) as typeof this.uLook;
 
     this.vao = gl.createVertexArray()!;
     this.vbo = gl.createBuffer()!;
@@ -362,7 +482,7 @@ export class WebGL2StageRenderer {
     regX: number,
     regY: number,
     hasAlpha: boolean,
-    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; drawScale?: number; ownAlpha?: boolean; repeatX?: boolean }
+    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; drawScale?: number; ownAlpha?: boolean; repeatX?: boolean; repeatY?: boolean }
   ): TextureEntry {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -372,6 +492,7 @@ export class WebGL2StageRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (hd?.repeatX) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    if (hd?.repeatY) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     if (hd) {
       // Upscaled art is often drawn smaller than its pixel size (far sprites, 2x
       // backgrounds on small screens): mipmaps keep it from shimmering.
@@ -558,7 +679,8 @@ export class WebGL2StageRenderer {
   private setLook(look: LevelLook | undefined, glowPass: boolean): void {
     const gl = this.gl;
     gl.uniform1i(this.uLook.glowPass, glowPass ? 1 : 0);
-    gl.uniform1f(this.uLook.lamps, 0);
+    for (const u of ['lamps', 'relief', 'grade'] as const) gl.uniform1f(this.uLook[u], 0);
+    for (const u of ['ground', 'cast'] as const) gl.uniform1i(this.uLook[u], 0);
     if (!look || glowPass) return;
     const at = new Float32Array(MAX_LIGHTS * 4);
     const color = new Float32Array(MAX_LIGHTS * 3);
@@ -570,6 +692,36 @@ export class WebGL2StageRenderer {
     gl.uniform3f(this.uLook.tint, look.tint[0], look.tint[1], look.tint[2]);
     gl.uniform4fv(this.uLook.light, at);
     gl.uniform3fv(this.uLook.lightColor, color);
+    const { sun, ground, glint } = look;
+    const n = Math.hypot(...sun.dir);
+    gl.uniform3f(this.uLook.sun, sun.dir[0] / n, sun.dir[1] / n, sun.dir[2] / n);
+    gl.uniform3f(this.uLook.key, ...sun.key);
+    gl.uniform4f(this.uLook.shade, ...sun.shade, sun.dark);
+    gl.uniform3f(this.uLook.rim, ...sun.rim);
+    gl.uniform4f(this.uLook.groundLook, ground.patches, ground.falloff, 0, 0);
+    gl.uniform4f(this.uLook.glint, (glint?.x ?? 0) + e, glint?.width ?? 1, glint?.power ?? 0, 0);
+    gl.uniform2f(this.uLook.clock, look.ticks % 100000, look.world + e);
+    gl.uniform1f(this.uLook.grade, look.grade);
+    gl.uniform2f(this.uLook.view, this.stageWidth * this.stretchX, this.stageHeight);
+  }
+
+  private plainProgram(): NonNullable<typeof this.plain> {
+    const gl = this.gl;
+    if (!this.plain) {
+      const program = gl.createProgram()!;
+      for (const [type, src] of [[gl.VERTEX_SHADER, VERT_SRC], [gl.FRAGMENT_SHADER, PLAIN_FRAG]] as const) {
+        const sh = compileShader(gl, type, src);
+        gl.attachShader(program, sh);
+        gl.deleteShader(sh);
+      }
+      // The same buffer layout as the main program.
+      for (const name of ['a_pos', 'a_uvq']) gl.bindAttribLocation(program, gl.getAttribLocation(this.program, name), name);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Program link failed');
+      const at = (n: string) => gl.getUniformLocation(program, n)!;
+      this.plain = { program, stageSize: at('u_stageSize'), alpha: at('u_alpha'), screen: at('u_screen') };
+    }
+    return this.plain;
   }
 
   private target(w: number, h: number): Target {
@@ -680,6 +832,7 @@ export class WebGL2StageRenderer {
 
     for (const sp of ordered) {
       if (sp.visible === false || !sp.texture || sp.blend <= 0 || !this.onView(sp)) continue;
+      if (glowPass && sp.plain) continue;
 
       let corners = computeSpriteCorners({
         locH: sp.locH,
@@ -747,8 +900,7 @@ export class WebGL2StageRenderer {
         u0 = (-e - offset) / period;
         u1 = (this.stageWidth + e - offset) / period;
       }
-      const v0 = sp.flipV ? 1 : 0;
-      const v1 = sp.flipV ? 0 : 1;
+      const [v0, v1] = sp.vSpan ?? (sp.flipV ? [1, 0] : [0, 1]);
 
       // Two triangles: (p0, p1, p2) and (p0, p2, p3) with projective (u*q, v*q, q)
       const vd = this.vertexData;
@@ -766,7 +918,9 @@ export class WebGL2StageRenderer {
       vd[25] = p3.x; vd[26] = p3.y; vd[27] = u0 * q3; vd[28] = v1 * q3; vd[29] = q3;
 
       const blendMode =
-        sp.ink === DIRECTOR_INK.LIGHTEST && !(look && sp.fire)
+        sp.screen
+          ? 3
+          : sp.ink === DIRECTOR_INK.LIGHTEST && !(look && sp.fire)
           ? 2
           : sp.ink === DIRECTOR_INK.ADD || sp.ink === DIRECTOR_INK.ADD_PIN
             ? 1
@@ -774,7 +928,22 @@ export class WebGL2StageRenderer {
       if (blendMode !== currentBlendMode) {
         currentBlendMode = blendMode;
         gl.blendEquation(blendMode === 2 ? gl.MAX : gl.FUNC_ADD);
-        gl.blendFunc(gl.SRC_ALPHA, blendMode === 1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+        if (blendMode === 3) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+        else gl.blendFunc(gl.SRC_ALPHA, blendMode === 1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      }
+
+      if (sp.plain) {
+        const p = this.plainProgram();
+        gl.useProgram(p.program);
+        gl.uniform2f(p.stageSize, widen ? this.stageWidth * this.stretchX : this.stageWidth, this.stageHeight);
+        gl.uniform1f(p.alpha, Math.min(100, sp.blend) / 100);
+        gl.uniform1i(p.screen, sp.screen ? 1 : 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, sp.texture.texture);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, vd);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.useProgram(this.program);
+        continue;
       }
 
       const key = sp.keyColor ?? WHITE;
@@ -803,6 +972,15 @@ export class WebGL2StageRenderer {
       gl.uniform1f(this.uLook.glow, sp.glow ?? 0);
       gl.uniform1f(this.uLook.lit, sp.lit ?? 0);
       gl.uniform1f(this.uLook.lamps, look && !glowPass ? (sp.lit !== undefined ? 1 : (sp.skyLit ?? 0)) : 0);
+      if (look && !glowPass) {
+        // Shapes from the mipmaps: only art that has them, and whose outline is in its alpha.
+        const shaped = sp.texture.hd && (sp.texture.hasAlpha || keyed);
+        gl.uniform1f(this.uLook.relief, shaped ? (sp.relief ?? 0) : 0);
+        gl.uniform1f(this.uLook.contact, sp.contact ?? 0);
+        gl.uniform1i(this.uLook.ground, bilinear ? (sp.ground ?? 0) : 0);
+        gl.uniform1i(this.uLook.cast, !bilinear || !sp.cast ? 0 : sp.cast === 'shadow' ? 1 : 2);
+        gl.uniform1f(this.uLook.grade, sp.cast ? 0 : look.grade);
+      }
       if (bilinear) {
         corners.forEach((c, i) => gl.uniform2f(this.uQuad[i], c.x, c.y));
         gl.uniform4f(this.uUvRange, u0, u1, v0, v1);
@@ -843,6 +1021,7 @@ export class WebGL2StageRenderer {
     gl.deleteBuffer(this.vbo);
     gl.deleteVertexArray(this.vao);
     gl.deleteProgram(this.program);
+    if (this.plain) gl.deleteProgram(this.plain.program);
   }
 }
 

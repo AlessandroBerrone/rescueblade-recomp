@@ -15,6 +15,8 @@ import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
 import type { LevelLook, RenderSprite, TextureEntry } from './engine/render/types.ts';
 import { applyLevelLook, levelSkyName, skyOf } from './engine/render/LevelLook.ts';
 import { LevelSky } from './engine/render/LevelSky.ts';
+import { FramePace, lighterLook } from './engine/render/FramePace.ts';
+import { sceneryOf } from './engine/render/LevelScenery.ts';
 import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
 import { setCopterShadowScale } from './games/shared/copterShadow.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
@@ -96,6 +98,7 @@ export class GameShell {
   private smoothMotion = readSmoothPref();
   private levelFx = readLevelFx();
   private levelSky: LevelSky | null = null;
+  private readonly pace = new FramePace();
   /** In-between headings of each helicopter flown so far (see CopterTurn.ts). */
   private readonly copterTurns = new Map<CopterId, Map<string, TextureEntry>>();
   private readonly turnsRequested = new Set<CopterId>();
@@ -391,11 +394,12 @@ export class GameShell {
       kind: 'choice' as const,
       id: 'levelfx',
       label: 'LEVEL EFFECTS',
-      help: 'Light and glow, moving skies, shadows and foam in the levels, with HD graphics. Off is lighter on slow phones.',
+      help: 'Sunlight, shadows, moving skies, distant scenery and weather in the levels, with HD graphics. Off is lighter on slow phones.',
       options: [{ value: 'full', label: 'FULL' }, { value: 'off', label: 'OFF' }],
       get: () => (this.levelFx ? 'full' : 'off'),
       set: (v: string) => {
         this.levelFx = v === 'full';
+        this.pace.reset();
         writeLevelFx(this.levelFx);
       },
     };
@@ -776,18 +780,22 @@ export class GameShell {
     const plain = { sprites: [...sprites, ...cues] };
     if (!this.hdGraphics || !this.levelFx) return plain;
     this.levelSky ??= new LevelSky(this.renderer, import.meta.env.BASE_URL);
+    const section = sectionLabel(rt.bundle.manifest.frameLabels, rt.currentFrame);
+    const next = levelSkyName(rt.bundle.gameId, section);
+    if (next) this.levelSky.prepareScenery(sceneryOf(rt.bundle.gameId, Number(section!.slice(5))));
     if (!rt.flyingCopter()) {
       // The briefing: time to load the sky of the level it leads to.
-      const next = levelSkyName(rt.bundle.gameId, sectionLabel(rt.bundle.manifest.frameLabels, rt.currentFrame));
       if (next) this.levelSky.prepare(next);
       return plain;
     }
     const sky = skyOf(rt.bundle.gameId, sprites);
     if (!sky) return plain;
     const { world, ticks } = rt.worldScroll();
-    const lit = applyLevelLook(rt.bundle.gameId, sprites, cues, tex, ticks);
+    const lit = applyLevelLook(rt.bundle.gameId, sprites, cues, tex, ticks, world);
     if (!lit) return plain;
-    return { sprites: this.levelSky.replace(sky, lit.sprites, (sp) => skyOf(rt.bundle.gameId, [sp]) !== null, world, ticks), look: lit.look };
+    const extra = next ? this.levelSky.decorate(sky, sprites, world, ticks, tex) : [];
+    const all = [...this.levelSky.replace(sky, lit.sprites, (sp) => skyOf(rt.bundle.gameId, [sp]) !== null, world, ticks), ...extra];
+    return this.pace.lighter ? lighterLook(all, lit.look) : { sprites: all, look: lit.look };
   }
 
   private copterLabel(): string {
@@ -1069,6 +1077,7 @@ export class GameShell {
       let sprites = this.runtime.toRenderSprites();
       this.fxTextures ??= new FxTextures(this.renderer);
       const looked = this.levelLook(sprites, this.runtime.cueSprites(this.fxTextures), this.fxTextures);
+      if (looked.look) this.pace.frame(dtSec);
       sprites = looked.sprites;
       const nowScreen = consoleScreen ? this.consoleScreen(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) : null;
       if (nowScreen) {
