@@ -152,6 +152,8 @@ The link opens the split start screen: click (or tap) a half to choose the game.
   - **Structure**: a short intro, main theme, variation and an ending that flows naturally back into the start, so it can loop in the menu.
 - 🔈 **Your choice in levels**: missions stay silent like the original, unless you turn on **Music in levels** in the pause menu. **Music volume** is set there too, and both choices are remembered.
 
+- 🧼 **Restored sound effects and voices**: clipping, hiss and loop clicks are repaired and the missing treble is brought back, with RescueBlade using Bermuda Triangle's better copies of the recordings they share ([`clean_sounds.py`](scripts/clean_sounds.py)). The extracted originals stay untouched in `extracted/`.
+
 ### 🎨 4. Faithful Rendering, Optional HD
 - 🖼️ **Director ink modes**: `COPY`, `MATTE`, `MASK`, `ADD_PIN`, `ADD`, `BG_TRANSPARENT` and `TRANSPARENT`, with `locZ` sorting, registration-point transforms and projective 2.5D quad warping ([`quadMath.ts`](web/src/engine/render/quadMath.ts)).
 - ✨ **HD graphics**: every bitmap also ships upscaled 4x (2x for full-screen backgrounds) with Real-ESRGAN's compact general model. The player helicopter's 42 frames are instead re-rendered in Blender from a textured HH-65 Dolphin model ([`render_copter_model.py`](scripts/render_copter_model.py)) at the original headings, scale and pivot. The small objects shown in the mission briefings (fuel barrel, tool box, bell buoy, treasure, steam vent, claw, coconuts), too small for any upscaler, are likewise rendered from simple Blender models ([`render_pickups.py`](scripts/render_pickups.py)), and so are the 96 tumbling frames of Bermuda's tornado debris ([`render_tornado_debris.py`](scripts/render_tornado_debris.py)). The Rescue Control building, Bermuda's hotel, the palms and the eye on the secret message sign are rebuilt in Blender too ([`render_hq.py`](scripts/render_hq.py), [`render_hotel.py`](scripts/render_hotel.py), [`render_palms.py`](scripts/render_palms.py), [`render_sign_hook.py`](scripts/render_sign_hook.py)), and the helipad and medbay ground textures are redrawn at 8x ([`render_ground_pads.py`](scripts/render_ground_pads.py)). **Graphics: HD / Original** (or the `G` key) switches live, while sprite sizes, reg points and collisions stay those of the original. `?gfx=orig` forces the original art.
@@ -354,6 +356,7 @@ rescueblade-recomp/
 ├── scripts/
 │   ├── extract_dir_assets.py      # RIFX/.dir asset & score extractor (Python + Pillow)
 │   ├── test_extract_dir_assets.py # Extractor tests
+│   ├── clean_sounds.py            # Restores the original sounds (numpy + ffmpeg)
 │   ├── render_ground_pads.py      # Redrawn helipad and medbay ground textures (HD)
 │   ├── render_hotel.py            # Blender render of Hotel Bermuda (HD)
 │   ├── render_hq.py               # Blender render of the Rescue Control building (HD)
