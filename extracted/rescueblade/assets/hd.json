@@ -520,8 +520,9 @@
   "scale": 4
  },
  "bitmaps/3_043__Ship_Wreck_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_043__Ship_Wreck_1.webp",
-  "scale": 2
+  "scale": 4
  },
  "bitmaps/3_044__BLUESK_1.png": {
   "file": "bitmaps_hd/3_044__BLUESK_1.webp",
@@ -736,36 +737,43 @@
   "scale": 4
  },
  "bitmaps/3_110__YELLOW_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_110__YELLOW_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_111__YELLOW_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_111__YELLOW_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_112__LIFERA_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_112__LIFERA_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_113__LIFERA_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_113__LIFERA_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_115__CRUMPU_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_115__CRUMPU_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_116__LIGHTN_1.png": {
   "file": "bitmaps_hd/3_116__LIGHTN_1.webp",
   "scale": 4
  },
  "bitmaps/3_118__LIFEBO_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_118__LIFEBO_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_119__LIFEBO_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_119__LIFEBO_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_125__unnamed.png": {
   "alpha": true,
@@ -989,32 +997,39 @@
   "scale": 4
  },
  "bitmaps/3_189__WEATHE_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_189__WEATHE_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_190__SUBMAR_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_190__SUBMAR_2.webp",
   "scale": 4
  },
  "bitmaps/3_191__SUBMAR_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_191__SUBMAR_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_192__DECONS_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_192__DECONS_1.webp",
   "scale": 4
  },
  "bitmaps/3_193__DECONS_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_193__DECONS_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_194__ENEMYC_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_194__ENEMYC_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_195__ENEMYC_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_195__ENEMYC_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_196__WHALE__1.png": {
   "file": "bitmaps_hd/3_196__WHALE__1.webp",
