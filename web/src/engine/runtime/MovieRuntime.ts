@@ -45,6 +45,31 @@ const NATURAL_SIZE_MEMBERS: Partial<Record<string, ReadonlySet<string>>> = {
   bermuda: new Set(['3:153', '3:144']),
 };
 
+/**
+ * Figures whose animation steps have different sizes. Director draws an unstretched sprite
+ * at its current member's own size, so a survivor stretching up goes from 13x15 to 8x18 to
+ * 6x20. The sprite keeps the score's rect here, which squashed every step into the first
+ * one's box (the last pose came out twice as wide, the diver half as wide, and the shark
+ * that takes the cable guy as small as he is). Only the drawing changes: the sprite's own
+ * width and height, which the rescue checks use, stay as they were.
+ */
+const RESCUEBLADE_FIGURES = '46 64-66 74-83 146 150-152 183-186 198 201-205 207 208 212';
+const BERMUDA_FIGURES = '46 74-83 150-152 183-185 188-190 368';
+
+function memberSet(ranges: string): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const part of ranges.split(' ')) {
+    const [from, to = from] = part.split('-').map(Number);
+    for (let m = from; m <= to; m++) out.add(memberKey(3, m));
+  }
+  return out;
+}
+
+const FIGURE_MEMBERS: Record<string, ReadonlySet<string>> = {
+  rescueblade: memberSet(RESCUEBLADE_FIGURES),
+  bermuda: memberSet(BERMUDA_FIGURES),
+};
+
 export class MovieRuntime implements MovieRuntimeContext {
   public readonly globals: MovieGlobals;
   public currentFrame = 1;
@@ -420,6 +445,7 @@ export class MovieRuntime implements MovieRuntimeContext {
         locV: raw.locV,
         width: natural?.width ?? raw.width,
         height: natural?.height ?? raw.height,
+        stretch: raw.stretch ?? false,
         locZ: raw.spriteNum,
         blend: raw.blend ?? 100,
         rotation: raw.rotation ?? 0,
@@ -669,14 +695,16 @@ export class MovieRuntime implements MovieRuntimeContext {
         maskTex = this.bundle.texturesByKey.get(memberKey(sp.castLib, sp.member + 1)) ?? null;
       }
 
+      const figure = !sp.stretch && FIGURE_MEMBERS[this.bundle.gameId]?.has(key) ? mem?.bitmap : undefined;
+
       out.push({
         spriteNum: sp.spriteNum,
         texture: tex,
         maskTexture: maskTex,
         locH: pose ? pose.locH : sp.locH,
         locV: pose ? pose.locV : sp.locV,
-        width: pose && height === sp.height ? pose.width : sp.width,
-        height: pose && height === sp.height ? pose.height : height,
+        width: figure ? figure.width : pose && height === sp.height ? pose.width : sp.width,
+        height: figure ? figure.height : pose && height === sp.height ? pose.height : height,
         locZ: sp.locZ,
         rotation: pose ? pose.rotation : sp.rotation,
         flipH: sp.flipH,

@@ -17,7 +17,8 @@ of a textured HH-65 model, and scripts/render_pickups.py, which does the same fo
 barrel, tool box, bell buoy, treasure, steam vent, claw and coconuts; then scripts/render_hq.py
 (Rescue Control building), scripts/render_hotel.py (Hotel Bermuda), scripts/render_tornado_debris.py
 (Bermuda's tornado debris), scripts/render_palms.py (palm group), scripts/render_sign_hook.py (the eye
-on the secret message sign) and scripts/render_ground_pads.py (helipad and medbay ground textures).
+on the secret message sign) and scripts/render_ground_pads.py (helipad and medbay ground textures),
+and scripts/draw_characters.py (every person of both games and the alien).
 
 Not run in CI. Needs: pip install numpy pillow onnx onnxruntime
 Run from the repository root:  python scripts/upscale_hd_assets.py [--only rescueblade|bermuda]

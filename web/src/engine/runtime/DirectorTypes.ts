@@ -25,6 +25,8 @@ export interface SpriteInstance {
   /** Score back colour as RGB 0..255, keyed out by Background Transparent ink. White when unset. */
   bgColor?: readonly [number, number, number];
   quad: Quad2D | null;
+  /** Score flag: drawn at its own width and height rather than its member's. */
+  stretch?: boolean;
   /** See RenderSprite.featherTopPx. Not a Director property. */
   featherTopPx?: number;
   visible: boolean;
