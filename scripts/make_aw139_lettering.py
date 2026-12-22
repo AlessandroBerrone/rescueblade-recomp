@@ -7,6 +7,9 @@ middle) between the letters and the number, styled after Alessandro's photo of V
 geometric sans (Jost) for the name, a narrow DIN-like sans (Barlow Semi Condensed) for the
 registration. Both fonts are in scripts/fonts/ under the SIL Open Font License. (The white
 115 badge, vvf-115.png, is Alessandro's own picture of it with the red background taken out.)
+For the Netherlands Coastguard, after his photos of PH-SAR: "COAST GUARD", white where it lies on
+the blue band and blue on the white (so the two sides differ), "RESCUE" and the registration. (The
+crest, kustwacht-crest.png, is cut out of one of those photos.)
 
 Needs: pip install pillow, and the FreeSans Bold font for the Piedmont registrations
 (fonts-freefont-ttf on Debian/Ubuntu).
@@ -24,10 +27,12 @@ FONT = "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
 FONTS = Path(__file__).resolve().parent / "fonts"
 JOST = FONTS / "Jost[wght].ttf"
 BARLOW = FONTS / "BarlowSemiCondensed-Medium.ttf"
+LIBERATION = FONTS / "LiberationSans-Bold.ttf"
 H = 160  # pixel height of the capital letters
 CRIMSON = (176, 22, 42, 255)
 NAVY = (28, 34, 64, 255)
 WHITE = (255, 255, 255, 255)
+COAST_BLUE = (24, 62, 140, 255)
 GREEN = (0, 140, 69, 255)
 
 
@@ -82,8 +87,18 @@ def registration() -> Image.Image:
     return img.crop(img.getbbox())
 
 
+def kustwacht() -> None:
+    """The forward word lies on the blue band: COAST on the left side, GUARD on the right."""
+    for side, coast, guard in (("left", WHITE, COAST_BLUE), ("right", COAST_BLUE, WHITE)):
+        text_strip([("COAST ", 1.0, coast, 4), ("GUARD", 1.0, guard, 4)],
+                   path=LIBERATION).save(OUT / f"kustwacht-coast-guard-{side}.png")
+    text_strip([("RESCUE", 1.0, WHITE, 6)], path=BARLOW).save(OUT / "kustwacht-rescue.png")
+    text_strip([("PH-SAR", 1.0, NAVY, 6)], path=BARLOW).save(OUT / "kustwacht-ph-sar.png")
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
+    kustwacht()
     name = text_strip([("VIGILI ", 1.0, CRIMSON, 6), ("DEL ", 0.72, CRIMSON, 6), ("FUOCO", 1.0, CRIMSON, 6)],
                       path=JOST, weight=480)
     name.save(OUT / "vvf-name.png")
@@ -91,7 +106,9 @@ def main() -> None:
     # colours of the livery: the yellow one's red, the white one's green cheat line
     text_strip([("I-NOST", 1.0, (176, 20, 22, 255), 6)]).save(OUT / "reg-i-nost.png")
     text_strip([("I-GREE", 1.0, (14, 110, 80, 255), 6)]).save(OUT / "reg-i-gree.png")
-    for p in ("vvf-name.png", "vvf-registration.png", "reg-i-nost.png", "reg-i-gree.png"):
+    for p in ("vvf-name.png", "vvf-registration.png", "reg-i-nost.png", "reg-i-gree.png",
+              "kustwacht-coast-guard-left.png", "kustwacht-coast-guard-right.png",
+              "kustwacht-rescue.png", "kustwacht-ph-sar.png"):
         im = Image.open(OUT / p)
         print(p, im.size, f"aspect {im.width / im.height:.2f}")
 

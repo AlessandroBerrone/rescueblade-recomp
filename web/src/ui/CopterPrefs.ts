@@ -2,10 +2,11 @@
  * Which helicopter the player flies: the original HH-65 Dolphin of the US Coast Guard, or
  * the AW139 of the Piedmont air ambulance (Elisoccorso 118 Piemonte), in its yellow livery or
  * the earlier white one with the green cheat line, or the AW139 of the Italian fire service
- * (Italian fire service), all drawn from the 3D model in scripts/build_aw139_model.py. An AW139's frames replace the player helicopter's 42 frames
+ * (Vigili del Fuoco), or in the colours of the Netherlands Coastguard, all drawn from the 3D
+ * model in scripts/build_aw139_model.py. An AW139's frames replace the player helicopter's 42 frames
  * (see skins.json in the game assets); everything else in the game stays the same.
  */
-export type CopterId = 'hh65' | 'aw139' | 'aw139w' | 'aw139vf';
+export type CopterId = 'hh65' | 'aw139' | 'aw139w' | 'aw139vf' | 'aw139nl';
 
 /**
  * The AW139 frames are rendered, like the HH-65's, to fill the original helicopter's box from
@@ -24,6 +25,7 @@ export const COPTERS: readonly { id: CopterId; label: string; menuLabel: string;
   { id: 'aw139', label: 'AW139 yellow', menuLabel: 'AW139 YELLOW', drawScale: AW139_DRAW_SCALE },
   { id: 'aw139w', label: 'AW139 white', menuLabel: 'AW139 WHITE', drawScale: AW139_DRAW_SCALE },
   { id: 'aw139vf', label: 'AW139 Fire Service', menuLabel: 'AW139 FIRE SERVICE', drawScale: AW139_DRAW_SCALE },
+  { id: 'aw139nl', label: 'AW139 Dutch SAR', menuLabel: 'AW139 DUTCH SAR', drawScale: AW139_DRAW_SCALE },
 ];
 
 /** The original engine loop, cast member 7 "copterengine", started when a level begins. */
@@ -62,7 +64,7 @@ export function nextCopter(id: CopterId, dir: 1 | -1 = 1): CopterId {
   return COPTERS[(i + dir + COPTERS.length) % COPTERS.length].id;
 }
 
-/** The saved choice, or ?copter=aw139 / aw139w / aw139vf in the address; HH-65 by default. */
+/** The saved choice, or ?copter=aw139 / aw139w / aw139vf / aw139nl in the address; HH-65 by default. */
 export function readCopter(): CopterId {
   if (typeof window === 'undefined') return 'hh65';
   const param = new URLSearchParams(window.location.search).get('copter');
