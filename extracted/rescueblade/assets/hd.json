@@ -747,8 +747,9 @@
   "scale": 8
  },
  "bitmaps/3_107__OILRIG_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_107__OILRIG_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_110__YELLOW_1.png": {
   "alpha": true,
@@ -851,8 +852,9 @@
   "scale": 4
  },
  "bitmaps/3_141__TRANSF_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_141__TRANSF_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_142__TRANSF_2.png": {
   "file": "bitmaps_hd/3_142__TRANSF_2.webp",
@@ -863,12 +865,14 @@
   "scale": 4
  },
  "bitmaps/3_144__FUELRO_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_144__FUELRO_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_145__FUELRO_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_145__FUELRO_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_146__unnamed.png": {
   "alpha": true,
@@ -876,8 +880,9 @@
   "scale": 8
  },
  "bitmaps/3_148__COOLIN_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_148__COOLIN_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_149__SECRET_1.png": {
   "file": "bitmaps_hd/3_149__SECRET_1.webp",
@@ -899,36 +904,42 @@
   "scale": 8
  },
  "bitmaps/3_153__NUCLEA_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_153__NUCLEA_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_154__FUELRO_4.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_154__FUELRO_4.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_155__FU8BA8_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_155__FU8BA8_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_156__NUCLEA_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_156__NUCLEA_2.webp",
-  "scale": 4
+  "scale": 5
  },
  "bitmaps/3_160__STEAMV_2.png": {
   "file": "bitmaps_hd/3_160__STEAMV_2.webp",
   "scale": 4
  },
  "bitmaps/3_161__STEAMV_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_161__STEAMV_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_162__NUCLEA_2.png": {
   "file": "bitmaps_hd/3_162__NUCLEA_2.webp",
   "scale": 4
  },
  "bitmaps/3_163__LOCKOU_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_163__LOCKOU_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_170__ARCTIC_1.png": {
   "file": "bitmaps_hd/3_170__ARCTIC_1.webp",
@@ -943,12 +954,14 @@
   "scale": 4
  },
  "bitmaps/3_173__SNOWLU_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_173__SNOWLU_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_174__SNOWCO_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_174__SNOWCO_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_175__SNOWBL_1.png": {
   "file": "bitmaps_hd/3_175__SNOWBL_1.webp",
@@ -1003,12 +1016,14 @@
   "scale": 8
  },
  "bitmaps/3_187__SNOWBA_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_187__SNOWBA_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_188__SNOWCA_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_188__SNOWCA_1.webp",
-  "scale": 4
+  "scale": 6
  },
  "bitmaps/3_189__WEATHE_1.png": {
   "alpha": true,
@@ -1060,12 +1075,14 @@
   "scale": 8
  },
  "bitmaps/3_199__ICEBER_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_199__ICEBER_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_200__ICEBER_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_200__ICEBER_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_201__unnamed.png": {
   "alpha": true,
@@ -1124,11 +1141,13 @@
   "scale": 2
  },
  "bitmaps/3_215__VOLCAN_2.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_215__VOLCAN_2.webp",
-  "scale": 4
+  "scale": 16
  },
  "bitmaps/3_216__VOLCAN_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_216__VOLCAN_1.webp",
-  "scale": 4
+  "scale": 16
  }
 }
