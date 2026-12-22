@@ -89,7 +89,7 @@
  },
  "bitmaps/2_023__SANDQU_1.png": {
   "file": "bitmaps_hd/2_023__SANDQU_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/2_024__SANDSE_1.png": {
   "file": "bitmaps_hd/2_024__SANDSE_1.webp",
@@ -269,15 +269,15 @@
  },
  "bitmaps/2_068__SNOWQU_1.png": {
   "file": "bitmaps_hd/2_068__SNOWQU_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/2_069__BASALT_1.png": {
   "file": "bitmaps_hd/2_069__BASALT_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/2_070__BASALT_2.png": {
   "file": "bitmaps_hd/2_070__BASALT_2.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/2_071__SEARIP_4.png": {
   "file": "bitmaps_hd/2_071__SEARIP_4.webp",
@@ -526,7 +526,7 @@
  },
  "bitmaps/3_044__BLUESK_1.png": {
   "file": "bitmaps_hd/3_044__BLUESK_1.webp",
-  "scale": 2
+  "scale": 3
  },
  "bitmaps/3_045__unnamed.png": {
   "file": "bitmaps_hd/3_045__unnamed.webp",
@@ -720,7 +720,7 @@
  },
  "bitmaps/3_094__DarkSkyDrop_1.png": {
   "file": "bitmaps_hd/3_094__DarkSkyDrop_1.webp",
-  "scale": 2
+  "scale": 3
  },
  "bitmaps/3_101__Buoy_001.png": {
   "file": "bitmaps_hd/3_101__Buoy_001.webp",
@@ -845,7 +845,7 @@
  },
  "bitmaps/3_138__REDMOO_1.png": {
   "file": "bitmaps_hd/3_138__REDMOO_1.webp",
-  "scale": 2
+  "scale": 4
  },
  "bitmaps/3_139__PALMTR_2.png": {
   "file": "bitmaps_hd/3_139__PALMTR_2.webp",
@@ -943,7 +943,7 @@
  },
  "bitmaps/3_170__ARCTIC_1.png": {
   "file": "bitmaps_hd/3_170__ARCTIC_1.webp",
-  "scale": 2
+  "scale": 3
  },
  "bitmaps/3_171__SEAMAS_3.png": {
   "file": "bitmaps_hd/3_171__SEAMAS_3.webp",
@@ -1134,7 +1134,7 @@
  },
  "bitmaps/3_213__VOLCAN_2.png": {
   "file": "bitmaps_hd/3_213__VOLCAN_2.webp",
-  "scale": 2
+  "scale": 4
  },
  "bitmaps/3_214__SEAMAS_1.png": {
   "file": "bitmaps_hd/3_214__SEAMAS_1.webp",
