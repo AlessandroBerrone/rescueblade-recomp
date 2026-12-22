@@ -20,8 +20,9 @@ barrel, tool box, bell buoy, treasure, steam vent, claw and coconuts; then scrip
 on the secret message sign) and scripts/render_ground_pads.py (helipad and medbay ground textures),
 scripts/draw_characters.py (every person of both games and the alien),
 scripts/render_vehicles.py (ships, submarines, saucers, other aircraft),
-scripts/render_creatures.py (shark, marlin, whale, seagull, Bodzilla, giant squid) and
-scripts/render_structures.py (oil rig, power plant, snow station, icebergs, small objects).
+scripts/render_creatures.py (shark, marlin, whale, seagull, Bodzilla, giant squid),
+scripts/render_structures.py (oil rig, power plant, snow station, icebergs, small objects) and
+scripts/render_terrain.py (sea, shore, sand, snow, lava, sea bed, skies).
 
 Not run in CI. Needs: pip install numpy pillow onnx onnxruntime
 Run from the repository root:  python scripts/upscale_hd_assets.py [--only rescueblade|bermuda]
