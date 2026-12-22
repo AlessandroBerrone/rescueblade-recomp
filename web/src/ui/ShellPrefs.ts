@@ -6,6 +6,7 @@ import { browserStorage } from '../engine/runtime/SaveData.ts';
  * page closes.
  */
 const HUD_KEY = 'rc_hud';
+const LEVEL_FX_KEY = 'rc_level_fx';
 const SOUND_KEY = 'rc_sound';
 const VOLUME_KEY = 'rc_volume';
 const DEADZONE_KEY = 'rc_deadzone';
@@ -37,6 +38,10 @@ function readNumber(key: string, min: number, max: number, fallback: number): nu
 
 export const readHdHud = (): boolean => read(HUD_KEY) !== 'original';
 export const writeHdHud = (hd: boolean): void => write(HUD_KEY, hd ? 'hd' : 'original');
+
+/** Light, glow, moving skies and shadows in the levels (HD graphics only). */
+export const readLevelFx = (): boolean => read(LEVEL_FX_KEY) !== '0';
+export const writeLevelFx = (on: boolean): void => write(LEVEL_FX_KEY, on ? '1' : '0');
 
 export const readSoundOn = (): boolean => read(SOUND_KEY) !== '0';
 export const writeSoundOn = (on: boolean): void => write(SOUND_KEY, on ? '1' : '0');

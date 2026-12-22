@@ -1,5 +1,6 @@
 import { computeQuadProjectiveFactors, computeSpriteCorners, raiseQuadTop, sortSpritesForRender } from './quadMath.ts';
-import { DIRECTOR_INK, type Point2D, type Quad2D, type RenderSprite, type TextureEntry } from './types.ts';
+import { MAX_LIGHTS } from './LevelLook.ts';
+import { DIRECTOR_INK, type LevelLook, type Point2D, type Quad2D, type RenderSprite, type TextureEntry } from './types.ts';
 import { cleanKeyedHd, cleanKeyedLowRes, type Rgb } from './KeyedEdges.ts';
 
 type ImageSource = HTMLImageElement | ImageBitmap | OffscreenCanvas;
@@ -58,6 +59,14 @@ uniform int u_ink;
 uniform int u_hasAlpha;
 uniform vec3 u_keyColor;
 uniform int u_softKey;
+uniform float u_lit;
+uniform float u_lamps;
+uniform vec3 u_tint;
+uniform vec4 u_light[${MAX_LIGHTS}];
+uniform vec3 u_lightColor[${MAX_LIGHTS}];
+uniform int u_fire;
+uniform int u_glowPass;
+uniform float u_glow;
 out vec4 outColor;
 float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
 
@@ -126,6 +135,29 @@ void main() {
     }
   }
 
+  if (u_fire == 1) {
+    // Fire is painted on black. Make black transparent and lay its colours over the scene.
+    float m = max(texel.r, max(texel.g, texel.b));
+    a *= smoothstep(0.02, 0.6, m);
+    texel.rgb *= mix(m, 1.0, 0.6) / max(m, 0.35);
+  }
+  if (u_glowPass == 1) {
+    // Only what shines, on black: everything else just hides what is behind it.
+    float m = max(texel.r, max(texel.g, texel.b));
+    texel.rgb *= u_glow * smoothstep(0.3, 0.9, m);
+  } else if (u_lamps > 0.0) {
+    vec3 light = vec3(0.0);
+    for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+      if (u_light[i].z <= 0.0) break;
+      // Reaches a little further sideways than up, as on the ground around a fire.
+      float d = length((v_pos - u_light[i].xy) * vec2(0.9, 1.0)) / u_light[i].z;
+      float f = max(0.0, 1.0 - d);
+      light += u_lightColor[i] * f * f;
+    }
+    // The light only fills what is left up to white, so pale things near a fire keep their drawing.
+    vec3 base = texel.rgb * mix(vec3(1.0), u_tint, u_lit);
+    texel.rgb = 1.0 - (1.0 - base) * exp(-2.4 * texel.rgb * light * u_lamps);
+  }
   a *= u_alpha * edgeFade;
   if (a <= 0.002) discard;
   if (u_ink == 37) {
@@ -136,6 +168,43 @@ void main() {
   outColor = vec4(texel.rgb, a);
 }
 `;
+
+/** Full-screen pass of the glow: blurs along u_dir, or just copies when it is zero. */
+const POST_VERT = `#version 300 es
+out vec2 v_uv;
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  v_uv = p * 0.5 + 0.5;
+  gl_Position = vec4(p, 0.0, 1.0);
+}
+`;
+const POST_FRAG = `#version 300 es
+precision mediump float;
+in vec2 v_uv;
+uniform sampler2D u_tex;
+uniform vec2 u_dir;
+uniform float u_gain;
+out vec4 outColor;
+void main() {
+  vec3 c = texture(u_tex, v_uv).rgb;
+  if (u_dir != vec2(0.0)) {
+    c *= 0.2270270;
+    c += 0.3162162 * (texture(u_tex, v_uv + u_dir * 1.3846154).rgb + texture(u_tex, v_uv - u_dir * 1.3846154).rgb);
+    c += 0.0702703 * (texture(u_tex, v_uv + u_dir * 3.2307692).rgb + texture(u_tex, v_uv - u_dir * 3.2307692).rgb);
+  }
+  outColor = vec4(c * u_gain, 1.0);
+}
+`;
+
+/** Sprites from this depth on (gauges, texts, menus) stay clear of the level's light and glow. */
+const FRONT_Z = 2000;
+
+interface Target {
+  fbo: WebGLFramebuffer;
+  tex: WebGLTexture;
+  w: number;
+  h: number;
+}
 
 const WHITE = [255, 255, 255] as const;
 
@@ -187,6 +256,9 @@ export class WebGL2StageRenderer {
   private readonly uFeatherTop: WebGLUniformLocation;
   private readonly uQuad: WebGLUniformLocation[];
   private readonly uUvRange: WebGLUniformLocation;
+  private readonly uLook: Record<'lit' | 'lamps' | 'tint' | 'light' | 'lightColor' | 'fire' | 'glowPass' | 'glow', WebGLUniformLocation>;
+  /** The glow's own program and buffers, made the first time a level glows. */
+  private post: { program: WebGLProgram; vao: WebGLVertexArrayObject; dir: WebGLUniformLocation; gain: WebGLUniformLocation; targets: Target[]; width: number } | null = null;
   /**
    * Map quads bilinearly instead of projectively. The terrain tiles are trapezoids whose
    * corners only differ in height; a projective mapping reads them as planes tilted away
@@ -238,6 +310,16 @@ export class WebGL2StageRenderer {
     this.uFeatherTop = gl.getUniformLocation(prog, 'u_featherTop')!;
     this.uQuad = [0, 1, 2, 3].map((i) => gl.getUniformLocation(prog, `u_q${i}`)!);
     this.uUvRange = gl.getUniformLocation(prog, 'u_uvRange')!;
+    this.uLook = {
+      lit: gl.getUniformLocation(prog, 'u_lit')!,
+      lamps: gl.getUniformLocation(prog, 'u_lamps')!,
+      tint: gl.getUniformLocation(prog, 'u_tint')!,
+      light: gl.getUniformLocation(prog, 'u_light')!,
+      lightColor: gl.getUniformLocation(prog, 'u_lightColor')!,
+      fire: gl.getUniformLocation(prog, 'u_fire')!,
+      glowPass: gl.getUniformLocation(prog, 'u_glowPass')!,
+      glow: gl.getUniformLocation(prog, 'u_glow')!,
+    };
 
     this.vao = gl.createVertexArray()!;
     this.vbo = gl.createBuffer()!;
@@ -280,7 +362,7 @@ export class WebGL2StageRenderer {
     regX: number,
     regY: number,
     hasAlpha: boolean,
-    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; drawScale?: number; ownAlpha?: boolean }
+    hd?: { logicalWidth: number; logicalHeight: number; lowRes?: TextureEntry; drawScale?: number; ownAlpha?: boolean; repeatX?: boolean }
   ): TextureEntry {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -289,6 +371,7 @@ export class WebGL2StageRenderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (hd?.repeatX) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     if (hd) {
       // Upscaled art is often drawn smaller than its pixel size (far sprites, 2x
       // backgrounds on small screens): mipmaps keep it from shimmering.
@@ -444,14 +527,148 @@ export class WebGL2StageRenderer {
 
   public renderFrame(
     bgColor: readonly [number, number, number],
-    sprites: readonly RenderSprite[]
+    sprites: readonly RenderSprite[],
+    look?: LevelLook
   ): void {
     const gl = this.gl;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(bgColor[0] / 255, bgColor[1] / 255, bgColor[2] / 255, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
+    const ordered = sortSpritesForRender(sprites);
+    if (!look) {
+      this.drawSprites(ordered);
+      return;
+    }
+    const front = ordered.findIndex((s) => s.locZ >= FRONT_Z);
+    const scene = front < 0 ? ordered : ordered.slice(0, front);
+    this.drawSprites(scene, look);
+    if (look.bloom > 0 && scene.some((s) => s.glow && s.visible !== false && s.blend > 0 && this.onView(s))) this.addGlow(scene, look);
+    if (front >= 0) this.drawSprites(ordered.slice(front));
+  }
+
+  /** Whether a sprite may reach into the view (generously: its size either side of its loc). */
+  private onView(sp: RenderSprite): boolean {
+    if (sp.panorama || sp.quad) return true;
+    const e = (this.stageWidth * (this.stretchX - 1)) / 2;
+    const r = sp.width + sp.height;
+    return sp.locH + r > -e && sp.locH - r < this.stageWidth + e && sp.locV + r > 0 && sp.locV - r < this.stageHeight;
+  }
+
+  private setLook(look: LevelLook | undefined, glowPass: boolean): void {
+    const gl = this.gl;
+    gl.uniform1i(this.uLook.glowPass, glowPass ? 1 : 0);
+    gl.uniform1f(this.uLook.lamps, 0);
+    if (!look || glowPass) return;
+    const at = new Float32Array(MAX_LIGHTS * 4);
+    const color = new Float32Array(MAX_LIGHTS * 3);
+    const e = (this.stageWidth * (this.stretchX - 1)) / 2;
+    look.lights.slice(0, MAX_LIGHTS).forEach((l, i) => {
+      at.set([l.x + e, l.y, l.radius, 0], i * 4);
+      color.set(l.color, i * 3);
+    });
+    gl.uniform3f(this.uLook.tint, look.tint[0], look.tint[1], look.tint[2]);
+    gl.uniform4fv(this.uLook.light, at);
+    gl.uniform3fv(this.uLook.lightColor, color);
+  }
+
+  private target(w: number, h: number): Target {
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+    const fbo = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { fbo, tex, w, h };
+  }
+
+  /** Two sizes of buffer pairs: one stage px per pixel for the halo, a quarter of it for the wide glow. */
+  private glowBuffers(): NonNullable<typeof this.post> {
+    const gl = this.gl;
+    const width = Math.round(this.stageWidth * this.stretchX);
+    if (!this.post) {
+      const program = gl.createProgram()!;
+      for (const [type, src] of [[gl.VERTEX_SHADER, POST_VERT], [gl.FRAGMENT_SHADER, POST_FRAG]] as const) {
+        const sh = compileShader(gl, type, src);
+        gl.attachShader(program, sh);
+        gl.deleteShader(sh);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Program link failed');
+      this.post = {
+        program,
+        vao: gl.createVertexArray()!,
+        dir: gl.getUniformLocation(program, 'u_dir')!,
+        gain: gl.getUniformLocation(program, 'u_gain')!,
+        targets: [],
+        width: 0,
+      };
+    }
+    if (this.post.width !== width) {
+      this.deleteTargets();
+      this.post.width = width;
+      const h = this.stageHeight;
+      const small = [Math.ceil(width / 4), Math.ceil(h / 4)] as const;
+      this.post.targets = [this.target(width, h), this.target(width, h), this.target(...small), this.target(...small)];
+    }
+    return this.post;
+  }
+
+  private deleteTargets(): void {
+    for (const t of this.post?.targets ?? []) {
+      this.gl.deleteFramebuffer(t.fbo);
+      this.gl.deleteTexture(t.tex);
+    }
+  }
+
+  /** Draws the shining parts of the scene small, blurs them and adds them over the picture. */
+  private addGlow(scene: readonly RenderSprite[], look: LevelLook): void {
+    const gl = this.gl;
+    const post = this.glowBuffers();
+    const [a, b, c, d] = post.targets;
+    const into = (t: Target | null): void => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t?.fbo ?? null);
+      gl.viewport(0, 0, t?.w ?? gl.drawingBufferWidth, t?.h ?? gl.drawingBufferHeight);
+    };
+    into(a);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.drawSprites(scene, look, true);
+
+    gl.useProgram(post.program);
+    gl.bindVertexArray(post.vao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.disable(gl.BLEND);
+    const pass = (from: Target, to: Target | null, dx: number, dy: number, gain = 1): void => {
+      into(to);
+      gl.bindTexture(gl.TEXTURE_2D, from.tex);
+      gl.uniform2f(post.dir, dx / from.w, dy / from.h);
+      gl.uniform1f(post.gain, gain);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    pass(a, b, 2, 0);
+    pass(b, a, 0, 2);
+    pass(a, c, 2, 0);
+    for (let i = 0; i < 2; i++) {
+      pass(c, d, 1.6 + i, 0);
+      pass(d, c, 0, 1.6 + i);
+    }
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    // Screen, not plain addition: a bright sky is not burnt out.
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+    pass(a, null, 0, 0, 0.35 * look.bloom);
+    pass(c, null, 0, 0, 0.55 * look.bloom);
+    gl.bindVertexArray(null);
+  }
+
+  private drawSprites(ordered: readonly RenderSprite[], look?: LevelLook, glowPass = false): void {
+    const gl = this.gl;
     gl.useProgram(this.program);
+    this.setLook(look, glowPass);
     const widen = this.stretchX > 1;
     gl.uniform2f(this.uStageSize, widen ? this.stageWidth * this.stretchX : this.stageWidth, this.stageHeight);
     gl.uniform1i(this.uTex, 0);
@@ -459,11 +676,10 @@ export class WebGL2StageRenderer {
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
 
-    const ordered = sortSpritesForRender(sprites);
     let currentBlendMode = -1;
 
     for (const sp of ordered) {
-      if (sp.visible === false || !sp.texture || sp.blend <= 0) continue;
+      if (sp.visible === false || !sp.texture || sp.blend <= 0 || !this.onView(sp)) continue;
 
       let corners = computeSpriteCorners({
         locH: sp.locH,
@@ -503,7 +719,7 @@ export class WebGL2StageRenderer {
       let u1 = sp.flipH ? 0 : 1;
       // A full-width backdrop (sky, storm, underwater) is only 512 wide: carry its edge
       // colours out to the widened sides, so the sky goes on instead of a flat panel.
-      if (widen && !sp.quad && !sp.hud && !sp.rotation && isBackdrop(corners, this.stageWidth, this.stretchX)) {
+      if (widen && !sp.panorama && !sp.quad && !sp.hud && !sp.rotation && isBackdrop(corners, this.stageWidth, this.stretchX)) {
         const L = p0.x;
         const R = p1.x;
         const left = 0;
@@ -517,6 +733,18 @@ export class WebGL2StageRenderer {
         p3 = { x: left, y: p3.y };
         p1 = { x: right, y: p1.y };
         p2 = { x: right, y: p2.y };
+      }
+      if (sp.panorama) {
+        const { offset, period } = sp.panorama;
+        const e = widen ? (this.stageWidth * (this.stretchX - 1)) / 2 : 0;
+        const right = this.stageWidth + 2 * e;
+        const bottom = sp.locV + sp.height;
+        p0 = { x: 0, y: sp.locV };
+        p1 = { x: right, y: sp.locV };
+        p2 = { x: right, y: bottom };
+        p3 = { x: 0, y: bottom };
+        u0 = (-e - offset) / period;
+        u1 = (this.stageWidth + e - offset) / period;
       }
       const v0 = sp.flipV ? 1 : 0;
       const v1 = sp.flipV ? 0 : 1;
@@ -537,7 +765,7 @@ export class WebGL2StageRenderer {
       vd[25] = p3.x; vd[26] = p3.y; vd[27] = u0 * q3; vd[28] = v1 * q3; vd[29] = q3;
 
       const blendMode =
-        sp.ink === DIRECTOR_INK.LIGHTEST
+        sp.ink === DIRECTOR_INK.LIGHTEST && !(look && sp.fire)
           ? 2
           : sp.ink === DIRECTOR_INK.ADD || sp.ink === DIRECTOR_INK.ADD_PIN
             ? 1
@@ -563,12 +791,17 @@ export class WebGL2StageRenderer {
 
       gl.uniform1f(this.uAlpha, Math.max(0, Math.min(100, sp.blend)) / 100);
       // A cleaned keyed texture carries its transparency in alpha: draw it as plain Copy.
-      gl.uniform1i(this.uInk, keyed || ownAlphaCopy ? DIRECTOR_INK.COPY : sp.ink);
+      const fire = look !== undefined && sp.fire === true;
+      gl.uniform1i(this.uInk, keyed || ownAlphaCopy || fire ? DIRECTOR_INK.COPY : sp.ink);
       gl.uniform1i(this.uHasAlpha, sp.texture.hasAlpha ? 1 : 0);
       gl.uniform3f(this.uKeyColor, key[0] / 255, key[1] / 255, key[2] / 255);
       gl.uniform1i(this.uSoftKey, sp.texture.hd ? 1 : 0);
       gl.uniform1i(this.uBilinear, bilinear ? 1 : 0);
       gl.uniform1f(this.uFeatherTop, featherFrac);
+      gl.uniform1i(this.uLook.fire, fire ? 1 : 0);
+      gl.uniform1f(this.uLook.glow, sp.glow ?? 0);
+      gl.uniform1f(this.uLook.lit, sp.lit ?? 0);
+      gl.uniform1f(this.uLook.lamps, look && !glowPass ? (sp.lit !== undefined ? 1 : (sp.skyLit ?? 0)) : 0);
       if (bilinear) {
         corners.forEach((c, i) => gl.uniform2f(this.uQuad[i], c.x, c.y));
         gl.uniform4f(this.uUvRange, u0, u1, v0, v1);
@@ -601,6 +834,11 @@ export class WebGL2StageRenderer {
       gl.deleteTexture(tex);
     }
     this.ownedTextures.clear();
+    this.deleteTargets();
+    if (this.post) {
+      gl.deleteProgram(this.post.program);
+      gl.deleteVertexArray(this.post.vao);
+    }
     gl.deleteBuffer(this.vbo);
     gl.deleteVertexArray(this.vao);
     gl.deleteProgram(this.program);
