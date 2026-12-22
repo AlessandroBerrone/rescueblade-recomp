@@ -413,6 +413,20 @@ describe('graphics check fixes', () => {
     for (const w of warheads) expect(w.keyColor).toEqual([255, 0, 255]);
   });
 
+  it('draws every pose of a waving survivor at its own size, leaving the rescue box alone', () => {
+    const { rt, input } = createHeadlessRuntime('rescueblade');
+    enterLevelGameplay(rt, input, 5);
+    const sizes: Record<number, [number, number]> = { 64: [13, 15], 65: [8, 18], 66: [6, 20] };
+    const sp = rt.getActiveSprites().find((s) => s.behaviors.some((b) => b.name === 'Survivor'))!;
+    const box = [sp.width, sp.height];
+    for (const [member, size] of Object.entries(sizes)) {
+      sp.member = Number(member);
+      const drawn = rt.toRenderSprites().find((s) => s.spriteNum === sp.spriteNum)!;
+      expect([drawn.width, drawn.height]).toEqual(size);
+      expect([sp.width, sp.height]).toEqual(box);
+    }
+  });
+
   it('draws the Bermuda underwater backdrop at its natural size so it meets the surface at y=80', () => {
     const { rt, input } = createHeadlessRuntime('bermuda');
     enterLevelGameplay(rt, input, 4);

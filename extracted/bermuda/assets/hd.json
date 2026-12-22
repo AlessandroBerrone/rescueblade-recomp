@@ -604,8 +604,9 @@
   "scale": 4
  },
  "bitmaps/3_046__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_046__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_047__unnamed.png": {
   "file": "bitmaps_hd/3_047__unnamed.webp",
@@ -869,16 +870,19 @@
   "scale": 2
  },
  "bitmaps/3_150__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_150__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_151__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_151__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_152__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_152__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_153__UNDERW_1.png": {
   "file": "bitmaps_hd/3_153__UNDERW_1.webp",
@@ -889,8 +893,9 @@
   "scale": 4
  },
  "bitmaps/3_171__UFO_GR_1.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_171__UFO_GR_1.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_172__UFO_GR_3.png": {
   "file": "bitmaps_hd/3_172__UFO_GR_3.webp",
@@ -937,16 +942,19 @@
   "scale": 4
  },
  "bitmaps/3_183__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_183__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_184__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_184__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_185__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_185__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_186__UF6DAF_1.png": {
   "file": "bitmaps_hd/3_186__UF6DAF_1.webp",
@@ -957,16 +965,19 @@
   "scale": 4
  },
  "bitmaps/3_188__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_188__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_189__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_189__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_190__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_190__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_191__BODZIL_3.png": {
   "file": "bitmaps_hd/3_191__BODZIL_3.webp",
@@ -1665,12 +1676,14 @@
   "scale": 4
  },
  "bitmaps/3_368__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_368__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_369__unnamed.png": {
+  "alpha": true,
   "file": "bitmaps_hd/3_369__unnamed.webp",
-  "scale": 4
+  "scale": 8
  },
  "bitmaps/3_370__SUBMAR_1.png": {
   "file": "bitmaps_hd/3_370__SUBMAR_1.webp",
