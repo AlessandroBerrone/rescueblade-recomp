@@ -8,7 +8,7 @@ import { installBackButtonGuard } from './ui/BackButtonGuard.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 // No ?game= in the link: open on the split title screen and let the player pick there.
-startGame(parseGameParam(window.location.search));
+const shell = startGame(parseGameParam(window.location.search));
 registerServiceWorker();
 
 /** Lets the app installed on a phone's home screen open offline (see public/sw.js). */
@@ -19,10 +19,10 @@ function registerServiceWorker(): void {
       console.warn('Service worker registration failed', err);
     });
   });
-  startUpdateCheck(__BUILD_ID__, import.meta.env.BASE_URL);
+  startUpdateCheck(__BUILD_ID__, import.meta.env.BASE_URL, () => shell.updateMoment());
 }
 
-function startGame(gameId: GameId | null): void {
+function startGame(gameId: GameId | null): GameShell {
   const input = new InputManager({ deadzone: 0.15, stageWidth: 512, stageHeight: 330 });
   const shell = new GameShell(root, input, gameId);
   // Dev builds only: lets scripts/capture_menu_art.cjs and manual checks drive the shell.
@@ -41,4 +41,5 @@ function startGame(gameId: GameId | null): void {
   }
 
   requestAnimationFrame(frame);
+  return shell;
 }

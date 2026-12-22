@@ -84,13 +84,10 @@ function writeVersionFile(): Plugin {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID }) });
     },
-    // public/sw.js is copied as is; give it this build's id, so every deploy ships a new
-    // service worker, and list every file's content hash, so that worker drops from its
-    // cache only the files this deploy changed (see public/sw.js).
+    // List every file's content hash, so the service worker downloads again only the files
+    // this deploy changed (see public/sw.js).
     closeBundle() {
       if (!outDir) return;
-      const sw = path.join(outDir, 'sw.js');
-      if (fs.existsSync(sw)) fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace('__BUILD_ID__', BUILD_ID));
       const skip = new Set(['sw.js', 'version.json', 'asset-hashes.json', 'index.html']);
       const hashes: Record<string, string> = {};
       const walk = (dir: string): void => {
