@@ -324,6 +324,36 @@ CLOUDS = [
 ]
 
 
+def cloud_bank(x, y, bank, base, b):
+    """A bank of cumulus under the outline `bank`, flat at `base`; b picks its noise. Returns (colour, alpha)."""
+    rng = np.random.default_rng(60 + b)
+    px, py = np.array(bank, float).T
+    # heads crowd under the outline, small ones on top of big ones
+    heads = []
+    for size, n in ((13, 26), (8, 60), (4.6, 120)):
+        for _ in range(n):
+            cx = rng.uniform(px[0] + 6, px[-1] - 6)
+            r = size * rng.uniform(0.7, 1.25)
+            top = np.interp(cx, px, py) + r * 0.95
+            if top < base:
+                heads.append((cx, top + (base - 2 - top) * rng.random() ** 1.7, r))
+    wx = x + 9 * (noise(x / 8, y / 8, 11 + b, 6, 0.6) - 0.5)
+    wy = y + 9 * (noise(x / 8, y / 8, 13 + b, 6, 0.6) - 0.5)
+    z = np.full(x.shape, -9.0, np.float32)
+    for cx, cy, r in sorted(heads, key=lambda q: q[2]):
+        q2 = ((wx - cx) ** 2 + ((wy - cy) * 1.1) ** 2) / r**2
+        z = np.maximum(z, np.where(q2 < 2.5, r * (np.sqrt(np.clip(1 - q2, 0, 1)) - 0.55 * np.clip(q2 - 1, 0, 9)) + 0.35 * r, -9))
+    fluff = noise(x / 5, y / 5, 15 + b, 6, 0.6)
+    z = z + 5.0 * (fluff - 0.5)
+    alpha = step(z, -1.2, 4.2) * (1 - step(y + 6 * (fluff - 0.5), base - 5, base + 8))
+    # soft light from above, and from the left
+    up = z - np.roll(z, 7, 0)
+    side = z - np.roll(z, 5, 1)
+    light = 0.55 + 0.055 * np.clip(up, -9, 9) + 0.03 * np.clip(side, -9, 9) - 0.55 * step(y, base - 26, base + 4)
+    tone = ramp(light, [(-0.1, "#c9d5e6"), (0.25, "#dbe6f3"), (0.55, "#eef5fd"), (0.85, "#ffffff")])
+    return tone, alpha
+
+
 def blue_sky():
     k = 3
     x, y = grid(512, 250, k)
@@ -334,32 +364,7 @@ def blue_sky():
     c = mix(c, "#d9e8ff", 0.62 * where * step(streak, 0.42, 0.74))
     c = calm(c, k)
     for b, bank in enumerate(CLOUDS):
-        base = 220 + b * 2
-        rng = np.random.default_rng(60 + b)
-        px, py = np.array(bank, float).T
-        # heads crowd under the outline, small ones on top of big ones
-        heads = []
-        for size, n in ((13, 26), (8, 60), (4.6, 120)):
-            for _ in range(n):
-                cx = rng.uniform(px[0] + 6, px[-1] - 6)
-                r = size * rng.uniform(0.7, 1.25)
-                top = np.interp(cx, px, py) + r * 0.95
-                if top < base:
-                    heads.append((cx, top + (base - 2 - top) * rng.random() ** 1.7, r))
-        wx = x + 9 * (noise(x / 8, y / 8, 11 + b, 6, 0.6) - 0.5)
-        wy = y + 9 * (noise(x / 8, y / 8, 13 + b, 6, 0.6) - 0.5)
-        z = np.full(x.shape, -9.0, np.float32)
-        for cx, cy, r in sorted(heads, key=lambda q: q[2]):
-            q2 = ((wx - cx) ** 2 + ((wy - cy) * 1.1) ** 2) / r**2
-            z = np.maximum(z, np.where(q2 < 2.5, r * (np.sqrt(np.clip(1 - q2, 0, 1)) - 0.55 * np.clip(q2 - 1, 0, 9)) + 0.35 * r, -9))
-        fluff = noise(x / 5, y / 5, 15 + b, 6, 0.6)
-        z = z + 5.0 * (fluff - 0.5)
-        alpha = step(z, -1.2, 4.2) * (1 - step(y + 6 * (fluff - 0.5), base - 5, base + 8))
-        # soft light from above, and from the left
-        up = z - np.roll(z, 7, 0)
-        side = z - np.roll(z, 5, 1)
-        light = 0.55 + 0.055 * np.clip(up, -9, 9) + 0.03 * np.clip(side, -9, 9) - 0.55 * step(y, base - 26, base + 4)
-        tone = ramp(light, [(-0.1, "#c9d5e6"), (0.25, "#dbe6f3"), (0.55, "#eef5fd"), (0.85, "#ffffff")])
+        tone, alpha = cloud_bank(x, y, bank, 220 + b * 2, b)
         c = mix(c, tone, 0.9 * alpha)
     haze = step(y, 205, 250)
     return dither(mix(c, "#ebf4ff", 0.55 * haze))

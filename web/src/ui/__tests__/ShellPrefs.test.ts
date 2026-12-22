@@ -14,6 +14,7 @@ describe('shell preferences', () => {
 
   it('starts from the defaults', () => {
     expect(prefs.readHdHud()).toBe(true);
+    expect(prefs.readLevelFx()).toBe(true);
     expect(prefs.readSoundOn()).toBe(true);
     expect(prefs.readVolume()).toBe(80);
     expect(prefs.readDeadzone()).toBe(15);
@@ -23,12 +24,14 @@ describe('shell preferences', () => {
 
   it('remembers every choice', () => {
     prefs.writeHdHud(false);
+    prefs.writeLevelFx(false);
     prefs.writeSoundOn(false);
     prefs.writeVolume(0);
     prefs.writeDeadzone(30);
     prefs.writeProControls(false);
     prefs.writeSetupDone();
     expect(prefs.readHdHud()).toBe(false);
+    expect(prefs.readLevelFx()).toBe(false);
     expect(prefs.readSoundOn()).toBe(false);
     expect(prefs.readVolume()).toBe(0);
     expect(prefs.readDeadzone()).toBe(30);

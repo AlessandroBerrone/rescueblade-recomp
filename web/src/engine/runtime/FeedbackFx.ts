@@ -248,14 +248,14 @@ export class FeedbackFx {
         continue;
       } else if (e.kind === 'flash') {
         const g = tex.glow();
-        out.push({ ...base, texture: g, locH: x, locV: y, width: size, height: size, locZ: Z.flash, blend: Math.round(100 * (1 - t) * (1 - t)), ink: DIRECTOR_INK.ADD });
+        out.push({ ...base, texture: g, locH: x, locV: y, width: size, height: size, locZ: Z.flash, blend: Math.round(100 * (1 - t) * (1 - t)), ink: DIRECTOR_INK.ADD, glow: 1 });
       } else if (e.kind === 'shock') {
         const w = e.size0 + (e.size1 - e.size0) * Math.sqrt(t);
         out.push({ ...base, texture: tex.ripple(), locH: x, locV: y, width: w, height: w * RIPPLE_ASPECT, locZ: Z.shock, blend: Math.round(90 * (1 - t)), ink: DIRECTOR_INK.COPY });
       } else if (e.kind === 'fire') {
         // Swells fast, then shrinks a little as it burns out and fades.
         const s = e.size0 + (e.size1 - e.size0) * Math.sqrt(t) * (t > 0.7 ? 1 - (t - 0.7) : 1);
-        out.push({ ...base, rotation, texture: tex.fireball(), locH: x, locV: y, width: s, height: s, locZ: Z.fire, blend: Math.round(100 * (t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45)), ink: DIRECTOR_INK.COPY });
+        out.push({ ...base, rotation, texture: tex.fireball(), locH: x, locV: y, width: s, height: s, locZ: Z.fire, blend: Math.round(100 * (t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45)), ink: DIRECTOR_INK.COPY, glow: 1 });
       } else if (e.kind === 'smoke') {
         const s = e.size0 + (e.size1 - e.size0) * Math.sqrt(t);
         const fadeIn = Math.min(1, (e.age + alpha) / 5);

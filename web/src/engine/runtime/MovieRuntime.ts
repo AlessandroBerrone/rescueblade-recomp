@@ -388,8 +388,17 @@ export class MovieRuntime implements MovieRuntimeContext {
     return [...this.fx.sprites(tex, alpha), ...this.status.sprites(tex, at, alpha, this.cueTick)];
   }
 
+  /** How far the world has scrolled in all, and the ticks played, for the drifting skies. */
+  private scroll = { world: 0, ticks: 0 };
+  private prevScroll = this.scroll;
+
+  public worldScroll(): { world: number; ticks: number } {
+    const { prevScroll: a, scroll: b, renderAlpha: t } = this;
+    return { world: a.world + (b.world - a.world) * t, ticks: a.ticks + (b.ticks - a.ticks) * t };
+  }
+
   /** The level's helicopter (or Bermuda's submarine), when this frame is a level in flight. */
-  private flyingCopter(): SpriteInstance | null {
+  public flyingCopter(): SpriteInstance | null {
     const sp = this.sprites.get(4);
     return sp && sp.behaviors.some((b) => b.name.startsWith('Copter')) ? sp : null;
   }
@@ -613,6 +622,10 @@ export class MovieRuntime implements MovieRuntimeContext {
     }
     this.frameScript?.exitFrame?.(this, this.sprite(0));
     this.sound.endAmbientFrame(this);
+    this.prevScroll = this.scroll;
+    if (this.globals.gPaused === 0) {
+      this.scroll = { world: this.scroll.world + this.globals.gXVel + this.globals.gXOffset, ticks: this.scroll.ticks + 1 };
+    }
     if (this.globals.gPaused === 0 && this.fx.count > 0) this.fx.tick(this.globals.gXVel + this.globals.gXOffset);
     const copter = !wasPaused && this.globals.gPaused === 0 ? this.flyingCopter() : null;
     if (copter) {
@@ -727,6 +740,8 @@ export class MovieRuntime implements MovieRuntimeContext {
         quad: pose ? pose.quad : sp.quad,
         featherTopPx: sp.featherTopPx,
         visible: sp.visible,
+        member: key,
+        text: mem?.type === 15,
         hud: isHudMember(this.bundle.gameId, sp.castLib, sp.member),
       });
     }

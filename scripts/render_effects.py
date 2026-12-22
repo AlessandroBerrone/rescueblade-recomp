@@ -10,8 +10,8 @@ How the game draws them decides what the picture must hold:
 - fire, fireball, steam and rotor wash are drawn with the "lightest" ink: opaque, black = nothing;
 - smoke, water, arc, laser and flashes are a colour picture plus a mask in the next member
   (black = opaque), so the two are drawn together;
-- the tornado is stacked in slices over the storm backdrop: its sides must be the backdrop's grey
-  and its top must continue its bottom.
+- the tornado is stacked in slices over the storm backdrop: its sides are transparent and its top
+  must continue its bottom.
 
 Run it after scripts/upscale_hd_assets.py, which would overwrite these files.
 
@@ -385,7 +385,7 @@ def wash(frame):
 
 def tornado(frame):
     """One slice of the funnel: dark cloud on a turning cylinder. Half a turn is one loop, so the
-    cloud repeats twice round it; the two sides end in the grey of the storm backdrop."""
+    cloud repeats twice round it; the two sides fade out over the storm backdrop."""
     k, t = 4, (frame - 89) / 20
     x, y = grid(110, 55, k)
     v = y / 55  # one period from top to bottom
@@ -399,10 +399,9 @@ def tornado(frame):
     wall = 1 - step(r + 0.26 * (front - 0.5) + 0.10 * (back - 0.5), 0.60, 1.10)
     body = 45 - 34 * step(front, 0.55, 0.84) + 20 * step(0.46 - front, 0, 0.26) - 16 * step(inner, 0.58, 0.85) - 10 * step(back, 0.62, 0.86)
     dark = np.clip(body, 4, 92)
-    val = 136 + (dark - 136) * np.clip(wall, 0, 1)
     side = step(np.minimum(x, 110 - x), 0.5, 11)
-    out = 136 + (val - 136) * side
-    return grey(out / 255)
+    # see-through sides: the slices used to end in flat grey, whose edges showed on the lit backdrop
+    return rgba(np.repeat(dark[..., None] / 255, 3, -1), np.clip(wall, 0, 1) * side)
 
 
 def around(q, v, seed):

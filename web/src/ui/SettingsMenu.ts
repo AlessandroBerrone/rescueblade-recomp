@@ -310,10 +310,15 @@ export class SettingsMenu {
 
   // ---------------------------------------------------------------- layout (stage px)
 
+  /** Rows keep their height until a page has more than fit, then share the panel. */
+  private rowHeight(): number {
+    return Math.min(ROW_H, (PANEL.h - 12) / Math.max(1, this.items().length));
+  }
+
   private rowRect(i: number): Rect {
     return this.mode === 'setup'
       ? { x: SETUP_PANEL.x, y: SETUP_PANEL.y + 4 + i * SETUP_ROW_H, w: PANEL_W, h: SETUP_ROW_H }
-      : { x: PANEL.x, y: PANEL.y + 6 + i * ROW_H, w: PANEL_W, h: ROW_H };
+      : { x: PANEL.x, y: PANEL.y + 6 + i * this.rowHeight(), w: PANEL_W, h: this.rowHeight() };
   }
 
   private controlRect(row: number): Rect {
