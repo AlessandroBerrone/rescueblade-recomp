@@ -1,7 +1,8 @@
 """Builds a 3D model of the AgustaWestland AW139 for scripts/render_copter_model.py, in a
 livery of the Piedmont air ambulance (Elisoccorso 118 Piemonte): the current yellow one, or
 the earlier white one with a green cheat line (--livery white); or in the red and white of
-the Italian fire service, the Vigili del Fuoco (--livery vvf).
+the Italian fire service, the Vigili del Fuoco (--livery vvf); or in the orange, white and
+blue of the Netherlands Coastguard (--livery kustwacht).
 
 No free model of the AW139 was available, so the model is built here from the
 manufacturer's three-view drawing (overall length 16.66 m, fuselage 13.77 m, main rotor
@@ -14,7 +15,9 @@ in white on the red rotor fairing, and the 118 Piemonte sticker and the round El
 HEMS badge of the Piedmont Region (cut out of a photo) on the cabin behind the sliding door,
 and the registration on the tail boom (I-NOST on the yellow one, I-GREE on the white one).
 Vigili del Fuoco: "VIGILI DEL FUOCO" along the white band, "VF 149" on the tail boom and the
-115 badge on the cowling. The lettering is drawn by scripts/make_aw139_lettering.py.
+115 badge on the cowling. Netherlands Coastguard: the slanted orange, white and blue bands,
+"COAST GUARD", "RESCUE", the crest and PH-SAR of Alessandro's photos of Bristow's AW189, a
+longer sister of the AW139, fitted to this fuselage. The lettering is drawn by scripts/make_aw139_lettering.py.
 
 Model axes match the HH-65 model the render script was written for: nose towards -y,
 z up, left (port) side towards +x, metres, ground at z = 0. The main rotor is an empty
@@ -22,7 +25,7 @@ named "rotor" with the blades as children, so the render script turns it between
 rotor poses and leaves it out of the body's framing.
 
 Needs: pip install bpy
-Run:  python scripts/build_aw139_model.py out/aw139.blend [--livery yellow|white|vvf]
+Run:  python scripts/build_aw139_model.py out/aw139.blend [--livery yellow|white|vvf|kustwacht]
 """
 
 from __future__ import annotations
@@ -71,8 +74,12 @@ RED = (0.5, 0.012, 0.008, 1)
 WHITE = (0.72, 0.72, 0.7, 1)
 GREEN = (0.006, 0.22, 0.13, 1)
 DARK = (0.03, 0.03, 0.035, 1)
+ORANGE = (0.8, 0.1, 0.008, 1)
+BLUE = (0.008, 0.05, 0.27, 1)
+LIGHT_GREY = (0.42, 0.44, 0.45, 1)
 # Logos (decals), projected sideways onto both sides: file, centre u and z, width, height,
 # and how far out from the centre line the skin must be (so the decal stays on the sides).
+# A pair of files is (left side, right side), for lettering coloured differently on each.
 DECALS = Path(__file__).resolve().parent / "aw139_decals"
 PIEMONTE_LOGOS = [("airgreen.png", 4.66, 2.77, 1.2, 0.27, 0.25),
                   ("118-piemonte.png", 5.96, 1.64, 0.56, 0.56, 0.5),
@@ -91,9 +98,21 @@ VVF_UPPER = [(0, 3.0), (1.1, 3.0), (1.35, 1.36), (5.55, 1.36), (8.5, 1.8), (10.0
              (13.75, 3.0)]
 VVF_STRIPE = [(0, .72), (1.0, .82), (2.5, .86), (5.5, .86), (8.5, 1.228), (9.29, 1.44), (10.27, 1.69),
               (11.25, 1.93), (12.23, 2.1), (13.75, 2.25)]
+# Netherlands Coastguard, after Alessandro's photos of the AW189 PH-SAR: bands right round the
+# fuselage, leaning forward towards the roof: (u0, u1, colour), measured at height BAND_Z, and
+# how far a band moves forward per metre up.
+BAND_Z, BAND_LEAN = 1.5, 0.42
+KUSTWACHT_BANDS = [(-9.0, 2.98, ORANGE), (3.52, 4.2, BLUE), (8.1, 10.55, ORANGE), (10.95, 11.5, BLUE)]
+KUSTWACHT_LOGOS = [("kustwacht-crest.png", 2.97, 0.86, 0.39, 0.55, 0.5),
+                   (("kustwacht-coast-guard-left.png", "kustwacht-coast-guard-right.png"),
+                    4.45, 1.0, 1.36, 0.15, 0.5),
+                   ("kustwacht-ph-sar.png", 6.75, 1.62, 1.2, 0.283, 0.4),
+                   ("kustwacht-rescue.png", 8.95, 1.88, 1.33, 0.301, 0.2, 7),
+                   ("kustwacht-crest.png", 9.93, 2.02, 0.34, 0.48, 0.15, 7)]
 # body colour; optional red upper part; cheat line (curve, half width, colour); the gap down to
 # the red belly and where the belly ends towards the tail (u); the rotor fairing on the cowling
-# (colour, lowest z); how far out the stabiliser is red; window frames; logos
+# (colour, lowest z); how far out the stabiliser is red; window frames; logos; and optionally
+# bands round the fuselage. None leaves a part in the body colour (tips_from: the fin cap too).
 LIVERIES = {
     "yellow": {"body": YELLOW, "upper": None, "stripe": (STRIPE, STRIPE_HALF, RED),
                "belly": (BELLY_GAP, 99.0), "hat": (RED, 2.62), "tips_from": 1.55, "frame": RED,
@@ -104,6 +123,9 @@ LIVERIES = {
     "vvf": {"body": WHITE, "upper": (VVF_UPPER, RED), "stripe": (VVF_STRIPE, 0.02, RED),
             "belly": (0.07, 8.0), "hat": (WHITE, 2.86), "tips_from": 0.4, "frame": DARK,
             "logos": VVF_LOGOS},
+    "kustwacht": {"body": WHITE, "upper": None, "stripe": None, "belly": None, "hat": None,
+                  "tips_from": None, "frame": LIGHT_GREY, "logos": KUSTWACHT_LOGOS,
+                  "bands": KUSTWACHT_BANDS},
 }
 # Panel lines: the cockpit doors and the sliding cabin doors, (u0, u1, z0, z1).
 DOORS = [(2.1, 2.86, 0.62, 2.1), (3.64, 5.34, 0.62, 2.12)]
@@ -229,38 +251,49 @@ def livery_material(ref, livery):
     def paint(prev, factor, colour):
         mx = N.new("ShaderNodeMix")
         mx.data_type = "RGBA"
-        L.new(factor, mx.inputs["Factor"])
         if prev is None:
+            mx.inputs["Factor"].default_value = factor
             mx.inputs["A"].default_value = livery["body"]
         else:
+            L.new(factor, mx.inputs["Factor"])
             L.new(prev, mx.inputs["A"])
         mx.inputs["B"].default_value = colour
         return mx.outputs["Result"]
 
-    stripe_curve, stripe_half, stripe_colour = livery["stripe"]
-    belly_gap, belly_end = livery["belly"]
-    hat_colour, hat_bottom = livery["hat"]
-    d = math_node("SUBTRACT", z, z_curve(stripe_curve))
-    stripe = math_node("LESS_THAN", math_node("ABSOLUTE", d), stripe_half)
-    # not across the horizontal stabiliser: only on the boom itself back there
-    on_body = math_node("MAXIMUM", math_node("LESS_THAN", math_node("ABSOLUTE", x), 0.7),
-                        math_node("LESS_THAN", u, 10.5))
-    stripe = math_node("MULTIPLY", stripe, on_body)
-    belly = math_node("MULTIPLY", math_node("LESS_THAN", d, -belly_gap), math_node("LESS_THAN", u, belly_end))
-    # rotor fairing on the cowling, fin cap, stabiliser tips
-    hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, hat_bottom),
-                    math_node("MULTIPLY", math_node("GREATER_THAN", u, 3.5), math_node("LESS_THAN", u, 5.75)))
-    fin = math_node("MULTIPLY", math_node("GREATER_THAN", z, 3.3), math_node("GREATER_THAN", u, 11.0))
-    tips = math_node("MULTIPLY", math_node("GREATER_THAN", math_node("ABSOLUTE", x), livery["tips_from"]),
-                     math_node("MULTIPLY", math_node("GREATER_THAN", u, 11.0), math_node("LESS_THAN", z, 2.7)))
-    painted = None
+    painted = paint(None, 0.0, livery["body"])
     if livery["upper"]:
         upper_curve, upper_colour = livery["upper"]
         painted = paint(painted, math_node("GREATER_THAN", z, z_curve(upper_curve, sharp=True)), upper_colour)
-    painted = paint(painted, belly, RED)
-    painted = paint(painted, hat, hat_colour)
-    painted = paint(painted, math_node("MAXIMUM", fin, tips), RED)
-    painted = paint(painted, stripe, stripe_colour)
+    # slanted bands round the fuselage and the cowling, not on the fin and stabiliser
+    if livery.get("bands"):
+        along = math_node("ADD", u, math_node("MULTIPLY", math_node("SUBTRACT", z, BAND_Z), BAND_LEAN))
+        for u0, u1, colour in livery["bands"]:
+            inside = math_node("MULTIPLY", math_node("GREATER_THAN", along, u0), math_node("LESS_THAN", along, u1))
+            painted = paint(painted, inside, colour)
+    if livery["stripe"]:
+        stripe_curve, stripe_half, stripe_colour = livery["stripe"]
+        d = math_node("SUBTRACT", z, z_curve(stripe_curve))
+        stripe = math_node("LESS_THAN", math_node("ABSOLUTE", d), stripe_half)
+        # not across the horizontal stabiliser: only on the boom itself back there
+        on_body = math_node("MAXIMUM", math_node("LESS_THAN", math_node("ABSOLUTE", x), 0.7),
+                            math_node("LESS_THAN", u, 10.5))
+        stripe = math_node("MULTIPLY", stripe, on_body)
+        belly_gap, belly_end = livery["belly"]
+        belly = math_node("MULTIPLY", math_node("LESS_THAN", d, -belly_gap), math_node("LESS_THAN", u, belly_end))
+        painted = paint(painted, belly, RED)
+    # rotor fairing on the cowling, fin cap, stabiliser tips
+    if livery["hat"]:
+        hat_colour, hat_bottom = livery["hat"]
+        hat = math_node("MULTIPLY", math_node("GREATER_THAN", z, hat_bottom),
+                        math_node("MULTIPLY", math_node("GREATER_THAN", u, 3.5), math_node("LESS_THAN", u, 5.75)))
+        painted = paint(painted, hat, hat_colour)
+    if livery["tips_from"] is not None:
+        fin = math_node("MULTIPLY", math_node("GREATER_THAN", z, 3.3), math_node("GREATER_THAN", u, 11.0))
+        tips = math_node("MULTIPLY", math_node("GREATER_THAN", math_node("ABSOLUTE", x), livery["tips_from"]),
+                         math_node("MULTIPLY", math_node("GREATER_THAN", u, 11.0), math_node("LESS_THAN", z, 2.7)))
+        painted = paint(painted, math_node("MAXIMUM", fin, tips), RED)
+    if livery["stripe"]:
+        painted = paint(painted, stripe, stripe_colour)
     # thin dark panel lines round the doors, on the fuselage sides only
     side = math_node("GREATER_THAN", math_node("ABSOLUTE", x), 0.55)
     lines = None
@@ -281,7 +314,14 @@ def livery_material(ref, livery):
     L.new(math_node("MULTIPLY", math_node("MULTIPLY", lines, side), 0.75), shade.inputs["Factor"])
     # logos: image textures mapped from (u, z), mirrored on the right side so they read forwards
     sign = math_node("SIGN", x)
-    for file, uc, zc, w, h, xmin, *tilt in livery["logos"]:
+    left, right = math_node("GREATER_THAN", x, 0.0), math_node("LESS_THAN", x, 0.0)
+    placed = []
+    for files, *where in livery["logos"]:
+        if isinstance(files, tuple):
+            placed += [(files[0], left, where), (files[1], right, where)]
+        else:
+            placed.append((files, None, where))
+    for file, only_side, (uc, zc, w, h, xmin, *tilt) in placed:
         # an optional tilt (degrees) turns the decal so its baseline rises towards the tail
         t = math.radians(tilt[0]) if tilt else 0.0
         du, dz = math_node("SUBTRACT", u, uc), math_node("SUBTRACT", z, zc)
@@ -300,6 +340,8 @@ def livery_material(ref, livery):
         L.new(uvy, uv.inputs[1])
         L.new(uv.outputs[0], tex.inputs["Vector"])
         on_side = math_node("GREATER_THAN", math_node("ABSOLUTE", x), xmin)
+        if only_side is not None:
+            on_side = math_node("MULTIPLY", on_side, only_side)
         logo = N.new("ShaderNodeMix")
         logo.data_type = "RGBA"
         L.new(math_node("MULTIPLY", tex.outputs["Alpha"], on_side), logo.inputs["Factor"])

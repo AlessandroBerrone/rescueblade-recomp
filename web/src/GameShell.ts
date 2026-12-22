@@ -317,7 +317,7 @@ export class GameShell {
       kind: 'choice' as const,
       id: 'copter',
       label: 'HELICOPTER',
-      help: 'The Coast Guard HH-65 of the original game, or an Italian AW139: air ambulance or fire service.',
+      help: 'The Coast Guard HH-65 of the original game, or an AW139 in Italian air ambulance, Italian fire service or Dutch coastguard colours.',
       options: COPTERS.map((c) => ({ value: c.id, label: copterMenuLabel(c.id) })),
       get: () => this.copter,
       set: (v: string) => this.changeMusicSettings({ copter: v as CopterId }),
