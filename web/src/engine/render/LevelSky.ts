@@ -1,4 +1,5 @@
 import type { SkyName } from './LevelLook.ts';
+import { foreground, ranges, weatherSprites, type FrontTextures, type Scenery } from './LevelScenery.ts';
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from './types.ts';
 import type { WebGL2StageRenderer } from './WebGL2StageRenderer.ts';
 
@@ -57,10 +58,16 @@ export function layerSpan(layer: Pick<Layer, 'depth' | 'wind'>, world: number, t
   return { offset: shift > 0 ? shift - LOOP : shift, period: LOOP };
 }
 
+/** Pieces drawn on the near ground, darker the closer: not repeated sideways. */
+const isPiece = (file: string): boolean => file.startsWith('fg_');
+
 export class LevelSky {
   private sky: SkyName | null = null;
   private readonly textures = new Map<string, TextureEntry>();
   private ready: SkyName | null = null;
+  private scenery: Scenery | null = null;
+  private readonly tilePhase: { at: number | null } = { at: null };
+  private readonly props = new Map<string, TextureEntry>();
 
   constructor(private readonly renderer: WebGL2StageRenderer, private readonly baseUrl: string) {}
 
@@ -79,10 +86,50 @@ export class LevelSky {
       .catch((err) => console.warn(`Sky ${sky} not loaded, keeping the plain one`, err));
   }
 
-  private async load(sky: SkyName, layer: Layer): Promise<void> {
+  /** The same for what stands on the horizon and close by; each picture shows as soon as it is there. */
+  public prepareScenery(scenery: Scenery | null): void {
+    if (this.scenery === scenery) return;
+    this.scenery = scenery;
+    this.tilePhase.at = null;
+    for (const t of this.props.values()) this.renderer.deleteTexture(t);
+    this.props.clear();
+    for (const p of [...(scenery?.ranges ?? []), ...(scenery?.pieces ?? [])]) {
+      const width = 'width' in p ? p.width : LOOP;
+      void this.image(`scenery/${p.file}`)
+        .then((img) => {
+          if (this.scenery !== scenery) return;
+          this.props.set(p.file, this.renderer.createImageTexture(img, 0, 0, true, { logicalWidth: width, logicalHeight: p.height, repeatX: !isPiece(p.file) }));
+        })
+        .catch((err) => console.warn(`Scenery ${p.file} not loaded`, err));
+    }
+  }
+
+  /** Whether everything asked for is loaded (for captures). */
+  public get complete(): boolean {
+    return this.ready !== null && this.props.size === (this.scenery ? this.scenery.ranges.length + this.scenery.pieces.length : 0);
+  }
+
+  /** The distant ranges, the pieces close by and the weather of the level. */
+  public decorate(sky: SkyName, sprites: readonly RenderSprite[], world: number, ticks: number, front: FrontTextures): RenderSprite[] {
+    const s = this.scenery;
+    if (!s) return [];
+    const tex = (file: string) => this.props.get(file);
+    return [
+      ...ranges(s, sky, world, ticks, tex, front),
+      ...foreground(s, sprites, world, this.tilePhase, tex),
+      ...(s.weather ? weatherSprites(s.weather, world, ticks, front) : []),
+    ];
+  }
+
+  private async image(path: string): Promise<HTMLImageElement> {
     const img = new Image();
-    img.src = `${this.baseUrl}assets/rescueblade/bitmaps_hd/sky/${layer.file}.webp`;
+    img.src = `${this.baseUrl}assets/rescueblade/bitmaps_hd/${path}.webp`;
     await img.decode();
+    return img;
+  }
+
+  private async load(sky: SkyName, layer: Layer): Promise<void> {
+    const img = await this.image(`sky/${layer.file}`);
     if (this.sky !== sky) return;
     const still = layer.depth === undefined;
     this.textures.set(

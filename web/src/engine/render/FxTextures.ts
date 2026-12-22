@@ -2,6 +2,7 @@ import type { FxTextureSource } from '../runtime/FeedbackFx.ts';
 import type { StatusTextureSource } from '../runtime/StatusCues.ts';
 import { AGENCY_SUBSTITUTE } from './textFonts.ts';
 import type { LookTextures } from './LevelLook.ts';
+import { WEATHER_TILE, type FrontTextures, type Weather } from './LevelScenery.ts';
 import type { TextureEntry } from './types.ts';
 import type { WebGL2StageRenderer } from './WebGL2StageRenderer.ts';
 
@@ -9,7 +10,7 @@ import type { WebGL2StageRenderer } from './WebGL2StageRenderer.ts';
 const SCALE = 4;
 
 /** The textures of the gameplay cues (FeedbackFx), drawn once on canvases. */
-export class FxTextures implements FxTextureSource, StatusTextureSource, LookTextures {
+export class FxTextures implements FxTextureSource, StatusTextureSource, LookTextures, FrontTextures {
   private rippleTex: TextureEntry | null = null;
   private wavesTex: TextureEntry | null = null;
   private readonly pointsTex = new Map<number, TextureEntry>();
@@ -244,6 +245,119 @@ export class FxTextures implements FxTextureSource, StatusTextureSource, LookTex
     );
   }
 
+  /** Light around a lamp or the sun: colour on black, laid on by brightening. */
+  public halo(color: string): TextureEntry {
+    return this.cached(`halo:${color}`, () =>
+      this.draw(64, 64, (g) => {
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        for (let i = 0; i <= 12; i++) {
+          const d = i / 12;
+          const a = Math.min(1, 1.25 * (1 - d) ** 2.6 + (d < 0.16 ? 0.3 : 0));
+          grad.addColorStop(d, `${color}${Math.round(a * 255).toString(16).padStart(2, '0')}`);
+        }
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+      }),
+    );
+  }
+
+  /** Rays of the sun all round its middle. */
+  public rays(): TextureEntry {
+    return this.cached('rays', () =>
+      this.draw(128, 128, (g) => {
+        const rnd = random(5);
+        g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 34; i++) {
+          const a = rnd() * Math.PI * 2;
+          const wide = 0.012 + 0.05 * rnd() ** 2;
+          const long = 34 + 30 * rnd();
+          for (const [w, k] of [[1.9, 0.12], [1.3, 0.14], [0.7, 0.16]] as const) {
+            const grad = g.createRadialGradient(64, 64, 0, 64, 64, long);
+            grad.addColorStop(0, `rgba(255, 232, 176, ${k})`);
+            grad.addColorStop(0.35, `rgba(255, 232, 176, ${k * 0.6})`);
+            grad.addColorStop(1, 'rgba(255, 232, 176, 0)');
+            g.fillStyle = grad;
+            g.beginPath();
+            g.moveTo(64, 64);
+            g.arc(64, 64, long, a - wide * w, a + wide * w);
+            g.fill();
+          }
+        }
+      }),
+    );
+  }
+
+  /** The lighthouse's beam, from its lamp on the left. */
+  public beam(): TextureEntry {
+    return this.cached('beam', () =>
+      this.draw(64, 16, (g) => {
+        const img = g.createImageData(64 * SCALE, 16 * SCALE);
+        for (let y = 0; y < img.height; y++) {
+          for (let x = 0; x < img.width; x++) {
+            const u = x / img.width;
+            const v = ((y + 0.5) / img.height) * 2 - 1;
+            const a = Math.exp(-((v * 2.1) ** 2)) * (1 - Math.abs(v)) * (1 - u) ** 1.3;
+            img.data.set([255, 240, 200, a * 255], (y * img.width + x) * 4);
+          }
+        }
+        g.putImageData(img, 0, 0);
+      }),
+    );
+  }
+
+  /** Drops, flakes, sparks or bubbles on a tile that repeats both ways; layer 1 is the nearer one. */
+  public weather(kind: Weather, layer: number): TextureEntry {
+    return this.cached(`weather:${kind}:${layer}`, () => {
+      const n = WEATHER_TILE;
+      const c = document.createElement('canvas');
+      c.width = c.height = n * 2;
+      const g = c.getContext('2d')!;
+      g.scale(2, 2);
+      const rnd = random(11 + layer);
+      const count = { rain: 150, snow: 60, embers: 16, bubbles: 14 }[kind] / (layer ? 3 : 1);
+      for (let i = 0; i < count; i++) {
+        const [x, y, q, a] = [rnd() * n, rnd() * n, rnd(), 0.35 + 0.65 * rnd()];
+        // Drawn again past each edge, so nothing is cut where the tiles meet.
+        for (const ox of [-n, 0, n]) {
+          for (const oy of [-n, 0, n]) {
+            const [px, py] = [x + ox, y + oy];
+            if (px < -30 || py < -40 || px > n + 30 || py > n + 40) continue;
+            if (kind === 'rain') {
+              const long = 9 + 14 * q;
+              const grad = g.createLinearGradient(px, py, px - long / 4, py + long);
+              grad.addColorStop(0, 'rgba(205, 220, 240, 0)');
+              grad.addColorStop(1, `rgba(215, 228, 245, ${a})`);
+              g.strokeStyle = grad;
+              g.lineWidth = 0.55 + 0.35 * q;
+              g.beginPath();
+              g.moveTo(px, py);
+              g.lineTo(px - long / 4, py + long);
+              g.stroke();
+              continue;
+            }
+            const r = kind === 'bubbles' ? 0.8 + 1.6 * q : kind === 'snow' ? 0.7 + 0.9 * q : 1.3 + 1.2 * q;
+            g.beginPath();
+            g.arc(px, py, r, 0, Math.PI * 2);
+            if (kind === 'bubbles') {
+              g.strokeStyle = `rgba(190, 240, 230, ${a})`;
+              g.lineWidth = 0.4;
+              g.stroke();
+              continue;
+            }
+            const grad = g.createRadialGradient(px, py, 0, px, py, r);
+            const rgb = kind === 'snow' ? '255, 255, 255' : '255, 130, 40';
+            grad.addColorStop(0, kind === 'snow' ? `rgba(${rgb}, ${a})` : `rgba(255, 214, 140, ${a})`);
+            grad.addColorStop(kind === 'snow' ? 0.5 : 0.25, `rgba(${rgb}, ${a * 0.7})`);
+            grad.addColorStop(1, `rgba(${rgb}, 0)`);
+            g.fillStyle = grad;
+            g.fill();
+          }
+        }
+      }
+      return this.renderer.createImageTexture(c, 0, 0, true, { logicalWidth: n, logicalHeight: n, repeatX: true, repeatY: true });
+    });
+  }
+
   private cached(key: string, make: () => TextureEntry): TextureEntry {
     let tex = this.misc.get(key);
     if (!tex) {
@@ -300,4 +414,13 @@ export class FxTextures implements FxTextureSource, StatusTextureSource, LookTex
       });
     });
   }
+}
+
+/** Repeatable random numbers, so the pictures are the same every time. */
+function random(seed: number): () => number {
+  let a = seed * 7919 + 1;
+  return () => {
+    a = (a * 16807) % 2147483647;
+    return a / 2147483647;
+  };
 }
