@@ -66,7 +66,7 @@ import type { UpdateMoment } from './ui/UpdateCheck.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
 import { TouchControls, wantsTouchControls } from './ui/TouchControls.ts';
 import { setWideMargin } from './engine/runtime/WideView.ts';
-import { fitAspect, readScreenMode, STAGE_ASPECT, writeScreenMode, type ScreenMode } from './ui/ScreenFit.ts';
+import { fitAspect, MAX_RENDER_SCALE, nativeRenderScale, readScreenMode, STAGE_ASPECT, writeScreenMode, type ScreenMode } from './ui/ScreenFit.ts';
 import { readSmoothPref, writeSmoothPref } from './engine/runtime/MotionSmoothing.ts';
 import { easyGrab, readEasyGrabPref, setEasyGrab, writeEasyGrabPref } from './engine/runtime/EasyGrab.ts';
 import { guyCare, readGuyCarePref, setGuyCare, writeGuyCarePref } from './engine/runtime/CableGuyCare.ts';
@@ -270,9 +270,6 @@ export class GameShell {
     });
 
     document.addEventListener('fullscreenchange', () => {
-      if (this.hdHud) {
-        this.applyHudMode();
-      }
       this.applyScreenFit();
     });
     window.addEventListener('resize', () => this.applyScreenFit());
@@ -624,6 +621,16 @@ export class GameShell {
       .finally(() => { this.fullscreenPending = false; });
   }
 
+  private isFullscreen(): boolean {
+    const el = document.fullscreenElement;
+    return el !== null && (el === this.stageCanvas || el === this.stageWrap);
+  }
+
+  /** The picture fills the screen: full screen, or the phone layout, which always does. */
+  private fillsScreen(): boolean {
+    return this.isFullscreen() || this.touchControls !== null;
+  }
+
   /**
    * Full screen (and the phone layout, which always fills the screen) widens the view to
    * the screen's shape, showing more of the scene at the sides without stretching it:
@@ -631,14 +638,13 @@ export class GameShell {
    * The windowed game keeps 512x330.
    */
   private applyScreenFit(): void {
-    const fs = document.fullscreenElement === this.stageCanvas || document.fullscreenElement === this.stageWrap;
-    const fills = fs || this.touchControls !== null;
     let aspect = STAGE_ASPECT;
-    if (fills) {
+    if (this.fillsScreen()) {
       const [w, h] = this.availableScreenSize();
       aspect = fitAspect(w, h, this.screenMode);
     }
     this.renderer.setStretchX(aspect / STAGE_ASPECT);
+    this.applyRenderScale();
     // Levels lay out their ground for the widest view this screen can show in this mode,
     // so entering full screen mid-level needs no rebuild (see WideView.ts).
     const long = Math.max(screen.width, screen.height);
@@ -818,20 +824,26 @@ export class GameShell {
 
   private getTargetHdScale(): number {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const isFs =
-      typeof document !== 'undefined' &&
-      (document.fullscreenElement === this.stageCanvas || document.fullscreenElement === this.stageWrap);
-    if (isFs) return 4;
-    // A window enlarged past 512px gets a matching resolution, so it stays sharp (up to 6x).
-    const zoom = Math.max(1, (this.resizer?.getWidth() ?? STAGE_W) / STAGE_W);
     const base = Math.max(3, Math.min(4, Math.ceil(dpr * 2)));
-    return Math.max(base, Math.min(6, Math.ceil(dpr * zoom * 1.5)));
+    if (this.fillsScreen()) {
+      // One render pixel per screen pixel, up to 4K; smaller screens keep at least the old size.
+      const [w, h] = this.availableScreenSize();
+      const native = nativeRenderScale(w, h, fitAspect(w, h, this.screenMode), dpr);
+      return Math.max(this.isFullscreen() ? 4 : base, native);
+    }
+    // A window enlarged past 512px gets a matching resolution, so it stays sharp (up to 4K).
+    const zoom = Math.max(1, (this.resizer?.getWidth() ?? STAGE_W) / STAGE_W);
+    return Math.max(base, Math.min(MAX_RENDER_SCALE, Math.ceil(dpr * zoom * 1.5)));
   }
 
-  private applyHudMode(): void {
+  private applyRenderScale(): void {
     const scale = this.hdHud ? this.getTargetHdScale() : 1;
     this.renderer.setRenderScale(scale);
     this.textCache.setScale(scale);
+  }
+
+  private applyHudMode(): void {
+    this.applyRenderScale();
     for (const bundle of this.bundles.values()) {
       applyTextureModes(bundle, this.textureModes());
     }

@@ -3,7 +3,7 @@ https://github.com/xinntao/Real-ESRGAN) on CPU with PyTorch.
 
 It is far slower than the compact model scripts/upscale_hd_assets.py uses for the whole
 game (about 30 s for a 512x330 image), but keeps more texture and sharper edges, so it is
-used where one picture is shown big: the menu helicopters (scripts/make_menu_cutouts.py).
+used for the paint of the big menu helicopters (scripts/render_menu_copter.py).
 
 Needs: pip install torch numpy pillow. The weights are downloaded to .cache/hd-models.
 Usage: python3 scripts/esrgan_x4plus.py in.png out.png

@@ -7,11 +7,12 @@ import type { MovieRuntime } from '../engine/runtime/MovieRuntime.ts';
  * "Remastered" start screen, level menus and mission briefings (HD graphics only).
  *
  * The original screens draw a pre-rendered helicopter (members 3:87 / 3:89, the same in
- * both games) on a flat sky blue, with white text straight over it. Here the helicopter is
- * cut out of that sky (scripts/make_menu_cutouts.py) and flies over a deep gradient sky with
- * drifting clouds; the text sits on dark glass panels, the menu cursor is a lit bar and the
- * briefing buttons are pills. Layout, text, fonts and behaviours stay the game's own: this
- * only adds sprites around the runtime's and swaps the helicopter's texture.
+ * both games) on a flat sky blue, with white text straight over it. Here the helicopter is a
+ * 4K render of the HH-65 from the same viewpoints (scripts/render_menu_copter.py) and flies
+ * over a deep gradient sky with drifting clouds; the text sits on dark glass panels, the menu
+ * cursor is a lit bar and the briefing buttons are pills. Layout, text, fonts and behaviours
+ * stay the game's own: this only adds sprites around the runtime's and swaps the
+ * helicopter's texture.
  */
 
 const STAGE_W = 512;
@@ -20,8 +21,6 @@ const STAGE_H = 330;
 const SKY_PAD = 200;
 /** Canvas pixels per stage pixel of the sky and clouds (they fill a phone screen, ~3.5x). */
 const SKY_SCALE = 3;
-/** Canvas pixels per stage pixel for the drawn pieces. */
-const SCALE = 3;
 /** Members of the menu helicopters, and the cut-out file of each. */
 const COPTERS: Record<string, string> = { '3:87': 'remaster/copter-87.webp', '3:89': 'remaster/copter-89.webp' };
 
@@ -213,8 +212,8 @@ export class MenuRemaster {
     const tex = this.draw(`panel:${r.w}x${r.h}`, r.w + 2 * m, r.h + 2 * m, (g) => {
       g.save();
       g.shadowColor = 'rgba(0, 10, 30, 0.45)';
-      g.shadowBlur = 6 * SCALE;
-      g.shadowOffsetY = 2 * SCALE;
+      g.shadowBlur = 6 * g.getTransform().a;
+      g.shadowOffsetY = 2 * g.getTransform().a;
       roundRect(g, m, m, r.w, r.h, 7);
       const fill = g.createLinearGradient(0, m, 0, m + r.h);
       fill.addColorStop(0, 'rgba(12, 38, 76, 0.74)');
@@ -266,7 +265,7 @@ export class MenuRemaster {
     const tex = this.draw(`pill:${r.w}x${r.h}:${lit ? 1 : 0}`, r.w + 2 * m, r.h + 2 * m, (g) => {
       g.save();
       g.shadowColor = lit ? 'rgba(255, 120, 30, 0.55)' : 'rgba(0, 10, 30, 0.4)';
-      g.shadowBlur = (lit ? 8 : 5) * SCALE;
+      g.shadowBlur = (lit ? 8 : 5) * g.getTransform().a;
       roundRect(g, m, m, r.w, r.h, r.h / 2);
       const fill = g.createLinearGradient(0, m, 0, m + r.h);
       if (lit) {
@@ -289,8 +288,9 @@ export class MenuRemaster {
 
   // ---- textures ----
 
-  private draw(key: string, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, scale = SCALE): TextureEntry {
-    let tex = this.drawn.get(key);
+  private draw(key: string, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, scale = this.renderer.getRenderScale()): TextureEntry {
+    const id = `${key}@${scale}`;
+    let tex = this.drawn.get(id);
     if (!tex) {
       const c = document.createElement('canvas');
       c.width = Math.round(w * scale);
@@ -299,7 +299,7 @@ export class MenuRemaster {
       g.scale(scale, scale);
       paint(g);
       tex = this.renderer.createImageTexture(c, 0, 0, true, { logicalWidth: w, logicalHeight: h, ownAlpha: true });
-      this.drawn.set(key, tex);
+      this.drawn.set(id, tex);
     }
     return tex;
   }
