@@ -191,6 +191,8 @@ export class KeyboardMouseProvider implements InputProvider {
       down,
       left,
       right,
+      prevGroup: false,
+      nextGroup: false,
       cheatUnlock,
     };
 

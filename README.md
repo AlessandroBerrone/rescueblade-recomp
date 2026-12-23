@@ -351,6 +351,7 @@ Run from the [`web/`](web) directory:
 | **Fly** *(pitch & throttle)* | `Arrow keys` or `W A S D` | Left stick or D-pad | Virtual stick |
 | **Action** *(winch / water / photo)* | `Space` | `A` / `X` / `RT` | **A** |
 | **Confirm** *(menus & briefings)* | `Enter` or `Space` | `A` | Tap / **A** |
+| **Previous / next scenario** *(RescueBlade level menu)* | | `L1` / `R1` | |
 | **Pause** | `P` or `Esc` | `Start` | ⏸ |
 | **Cancel / Back** | `Backspace` or `Esc` | `B` | **B** |
 | **Toggle HD graphics** | `G` | | |

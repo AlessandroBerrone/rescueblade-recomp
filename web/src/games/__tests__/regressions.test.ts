@@ -187,6 +187,30 @@ describe('level menu without a mouse', () => {
     expect(rt.currentFrame).toBe(frameOfLabel(rt, 'Level2'));
   });
 
+  it('jumps between the groups of levels with L1 and R1', () => {
+    for (const gameId of ['rescueblade', 'bermuda'] as const) {
+      const pad: PadState = { axes: [0, 0, 0, 0], buttons: [] };
+      const { rt, input } = createHeadlessRuntime(gameId, () => [mockPad(pad)]);
+      const tap = (btn: number) => {
+        pad.buttons[btn] = 1;
+        rt.stepTick(input.update());
+        pad.buttons[btn] = 0;
+        rt.stepTick(input.update());
+      };
+      rt.go('MenuScreen');
+      rt.stepTick(input.update());
+      tap(13); // the cursor shows on level 1
+      tap(13);
+      const seen = [rt.globals.gMenuFocus];
+      for (const btn of [5, 5, 5, 4]) {
+        tap(btn);
+        seen.push(rt.globals.gMenuFocus);
+      }
+      // Same place in each group, wrapping; Bermuda has a single group.
+      expect(seen).toEqual(gameId === 'rescueblade' ? [2, 5, 8, 2, 8] : [2, 2, 2, 2, 2]);
+    }
+  });
+
   it('works with the keyboard arrows too', () => {
     const { rt, input } = createHeadlessRuntime('bermuda');
     const press = (key: string) => {
