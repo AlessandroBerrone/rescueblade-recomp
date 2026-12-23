@@ -1,5 +1,6 @@
 import type { GameId, GameManifest } from '../assets/AssetLoader.ts';
 import cleanSounds from './cleanSounds.json';
+import type { MusicTrack } from './musicTracks.ts';
 
 export interface SoundAsset {
   readonly member: number;
@@ -69,12 +70,12 @@ export class SoundEngine {
   private readonly createCtx: () => AudioContextLike;
   private masterVolume = 0.8;
   private muted = false;
-  private musicBuffer: AudioBuffer | null = null;
-  private musicLoad: Promise<void> | null = null;
+  /** The track that should be playing, and the ones loaded (or loading), by address. */
+  private music: MusicTrack | null = null;
+  private lastMusicUrl: string | null = null;
+  private readonly musicLoads = new Map<string, Promise<AudioBuffer | null>>();
   private musicSource: AudioBufferSourceNode | null = null;
   private musicGain: GainNode | null = null;
-  private musicWanted = false;
-  private musicLoopSec = 0;
   private musicVolume = 1;
   /** The page is hidden (app sent to the background): keep every sound silent. */
   private backgrounded = false;
@@ -311,36 +312,45 @@ export class SoundEngine {
   /**
    * Background music, apart from the Director sound channels: stopAll() leaves it alone,
    * and it goes through the master gain, so Audio ON/OFF and the volume apply to it too.
-   * `loopSec` is the length of one loop; leading encoder silence (MP3) is skipped.
+   * Loads a track ahead of setMusic; does nothing if it is loaded already.
    */
-  public loadMusic(url: string, loopSec: number): Promise<void> {
-    if (this.musicLoad) return this.musicLoad;
+  public loadMusic(track: MusicTrack): Promise<AudioBuffer | null> {
+    const loaded = this.musicLoads.get(track.url);
+    if (loaded) return loaded;
     const ctx = this.ensureContext();
-    if (!ctx) return Promise.resolve();
-    this.musicLoopSec = loopSec;
-    this.musicLoad = fetch(url)
+    if (!ctx) return Promise.resolve(null);
+    const load = fetch(track.url)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.arrayBuffer();
       })
       .then((ab) => ctx.decodeAudioData(ab))
-      .then((buf) => {
-        this.musicBuffer = buf;
-        if (this.musicWanted) this.startMusicNode();
-      })
-      .catch(() => {});
-    return this.musicLoad;
+      .catch(() => {
+        this.musicLoads.delete(track.url); // try again the next time it is asked for
+        return null;
+      });
+    this.musicLoads.set(track.url, load);
+    return load;
   }
 
-  /** Starts (or keeps) the music when `on`, fades it out otherwise. */
-  public setMusicPlaying(on: boolean): void {
-    if (on === this.musicWanted) return;
-    this.musicWanted = on;
-    if (on) this.startMusicNode();
-    else this.fadeOutMusic();
+  /** Plays `track` in a loop, fading out any other; a track already playing carries on. Null: silence. */
+  public setMusic(track: MusicTrack | null): void {
+    if (track?.url === this.music?.url) return;
+    const previous = this.music;
+    this.music = track;
+    this.fadeOutMusic();
+    if (!track) return;
+    // A decoded track takes some 30 MB: keep only this one and the one before (menu and level).
+    if (previous) this.lastMusicUrl = previous.url;
+    for (const url of this.musicLoads.keys()) {
+      if (url !== track.url && url !== this.lastMusicUrl) this.musicLoads.delete(url);
+    }
+    void this.loadMusic(track).then((buf) => {
+      if (buf && this.music === track) this.startMusicNode(buf, track);
+    });
   }
 
-  /** Music volume 0..1, on top of the master volume. Applies at once to the playing theme. */
+  /** Music volume 0..1, on top of the master volume. Applies at once to the playing track. */
   public setMusicVolume(vol: number): void {
     this.musicVolume = Math.max(0, Math.min(1, vol));
     if (this.musicGain && this.ctx) {
@@ -356,21 +366,20 @@ export class SoundEngine {
     return this.musicSource !== null;
   }
 
-  private startMusicNode(): void {
+  private startMusicNode(buf: AudioBuffer, track: MusicTrack): void {
     const ctx = this.ensureContext();
-    const buf = this.musicBuffer;
-    if (!ctx || !this.masterGain || !buf || this.musicSource) return;
+    if (!ctx || !this.masterGain || this.musicSource) return;
     const gain = ctx.createGain();
     gain.gain.value = MUSIC_GAIN * this.musicVolume;
     gain.connect(this.masterGain);
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
-    const start = leadingSilenceSec(buf);
+    const start = leadingSilenceSec(buf); // encoder padding (MP3)
     src.loopStart = start;
-    src.loopEnd = this.musicLoopSec > 0 ? Math.min(buf.duration, start + this.musicLoopSec) : buf.duration;
+    src.loopEnd = Math.min(buf.duration, start + track.loopSec);
     src.connect(gain);
-    src.start(0, start);
+    src.start(0, start + (track.startSec ?? 0));
     this.musicSource = src;
     this.musicGain = gain;
   }
@@ -539,7 +548,7 @@ export class SoundEngine {
 
   public dispose(): void {
     this.stopAll();
-    this.setMusicPlaying(false);
+    this.setMusic(null);
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;

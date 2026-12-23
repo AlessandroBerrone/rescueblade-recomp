@@ -15,25 +15,22 @@ function fakeStorage(): Storage {
   };
 }
 
-describe('saveMusicSettings', () => {
+describe('music settings', () => {
   beforeEach(() => {
     (globalThis as { window?: unknown }).window = { localStorage: fakeStorage() };
   });
 
-  it('lowers the music to 70% the first time level music is turned on', () => {
-    const prev = { levelMusic: false, musicVolume: 100 };
-    const next = { levelMusic: true, musicVolume: 100 };
-    saveMusicSettings(prev, next);
-    expect(next.musicVolume).toBe(70);
-    expect(readMusicVolume()).toBe(70);
+  it('plays music in the levels at 60% until the player chooses otherwise', () => {
     expect(readLevelMusic()).toBe(true);
+    expect(readMusicVolume()).toBe(60);
   });
 
-  it('keeps a volume the player already chose', () => {
-    saveMusicSettings({ levelMusic: false, musicVolume: 100 }, { levelMusic: false, musicVolume: 90 });
-    const next = { levelMusic: true, musicVolume: 90 };
-    saveMusicSettings({ levelMusic: false, musicVolume: 90 }, next);
-    expect(next.musicVolume).toBe(90);
+  it('saves only what the player changed', () => {
+    saveMusicSettings({ levelMusic: true, musicVolume: 60 }, { levelMusic: false, musicVolume: 60 });
+    expect(readLevelMusic()).toBe(false);
+    expect(window.localStorage.getItem('rc_music_volume')).toBeNull();
+    saveMusicSettings({ levelMusic: false, musicVolume: 60 }, { levelMusic: true, musicVolume: 90 });
+    expect(readLevelMusic()).toBe(true);
     expect(readMusicVolume()).toBe(90);
   });
 });
