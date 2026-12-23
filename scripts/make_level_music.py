@@ -651,6 +651,17 @@ def limit(x, ceiling):
     return x * gain[:, None]
 
 
+def ride(x, share=0.75):
+    """Evens out quiet and loud sections, as a hand on the fader would: a level starts on the quietest
+    bars, and they must still be heard over the helicopter. `share` of each difference is removed."""
+    y = sosfilt(butter(1, 150, "high", fs=SR, output="sos"), x, axis=0)
+    power = uniform_filter1d((y ** 2).mean(axis=1), 3 * SR, mode="wrap")
+    level = 10 * np.log10(np.maximum(power, 1e-9))
+    gain = np.clip((np.percentile(level, 75) - level) * share, -3, 12)
+    gain = uniform_filter1d(gain, 2 * SR, mode="wrap")
+    return x * 10 ** (gain / 20)[:, None]
+
+
 def integrated_lufs(x, tmp):
     wav = tmp / "measure.wav"
     wavfile.write(wav, SR, x.astype(np.float32))
@@ -683,6 +694,7 @@ def render(track, tmp, stems=None):
     ir = room(track.reverb_sec)
     wet = np.stack([fftconvolve(to_room[:, c], ir[:, c])[:2 * n] for c in range(2)], axis=1)
     mix = sosfilt(butter(2, 32, "high", fs=SR, output="sos"), dry + wet, axis=0)[n:]
+    mix = ride(mix)
     for _ in range(3):  # limiting changes the loudness a little
         mix = limit(mix * 10 ** ((LOUDNESS - integrated_lufs(mix, tmp)) / 20), PEAK)
     return mix
