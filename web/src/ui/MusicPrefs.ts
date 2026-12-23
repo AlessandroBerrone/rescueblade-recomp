@@ -1,4 +1,4 @@
-/** Player choices for the menu theme, kept between visits (outside the save files). */
+/** Player choices for the music, kept between visits (outside the save files). */
 const LEVEL_MUSIC_KEY = 'rc_level_music';
 const MUSIC_VOLUME_KEY = 'rc_music_volume';
 

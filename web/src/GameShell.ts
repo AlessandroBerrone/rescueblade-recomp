@@ -9,6 +9,7 @@ import {
   type GameId,
   type LoadedGameBundle,
 } from './engine/assets/AssetLoader.ts';
+import { levelMusic, MENU_MUSIC, type MusicTrack } from './engine/audio/musicTracks.ts';
 import { SoundEngine } from './engine/audio/SoundEngine.ts';
 import { TextTextureCache } from './engine/render/TextTextureCache.ts';
 import { WebGL2StageRenderer } from './engine/render/WebGL2StageRenderer.ts';
@@ -259,7 +260,7 @@ export class GameShell {
     this.sound.setMusicVolume(this.music.musicVolume / 100);
     // No music or effects while the app sits in the background.
     document.addEventListener('visibilitychange', () => this.sound.setBackground(document.hidden));
-    void this.sound.loadMusic(`${import.meta.env.BASE_URL}audio/menu-theme.mp3`, MENU_THEME_SEC);
+    void this.sound.loadMusic(MENU_MUSIC);
     this.applyCopterSound(this.copter);
     this.bindUI();
     this.applyScreenFit();
@@ -481,7 +482,7 @@ export class GameShell {
       kind: 'choice' as const,
       id: 'levelMusic',
       label: 'MUSIC IN LEVELS',
-      help: 'The original game has no music during a mission: turn this on to hear the menu theme there too.',
+      help: 'The original game has no music during a mission: turn this on to hear a soundtrack made for each group of levels.',
       options: onOff,
       get: () => (this.music.levelMusic ? 'on' : 'off'),
       set: (v: string) => this.changeMusicSettings({ levelMusic: v === 'on' }),
@@ -946,15 +947,15 @@ export class GameShell {
   }
 
   /**
-   * The title selection and both games' start and level menus play the menu theme, and
-   * the levels too when "MUSIC IN LEVELS" is on in the pause menu.
+   * The title selection and both games' start and level menus play the menu theme;
+   * each group of levels plays its own track when "MUSIC IN LEVELS" is on in the pause menu.
    */
-  private musicWanted(): boolean {
-    if (this.title) return true;
-    if (!this.runtime) return false;
+  private musicWanted(): MusicTrack | null {
+    if (this.title) return MENU_MUSIC;
+    if (!this.runtime) return null;
     const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
-    if (section === 'StartScreen' || section === 'MenuScreen') return true;
-    return this.music.levelMusic && isLevelSection(section);
+    if (section === 'StartScreen' || section === 'MenuScreen') return MENU_MUSIC;
+    return this.music.levelMusic ? levelMusic(this.runtime.bundle.gameId, section) : null;
   }
 
   /** Last saved music settings, to tell which one the pause menu just changed. */
@@ -1010,7 +1011,7 @@ export class GameShell {
       this.lastPointer = { x, y };
     }
     // While a game loads, keep whatever plays: the theme carries on from the title into a menu.
-    if (!this.loading) this.sound.setMusicPlaying(this.musicWanted());
+    if (!this.loading) this.sound.setMusic(this.musicWanted());
     const shown = state;
     if (this.settingsMenu?.isOpen && !this.loading) {
       this.settingsMenu.update(state);
@@ -1147,9 +1148,6 @@ export class GameShell {
   }
 }
 
-
-/** Length of one loop of web/public/audio/menu-theme.mp3 (scripts/make_menu_theme.py). */
-const MENU_THEME_SEC = 60;
 
 /** On a menu, no input for this long means an update may reload the page. */
 const UPDATE_IDLE_MS = 2000;

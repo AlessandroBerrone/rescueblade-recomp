@@ -144,12 +144,17 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 
 - ⚙️ **In-game settings** ([`SettingsMenu.ts`](web/src/ui/SettingsMenu.ts)): every option lives in a menu drawn inside the game, opened with **SETTINGS** on the start screen and the level menus or **ALL SETTINGS** in the pause menu, by pointer, touch, keyboard or gamepad. A short setup asks for the main ones on the first start. All choices are remembered in the browser (`localStorage`).
 
-### 🎵 3. New Menu Music
+### 🎵 3. New Soundtrack
 - 🎶 **A theme for the menus**: the title selection and both games' start and level menus now play a looping theme ([`menu-theme.mp3`](web/public/audio/menu-theme.mp3)). **The original games have no music**: this track is a new addition, generated with ChatGPT following this musical direction:
   - **Rhythm**: dynamic and steady, without becoming aggressive.
   - **Sounds**: analog synths, electronic bass, arcade drums and arpeggios.
   - **Mood**: adventure, flight and action, with a positive and recognisable character.
   - **Structure**: a short intro, main theme, variation and an ending that flows naturally back into the start, so it can loop in the menu.
+- 🚁 **A track for each group of levels**, all built on the same short motif, the first five notes of the menu theme (D F A · G F), so the game has a musical signature. They are composed and rendered by [`make_level_music.py`](scripts/make_level_music.py), with the synth lead of the menu and acoustic instruments from the [Fluid R3 GM](https://packages.debian.org/fluid-soundfont-gm) sound font (MIT):
+  - **Training** ([`training.mp3`](web/public/audio/training.mp3)): bright and in the major, the motif learned a few notes at a time.
+  - **Coastal** ([`coastal.mp3`](web/public/audio/coastal.mp3)): a sea tune in 6/8 for horns and strings, with a storm in the middle.
+  - **Fire & Ice** ([`fire-ice.mp3`](web/public/audio/fire-ice.mp3)): a slow, glassy celesta, then drums and low brass. The volcano level starts from the fire.
+  - **Bermuda Triangle** ([`bermuda.mp3`](web/public/audio/bermuda.mp3)): steel drums, and a theremin that bends the motif through three keys.
 - 🔈 **Your choice in levels**: missions stay silent like the original, unless you turn on **Music in levels** in the pause menu. **Music volume** is set there too, and both choices are remembered.
 
 - 🧼 **Restored sound effects and voices**: clipping, hiss and loop clicks are repaired and the missing treble is brought back, with RescueBlade using Bermuda Triangle's better copies of the recordings they share ([`clean_sounds.py`](scripts/clean_sounds.py)). The extracted originals stay untouched in `extracted/`.
@@ -370,7 +375,7 @@ rescueblade-recomp/
 └── web/                           # TypeScript + Vite + WebGL2 + WebAudio application
     ├── index.html
     ├── vite.config.ts             # Serves ../extracted/*/assets during dev & preview
-    ├── public/                    # PWA manifest, service worker, app icons and menu music
+    ├── public/                    # PWA manifest, service worker, app icons and music
     └── src/
         ├── main.ts                # Browser entry point and animation loop
         ├── GameShell.ts           # Game loading, screens, and what each setting does

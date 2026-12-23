@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cleanSounds from '../cleanSounds.json';
+import { levelMusic } from '../musicTracks.ts';
 import { leadingSilenceSec, SoundEngine, type AudioContextLike } from '../SoundEngine.ts';
 
 function makeMockAudioContext() {
@@ -197,7 +198,7 @@ describe('ambient voices (the yellow helicopters)', () => {
   });
 });
 
-describe('menu music', () => {
+describe('music', () => {
   it('skips leading decoder silence', () => {
     expect(leadingSilenceSec(fakeBuffer([0, 0, 0.0001, 0.5, 0.2], 100))).toBeCloseTo(0.03);
     expect(leadingSilenceSec(fakeBuffer([0.4, 0]))).toBe(0);
@@ -209,8 +210,9 @@ describe('menu music', () => {
     mock.ctx.decodeAudioData = async () => buf;
     globalThis.fetch = (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })) as unknown as typeof fetch;
     const snd = new SoundEngine(() => mock.ctx);
-    snd.setMusicPlaying(true);
-    await snd.loadMusic('theme.mp3', 0.5);
+    const theme = { url: 'theme.mp3', loopSec: 0.5 };
+    snd.setMusic(theme);
+    await snd.loadMusic(theme);
     expect(snd.isMusicPlaying()).toBe(true);
     const rec = mock.started.at(-1)!;
     expect(rec.loop).toBe(true);
@@ -219,9 +221,61 @@ describe('menu music', () => {
     snd.stopAll();
     expect(snd.isMusicPlaying()).toBe(true);
 
-    snd.setMusicPlaying(false);
+    snd.setMusic(null);
     expect(snd.isMusicPlaying()).toBe(false);
     expect(rec.stopped).toBe(true);
+  });
+
+  it('changes track, starts it where asked, and keeps only the last two loaded', async () => {
+    const mock = makeMockAudioContext();
+    mock.ctx.decodeAudioData = async () => fakeBuffer([0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
+    });
+    const snd = new SoundEngine(() => mock.ctx);
+    const play = async (url: string, startSec?: number) => {
+      const track = { url, loopSec: 0.5, startSec };
+      snd.setMusic(track);
+      await snd.loadMusic(track);
+    };
+    await play('menu');
+    await play('fire', 0.2);
+    expect(mock.started.map((r) => r.stopped)).toEqual([true, false]);
+    expect(mock.started[1].offset).toBeCloseTo(0.2);
+    await play('menu');
+    expect(urls).toEqual(['menu', 'fire']);
+    await play('sea');
+    await play('fire');
+    expect(urls).toEqual(['menu', 'fire', 'sea', 'fire']);
+    vi.unstubAllGlobals();
+  });
+
+  it('does not start a track that is no longer wanted once it has loaded', async () => {
+    const mock = makeMockAudioContext();
+    mock.ctx.decodeAudioData = async () => fakeBuffer([0.5, 0.5]);
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+    const snd = new SoundEngine(() => mock.ctx);
+    const track = { url: 'sea', loopSec: 0.1 };
+    snd.setMusic(track);
+    snd.setMusic(null);
+    await snd.loadMusic(track);
+    expect(mock.started).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('levelMusic', () => {
+  it('gives each group of levels its track, and the volcano the fire half', () => {
+    const name = (game: 'rescueblade' | 'bermuda', n: number) => levelMusic(game, `Level${n}`)?.url.replace(/.*\/|\.mp3/g, '');
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => name('rescueblade', n))).toEqual([
+      ...Array(3).fill('training'), ...Array(3).fill('coastal'), ...Array(3).fill('fire-ice'),
+    ]);
+    expect([1, 2, 3, 4].map((n) => name('bermuda', n))).toEqual(Array(4).fill('bermuda'));
+    expect(levelMusic('rescueblade', 'Level7')?.startSec).toBeUndefined();
+    expect(levelMusic('rescueblade', 'Level9')?.startSec).toBeCloseTo(38.095, 3);
+    expect(levelMusic('rescueblade', 'MissionDebriefScreen')).toBeNull();
   });
 });
 
