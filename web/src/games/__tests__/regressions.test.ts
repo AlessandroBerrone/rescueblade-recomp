@@ -187,7 +187,7 @@ describe('level menu without a mouse', () => {
     expect(rt.currentFrame).toBe(frameOfLabel(rt, 'Level2'));
   });
 
-  it('jumps between the groups of levels with L1 and R1', () => {
+  it('jumps between the groups of levels with LB and RB', () => {
     for (const gameId of ['rescueblade', 'bermuda'] as const) {
       const pad: PadState = { axes: [0, 0, 0, 0], buttons: [] };
       const { rt, input } = createHeadlessRuntime(gameId, () => [mockPad(pad)]);
