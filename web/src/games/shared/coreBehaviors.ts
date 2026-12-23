@@ -121,7 +121,7 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
         inp.actions.left.justPressed || inp.actions.right.justPressed;
       const groupStep = (inp.actions.nextGroup.justPressed ? 1 : 0) - (inp.actions.prevGroup.justPressed ? 1 : 0);
       if (groupStep !== 0 && ctx.bundle.gameId === 'rescueblade') {
-        // L1 / R1: same place in the previous / next scenario; from a button, the first / last one.
+        // LB / RB: same place in the previous / next scenario; from a button, the first / last one.
         const from = g.gMenuFocus || Math.max(1, Math.min(maxLv, g.gLevel || 1));
         g.gMenuFocus =
           from > 0 ? levelInNextGroup(from, groupStep, maxLv) : groupStep > 0 ? 1 : maxLv - LEVELS_PER_GROUP + 1;

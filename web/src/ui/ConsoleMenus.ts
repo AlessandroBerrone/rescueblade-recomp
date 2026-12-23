@@ -20,7 +20,7 @@ import { isMenuCopter } from './MenuRemaster.ts';
  * the title, level cards with a picture of each level on the menu, and a briefing panel
  * with the mission's text, its pieces, the level's record and a big TAKE OFF. Every item is
  * reachable by pointer, touch, arrows / WASD and gamepad (A confirms, B goes back,
- * L1 / R1 change scenario on the level menu).
+ * LB / RB change scenario on the level menu).
  *
  * Pictures: web/public/remaster (scripts/capture_menu_art.cjs).
  */
@@ -253,7 +253,7 @@ export class ConsoleMenus {
     const f = this.menuFocus;
     const groupStep = (a.nextGroup.justPressed ? 1 : 0) - (a.prevGroup.justPressed ? 1 : 0);
     if (groupStep !== 0 && scen.length > 1) {
-      // L1 / R1 from anywhere: a level of the previous / next scenario, in the same place.
+      // LB / RB from anywhere: a level of the previous / next scenario, in the same place.
       const from = f.kind === 'level' ? f.n : levels[0];
       step({ kind: 'level', n: levelInNextGroup(from, groupStep, LEVEL_COUNT[game]) });
     } else if (f.kind === 'level') {
@@ -366,8 +366,8 @@ export class ConsoleMenus {
       });
       if (device === 'gamepad' && tabRects.length > 0) {
         const y = tabsY + 10;
-        keyGlyph(c, 'L1', gridX + e - 6, y, null);
-        keyGlyph(c, 'R1', tx + e + 2 + textWidth('R1', 8.5, 700) + 8, y, null);
+        keyGlyph(c, 'LB', gridX + e - 6, y, null);
+        keyGlyph(c, 'RB', tx + e + 2 + textWidth('RB', 8.5, 700) + 8, y, null);
       }
       for (const { n, r } of cardRects) {
         const lv = levels[n - 1];

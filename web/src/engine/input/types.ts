@@ -11,8 +11,8 @@ export type ActionId =
   | 'down'        // ArrowDown / S / D-Pad Down / Stick Down
   | 'left'        // ArrowLeft / A / D-Pad Left / Stick Left
   | 'right'       // ArrowRight / D / D-Pad Right / Stick Right
-  | 'prevGroup'   // L1 / LB: previous group of levels on the level menu
-  | 'nextGroup'   // R1 / RB: next group of levels on the level menu
+  | 'prevGroup'   // LB: previous group of levels on the level menu
+  | 'nextGroup'   // RB: next group of levels on the level menu
   | 'cheatUnlock'; // R + I + X held (MenuScreen Easter Egg)
 
 export const ALL_AXES: readonly AxisId[] = ['moveX', 'moveY', 'throttle'];
