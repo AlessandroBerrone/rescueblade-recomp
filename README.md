@@ -161,7 +161,7 @@ The link opens the split start screen: click (or tap) a half to choose the game.
   | 5 Storm Force | stormy | breakers and low brass in 6/8, then a sea tune over them |
   | 6 Nuclear Combustion | very tense | a ticking clock, alarms and harmony that creeps upwards |
   | 7 Ice Station | racing | driving strings and horns under an SOS in Morse code, then a lonely, glassy celesta |
-  | 8 Sub Zero Sub | dark | the terrorists' attack over sonar and a racing heartbeat, then a cello lament |
+  | 8 Sub Zero Sub | menacing | a missile alarm, shrieking strings and the terrorists' attack, then a cello lament with the clock still running |
   | 9 Manic Volcanic | frantic | a chase, with Cable Guy's tune from level 2 in the minor |
   | Bermuda 1 Tornado of Terror | dizzy | a waltz that spins too fast, with a calm eye |
   | Bermuda 2 Evil Alien Abductathon | eerie | a steel drum beach tune, then a theremin and a laser attack |

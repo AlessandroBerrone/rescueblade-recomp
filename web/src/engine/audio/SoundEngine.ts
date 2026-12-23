@@ -46,6 +46,12 @@ interface AmbientVoice {
 /** Restored version of each game's sounds, by cast member (scripts/clean_sounds.py). */
 const CLEAN_SOUNDS: Record<GameId, Record<string, string>> = cleanSounds;
 
+/**
+ * Level of the sounds that are too loud as recorded, by cast member (the same in both games).
+ * 14, the flames: a loop 10 dB over the helicopter's engine, for as long as a fire is in view.
+ */
+const MEMBER_GAIN: Record<number, number | undefined> = { 14: 0.35 };
+
 /** How fast an ambient voice follows its volume and pan, and fades out when it is left. */
 const AMBIENT_SMOOTH_SEC = 0.06;
 const AMBIENT_FADE_SEC = 0.25;
@@ -446,6 +452,7 @@ export class SoundEngine {
     src.buffer = asset.buffer;
     src.loop = asset.loop;
     src.connect(st.gain);
+    st.gain.gain.value = MEMBER_GAIN[asset.member] ?? 1;
 
     const dur = asset.buffer.duration || 0;
     const safeOffset = asset.loop && dur > 0 ? offsetSec % dur : Math.min(offsetSec, dur);
