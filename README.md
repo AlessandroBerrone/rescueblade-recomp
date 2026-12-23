@@ -155,7 +155,7 @@ The link opens the split start screen: click (or tap) a half to choose the game.
   - **Coastal** ([`coastal.mp3`](web/public/audio/coastal.mp3)): a sea tune in 6/8 for horns and strings, with a storm in the middle.
   - **Fire & Ice** ([`fire-ice.mp3`](web/public/audio/fire-ice.mp3)): a slow, glassy celesta, then drums and low brass. The volcano level starts from the fire.
   - **Bermuda Triangle** ([`bermuda.mp3`](web/public/audio/bermuda.mp3)): steel drums, and a theremin that bends the motif through three keys.
-- 🔈 **Your choice in levels**: missions stay silent like the original, unless you turn on **Music in levels** in the pause menu. **Music volume** is set there too, and both choices are remembered.
+- 🔈 **Your choice in levels**: the music plays during missions too, at 60% volume. Turn off **Music in levels** in the pause menu for silent missions like the original. **Music volume** is set there too, and both choices are remembered.
 
 - 🧼 **Restored sound effects and voices**: clipping, hiss and loop clicks are repaired and the missing treble is brought back, with RescueBlade using Bermuda Triangle's better copies of the recordings they share ([`clean_sounds.py`](scripts/clean_sounds.py)). The extracted originals stay untouched in `extracted/`.
 

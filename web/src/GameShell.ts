@@ -482,7 +482,7 @@ export class GameShell {
       kind: 'choice' as const,
       id: 'levelMusic',
       label: 'MUSIC IN LEVELS',
-      help: 'The original game has no music during a mission: turn this on to hear a soundtrack made for each group of levels.',
+      help: 'A soundtrack made for each group of levels. Turn it off for silent missions, as in the original game.',
       options: onOff,
       get: () => (this.music.levelMusic ? 'on' : 'off'),
       set: (v: string) => this.changeMusicSettings({ levelMusic: v === 'on' }),

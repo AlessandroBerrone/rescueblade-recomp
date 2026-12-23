@@ -10,9 +10,9 @@ function storage(): Storage | null {
   }
 }
 
-/** Off by default: the original games play no music during a mission. */
+/** On by default; the original games play no music during a mission. */
 export function readLevelMusic(): boolean {
-  return storage()?.getItem(LEVEL_MUSIC_KEY) === '1';
+  return storage()?.getItem(LEVEL_MUSIC_KEY) !== '0';
 }
 
 export function writeLevelMusic(on: boolean): void {
@@ -23,37 +23,22 @@ export function writeLevelMusic(on: boolean): void {
   }
 }
 
-/** Music volume in steps of 10, 0..100 (default 100). */
+/** Music volume until the player chooses one, in the menus and the levels. */
+export const DEFAULT_MUSIC_VOLUME = 60;
+
+/** Music volume in steps of 10, 0..100. */
 export function readMusicVolume(): number {
   const raw = storage()?.getItem(MUSIC_VOLUME_KEY);
   const v = raw === null || raw === undefined ? NaN : Number(raw);
-  return Number.isFinite(v) ? clampVolume(v) : 100;
+  return Number.isFinite(v) ? clampVolume(v) : DEFAULT_MUSIC_VOLUME;
 }
 
-/** Volume the music takes when the player first turns on MUSIC IN LEVELS without having set one. */
-export const LEVEL_MUSIC_DEFAULT_VOLUME = 70;
-
-/** True once the player has chosen a music volume (or level music has set its default). */
-export function hasMusicVolume(): boolean {
-  return storage()?.getItem(MUSIC_VOLUME_KEY) != null;
-}
-
-/**
- * Applies a change from the pause menu and saves it. Turning level music on for the first
- * time, with no volume chosen yet, lowers the music to LEVEL_MUSIC_DEFAULT_VOLUME.
- * Mutates `next` so the menu shows the volume in use.
- */
+/** Saves what the player changed; a setting never touched keeps following its default. */
 export function saveMusicSettings(
   prev: { levelMusic: boolean; musicVolume: number },
   next: { levelMusic: boolean; musicVolume: number },
 ): void {
-  if (next.levelMusic !== prev.levelMusic) {
-    writeLevelMusic(next.levelMusic);
-    if (next.levelMusic && !hasMusicVolume()) {
-      next.musicVolume = LEVEL_MUSIC_DEFAULT_VOLUME;
-      writeMusicVolume(next.musicVolume);
-    }
-  }
+  if (next.levelMusic !== prev.levelMusic) writeLevelMusic(next.levelMusic);
   if (next.musicVolume !== prev.musicVolume) writeMusicVolume(next.musicVolume);
 }
 
