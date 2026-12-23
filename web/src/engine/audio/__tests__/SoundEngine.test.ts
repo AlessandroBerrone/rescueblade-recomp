@@ -226,7 +226,7 @@ describe('music', () => {
     expect(rec.stopped).toBe(true);
   });
 
-  it('changes track, starts it where asked, and keeps only the last two loaded', async () => {
+  it('changes track and keeps only the last two loaded', async () => {
     const mock = makeMockAudioContext();
     mock.ctx.decodeAudioData = async () => fakeBuffer([0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
     const urls: string[] = [];
@@ -235,15 +235,14 @@ describe('music', () => {
       return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
     });
     const snd = new SoundEngine(() => mock.ctx);
-    const play = async (url: string, startSec?: number) => {
-      const track = { url, loopSec: 0.5, startSec };
+    const play = async (url: string) => {
+      const track = { url, loopSec: 0.5 };
       snd.setMusic(track);
       await snd.loadMusic(track);
     };
     await play('menu');
-    await play('fire', 0.2);
+    await play('fire');
     expect(mock.started.map((r) => r.stopped)).toEqual([true, false]);
-    expect(mock.started[1].offset).toBeCloseTo(0.2);
     await play('menu');
     expect(urls).toEqual(['menu', 'fire']);
     await play('sea');
@@ -267,14 +266,16 @@ describe('music', () => {
 });
 
 describe('levelMusic', () => {
-  it('gives each group of levels its track, and the volcano the fire half', () => {
-    const name = (game: 'rescueblade' | 'bermuda', n: number) => levelMusic(game, `Level${n}`)?.url.replace(/.*\/|\.mp3/g, '');
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => name('rescueblade', n))).toEqual([
-      ...Array(3).fill('training'), ...Array(3).fill('coastal'), ...Array(3).fill('fire-ice'),
-    ]);
-    expect([1, 2, 3, 4].map((n) => name('bermuda', n))).toEqual(Array(4).fill('bermuda'));
-    expect(levelMusic('rescueblade', 'Level7')?.startSec).toBeUndefined();
-    expect(levelMusic('rescueblade', 'Level9')?.startSec).toBeCloseTo(38.095, 3);
+  it('gives each mission its own track, long enough for its loop', () => {
+    const tracks = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => levelMusic('rescueblade', `Level${n}`)!);
+    expect(new Set(tracks.map((t) => t.url)).size).toBe(9);
+    const bermuda = [1, 2, 3, 4].map((n) => levelMusic('bermuda', `Level${n}`)!);
+    for (const t of [...tracks, ...bermuda]) {
+      // 160 kbit/s: the size of the file tells how long it plays.
+      const seconds = fs.statSync(`public${t.url}`).size / 20000;
+      expect(seconds - t.loopSec, t.url).toBeGreaterThan(0.2);
+      expect(seconds - t.loopSec, t.url).toBeLessThan(0.5);
+    }
     expect(levelMusic('rescueblade', 'MissionDebriefScreen')).toBeNull();
     // Louder than the menu theme, to be heard over the engine.
     expect(levelMusic('bermuda', 'Level1')!.gain).toBeGreaterThan(MENU_MUSIC.gain!);
