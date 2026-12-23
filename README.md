@@ -150,11 +150,24 @@ The link opens the split start screen: click (or tap) a half to choose the game.
   - **Sounds**: analog synths, electronic bass, arcade drums and arpeggios.
   - **Mood**: adventure, flight and action, with a positive and recognisable character.
   - **Structure**: a short intro, main theme, variation and an ending that flows naturally back into the start, so it can loop in the menu.
-- 🚁 **A track for each group of levels**, all built on the same short motif, the first five notes of the menu theme (D F A · G F), so the game has a musical signature. They are composed and rendered by [`make_level_music.py`](scripts/make_level_music.py), with the synth lead of the menu and acoustic instruments from the [Fluid R3 GM](https://packages.debian.org/fluid-soundfont-gm) sound font (MIT):
-  - **Training** ([`training.mp3`](web/public/audio/training.mp3)): bright and in the major, the motif learned a few notes at a time.
-  - **Coastal** ([`coastal.mp3`](web/public/audio/coastal.mp3)): a sea tune in 6/8 for horns and strings, with a storm in the middle.
-  - **Fire & Ice** ([`fire-ice.mp3`](web/public/audio/fire-ice.mp3)): a slow, glassy celesta, then drums and low brass. The volcano level starts from the fire.
-  - **Bermuda Triangle** ([`bermuda.mp3`](web/public/audio/bermuda.mp3)): steel drums, and a theremin that bends the motif through three keys.
+- 🚁 **A track for each level**, written after what happens in it and all built on the same short motif, the first five notes of the menu theme (D F A · G F), so the game has a musical signature. They are composed and rendered by [`make_level_music.py`](scripts/make_level_music.py) (scores in [`tracks.py`](scripts/level_music/tracks.py)), with the synth lead of the menu and acoustic instruments from the [Fluid R3 GM](https://packages.debian.org/fluid-soundfont-gm) sound font (MIT):
+
+  | Level | Mood | Music |
+  | --- | --- | --- |
+  | 1 Helipads & Bell Buoys | calm | bright, in the major, with buoy bells; the motif learned a few notes at a time |
+  | 2 Introducing Cable Guy | playful | a swinging tune that slides down and climbs up like the winch |
+  | 3 Flaming Palm Trees | warm | Spanish guitar and hand drums, cooled by a harp and a flute |
+  | 4 Oil Rig Rescue | urgent | heroic brass over metal percussion |
+  | 5 Storm Force | stormy | breakers and low brass in 6/8, then a sea tune over them |
+  | 6 Nuclear Combustion | very tense | a ticking clock, alarms and harmony that creeps upwards |
+  | 7 Ice Station | lonely | glassy celesta and wind, with an SOS in Morse code |
+  | 8 Sub Zero Sub | dark | sonar, a heartbeat, a cello lament and the terrorists' attack |
+  | 9 Manic Volcanic | frantic | a chase, with Cable Guy's tune from level 2 in the minor |
+  | Bermuda 1 Tornado of Terror | dizzy | a waltz that spins too fast, with a calm eye |
+  | Bermuda 2 Evil Alien Abductathon | eerie | a steel drum beach tune, then a theremin and a laser attack |
+  | Bermuda 3 Monster Movie Mayhem | huge | monster footsteps, low brass and a surf guitar |
+  | Bermuda 4 Submarine Cash Dash | dreamy | a lazy underwater swing, ghostly around the lost planes |
+
 - 🔈 **Your choice in levels**: the music plays during missions too, at 60% volume. Turn off **Music in levels** in the pause menu for silent missions like the original. **Music volume** is set there too, and both choices are remembered.
 
 - 🧼 **Restored sound effects and voices**: clipping, hiss and loop clicks are repaired and the missing treble is brought back, with RescueBlade using Bermuda Triangle's better copies of the recordings they share ([`clean_sounds.py`](scripts/clean_sounds.py)). The extracted originals stay untouched in `extracted/`.

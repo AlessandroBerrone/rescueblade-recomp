@@ -482,7 +482,7 @@ export class GameShell {
       kind: 'choice' as const,
       id: 'levelMusic',
       label: 'MUSIC IN LEVELS',
-      help: 'A soundtrack made for each group of levels. Turn it off for silent missions, as in the original game.',
+      help: 'A soundtrack made for each level. Turn it off for silent missions, as in the original game.',
       options: onOff,
       get: () => (this.music.levelMusic ? 'on' : 'off'),
       set: (v: string) => this.changeMusicSettings({ levelMusic: v === 'on' }),
@@ -948,7 +948,7 @@ export class GameShell {
 
   /**
    * The title selection and both games' start and level menus play the menu theme;
-   * each group of levels plays its own track when "MUSIC IN LEVELS" is on in the pause menu.
+   * each level plays its own track when "MUSIC IN LEVELS" is on in the pause menu.
    */
   private musicWanted(): MusicTrack | null {
     if (this.title) return MENU_MUSIC;

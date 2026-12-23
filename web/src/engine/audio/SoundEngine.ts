@@ -379,7 +379,7 @@ export class SoundEngine {
     src.loopStart = start;
     src.loopEnd = Math.min(buf.duration, start + track.loopSec);
     src.connect(gain);
-    src.start(0, start + (track.startSec ?? 0));
+    src.start(0, start);
     this.musicSource = src;
     this.musicGain = gain;
   }
