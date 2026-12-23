@@ -15,8 +15,13 @@ and the menu's synth lead plays it in all of them, so they sound like one family
   7 ice-station   B minor, 126     lonely      glass and celesta, an SOS in Morse code
   8 sub-zero      F minor, 96      dark        sonar, heartbeat, a lament, the terrorists' attack
   9 volcano       B minor, 152     frantic     a chase; Cable Guy's tune in the minor
-    bermuda       G minor, 104     uneasy      steel drums, and a theremin through three keys a major third
-                                               apart, which draw a triangle on the circle of fifths
+
+Bermuda Triangle, where the steel drums always come back:
+
+  1 tornado           G minor, 3/4     dizzy       a waltz that spins too fast, calm in the eye
+  2 aliens            G minor, 112     eerie       a beach tune, then a theremin and an attack
+  3 monsters          C minor, 120     huge, camp  footsteps, low brass, surf guitar
+  4 sunken-treasure   A minor, 92      dreamy      a lazy swing, and a ghostly middle for the wrecks
 """
 import numpy as np
 
@@ -672,9 +677,82 @@ def volcano():
     return t
 
 
-def bermuda():
-    """All four days of Bermuda Triangle: a beach where something is wrong."""
-    t = Track(104, 40, 4, {
+def tornado():
+    """Bermuda, day 1: holiday guests in mid-air inside a tornado. A waltz that spins too fast; the eye is calm."""
+    # Lengths of the tunes are in eighths (unit=.5), six to a bar.
+    t = Track(176, 80, 3, {
+        "wind": ("wind", -6, 0.0, 0.35, 0.0),
+        "whirl": (48, -5, -0.35, 0.3, 0.0),
+        "whirl2": (48, -7, 0.35, 0.3, 0.0),
+        "violins": (48, -1, -0.1, 0.4, 0.0),
+        "steel": (114, 0, 0.15, 0.35, 0.15),
+        "trombone": (57, 0, 0.2, 0.35, 0.0),
+        "horn": (60, -2, -0.2, 0.4, 0.0),
+        "lead": ("lead", 0, 0.05, 0.25, 0.2),
+        "choir": (52, -8, 0.0, 0.5, 0.0),
+        "glass": ("glass", -9, 0.0, 0.5, 0.2),
+        "bass": ("bass", -6, 0.0, 0.0, 0.0),
+        "timpani": (47, -8, 0.0, 0.35, 0.0),
+        "kick": ("kick", -6, 0.0, 0.0, 0.0),
+        "perc": ("kit", -10, 0.15, 0.2, 0.0),
+    }, reverb_sec=1.8)
+    song = ["Gm", "Gm", "Eb", "Eb", "Cm", "Cm", "D7", "D7"]
+    # Sucked down a semitone at a time.
+    spiral = ["Gm", "Gm", "F#m", "F#m", "Fm", "Fm", "Em", "Em", "Ebm", "Ebm", "Dm", "Dm", "D7", "D7", "D7", "D7"]
+    t.chords = (["Gm"] * 8 + song * 2 + spiral + ["Eb", "Eb", "F", "F", "Gm", "Gm", "Dm", "Dm"]
+                + ["Eb", "Eb", "F", "F", "Bb", "Bb", "D7", "D7"] + song * 2 + ["Gm", "Gm", "F#m", "F#m", "Fm", "Fm", "D7", "D7"])
+    half = 0.5
+    tune = ("G4/1 Bb4/1 D5/2 C5/1 Bb4/1 | G4/6 | Bb4/1 Eb5/1 G5/2 F5/1 Eb5/1 | Bb4/6 | "
+            "C5/1 Eb5/1 G5/2 F5/1 Eb5/1 | C5/6 | A4/2 C5/2 F#5/2 | D5/6 | "
+            "G4/1 Bb4/1 D5/2 C5/1 Bb4/1 | D5/2 G5/4 | G5/2 F5/2 Eb5/2 | Bb4/6 | "
+            "Eb5/2 D5/2 C5/2 | G4/6 | F#4/2 A4/2 C5/2 | D5/6")
+    t.tune("trombone horn", 4, "G3/1 Bb3/1 D4/2 C4/1 Bb3/1 | G3/6", 0.8, unit=half)
+    t.tune("violins", 8, tune, 0.78, unit=half)
+    t.tune("horn", 8, tune, 0.6, shift=-12, unit=half)
+    for i, name in enumerate(("G3 Bb3 D4 C4", "F#3 A3 C#4 B3", "F3 Ab3 C4 Bb3", "E3 G3 B3 A3", "Eb3 Gb3 Bb3 Ab3", "D3 F3 A3 G3")):
+        one, three, five, four = name.split()
+        t.tune("trombone", 24 + 2 * i, f"{one}/1 {three}/1 {five}/2 {four}/1 {three}/1 | {one}/6", 0.85, unit=half)
+        if i < 3:
+            t.tune("trombone", 72 + 2 * i, f"{one}/1 {three}/1 {five}/2 {four}/1 {three}/1 | {one}/6", 0.8, unit=half)
+    t.tune("trombone horn", 36, "D4/2 F#4/2 A4/2 | C5/6 | A4/2 F#4/2 D4/2 | A3/6", 0.8, unit=half)
+    t.tune("trombone", 78, "F#3/2 A3/2 C4/2 | D4/5 r/1", 0.8, unit=half)
+    # The eye: for a moment the beach is back.
+    t.tune("steel", 40, "G4/1 Bb4/1 Eb5/4 | D5/2 Bb4/4 | A4/1 C5/1 F5/4 | Eb5/2 C5/4 | "
+                        "Bb4/1 D5/1 G5/3 F5/1 | D5/6 | A4/2 F4/2 A4/2 | D5/6 | "
+                        "G4/1 Bb4/1 Eb5/4 | D5/2 Bb4/4 | A4/1 C5/1 F5/4 | G5/2 F5/4 | "
+                        "D5/1 F5/1 Bb5/3 A5/1 | F5/6 | F#5/2 A5/2 C6/2 | A5/6", 0.7, unit=half)
+    t.tune("lead", 56, tune, 0.88, unit=half)
+    t.tune("violins", 56, tune, 0.68, shift=12, unit=half)
+    t.tune("horn", 56, tune, 0.65, shift=-12, unit=half)
+
+    for bar in range(0, 80, 2):
+        t.note("wind", bar * 3, 5.8, (74, 79, 83, 78)[bar // 2 % 4], 0.35 if 40 <= bar < 54 else 0.85)
+    for bars in (range(0, 40), range(56, 80)):  # two circles, one a step behind the other
+        t.arp("whirl", bars, 55, "012345432123", 0.25, 0.55, 0.8)
+        t.arp("whirl2", bars, 55, "543212345432", 0.25, 0.5, 0.8)
+    t.arp("whirl", range(40, 56), 55, "0.1.2.", 0.5, 0.4, 1)
+    t.pads("glass", range(40, 56), 58, 0.6)
+    t.pads("choir", range(24, 80), 55, 0.55)
+    waltz = [(0, 0.9, 0), (1, 0.4, 12), (2, 0.4, 7)]
+    t.bassline("bass", range(0, 40), 31, waltz, 0.75)
+    t.bassline("bass", range(40, 56), 31, [(0, 2.6, 0)], 0.5)
+    t.bassline("bass", range(56, 80), 31, waltz, 0.8)
+    for bars in (range(0, 40), range(56, 80)):
+        t.drum("kick", bars, KICK, "x.....", half, 0.8)
+        t.drum("perc", bars, TOM_LOW, "x..x.x", half, 0.55)
+        t.drum("perc", bars, HAT, "..x.x.", half, 0.55)
+    t.drum("perc", range(40, 56), SHAKER, "xoxoxo", half, 0.5)
+    for bar in (0, 8, 16, 24, 28, 32, 36, 56, 64, 72):
+        t.note("perc", bar * 3, 2, CRASH, 0.7)
+        t.note("timpani", bar * 3, 1.5, Chord(t.chords[bar]).bass(38), 0.8)
+    for bar in (7, 23, 55, 79):
+        t.roll("timpani", bar, 3, 50, 0.2, 0.85)
+    return t
+
+
+def aliens():
+    """Bermuda, day 2: a sunbath, and then flying saucers. Steel drums, until a theremin beams them up."""
+    t = Track(112, 44, 4, {
         "steel": (114, 0, 0.15, 0.3, 0.15),
         "marimba": (12, -8, -0.35, 0.25, 0.1),
         "theremin": ("theremin", -4, 0.1, 0.5, 0.25),
@@ -682,59 +760,211 @@ def bermuda():
         "lead": ("lead", -2, -0.05, 0.2, 0.2),
         "sonar": ("sonar", -12, -0.3, 0.6, 0.6),
         "pads": (48, -11, 0.0, 0.45, 0.0),
+        "gun": ("siren", -7, 0.35, 0.35, 0.25),
+        "strings": (48, -7, -0.2, 0.35, 0.0),
+        "snare": ("snare", -5, 0.0, 0.2, 0.0),
         "choir": (52, -9, 0.0, 0.5, 0.0),
-        "trombone": (57, -9, 0.3, 0.3, 0.0),
+        "trombone": (57, -3, 0.3, 0.3, 0.0),
         "bass": ("bass", -6, 0.0, 0.0, 0.0),
         "kick": ("kick", -6, 0.0, 0.0, 0.0),
         "perc": ("kit", -8, 0.2, 0.15, 0.0),
         "shaker": ("kit", -13, -0.25, 0.1, 0.0),
     }, reverb_sec=1.8)
     beach = ["Gm", "Eb", "Cm", "D7"]
-    t.chords = ["Gm3"] * 4 + beach * 4 + ["Gm", "Gm", "Ebm", "Ebm", "Bm", "Bm", "D7", "D7"] + beach * 2 + ["Gm3"] * 4
+    triangle = ["Gm", "Gm", "Ebm", "Ebm", "Bm", "Bm", "D7", "D7"]
+    t.chords = ["Gm3"] * 4 + beach * 2 + triangle * 2 + beach * 4
     # Something is out there: the motif with its fifth bent flat.
     t.tune("theremin", 0, "G4/1 Bb4/1 Db5/3 C5/1 Bb4/2 | G4/1 F4/1 G4/5 r/1", 0.7)
-    t.tune("theremin", 36, "G4/1 Bb4/1 Db5/3 C5/1 Bb4/2 | G4/1 F4/1 G4/5 r/1", 0.6)
-    for bar in (0, 2, 20, 22, 24, 26, 36, 38):
-        t.note("sonar", bar * 4 + 2, 0.5, 86 if bar < 24 or bar > 34 else 83, 0.7)
+    for bar in (0, 2, 12, 14, 16, 18):
+        t.note("sonar", bar * 4 + 2, 0.5, 86 if bar < 16 else 83, 0.7)
     sway = ("G4/.75 Bb4/.75 D5/1 C5/.5 Bb4/.5 G4/.5 | Bb4/.75 D5/.75 G5/1 F5/.5 D5/.5 Bb4/.5 | "
             "C5/.75 Eb5/.75 G5/1 F5/.5 Eb5/.5 C5/.5 | D5/.75 C5/.75 A4/1 F#4/.5 A4/1 | "
             "G4/.75 Bb4/.75 D5/1 C5/.5 Bb4/.5 G4/.5 | Bb4/.75 D5/.75 G5/1 F5/.5 D5/.5 Bb4/.5 | "
             "Eb5/.75 D5/.75 C5/1 Bb4/.5 A4/.5 G4/.5 | A4/.75 F#4/.75 D5/2.5")
     t.tune("steel", 4, sway, 0.75)
-    t.tune("steel", 12, sway, 0.78)
-    t.tune("theremin", 12, "D5/4 | Bb4/4 | C5/2 Eb5/2 | C5/2 A4/2 | D5/4 | G5/4 | Eb5/2 C5/2 | D5/4", 0.5, shift=12)
-    # The triangle: G minor, E flat minor, B minor.
-    t.tune("theremin", 20, "G4/1 Bb4/1 D5/1.5 Db5/.5 Bb4/1 G4/3 | Eb5/1 Gb5/1 Bb5/1.5 A5/.5 Gb5/1 Eb5/3 | "
-                           "B4/1 D5/1 F#5/1.5 F5/.5 D5/1 B4/3 | A4/1 C5/1 F#5/1.5 Eb5/.5 D5/4", 0.75)
-    t.arp("vibes", range(20, 28), 67, "..0123..", 0.5, 0.5, 2)
-    t.pads("choir", range(20, 28), 55, 0.55)
-    t.tune("lead", 28, sway, 0.8)
+    # They circle: G minor, E flat minor, B minor, three keys a major third apart, a triangle.
+    beam = ("G4/1 Bb4/1 D5/1.5 Db5/.5 Bb4/1 G4/3 | Eb5/1 Gb5/1 Bb5/1.5 A5/.5 Gb5/1 Eb5/3 | "
+            "B4/1 D5/1 F#5/1.5 F5/.5 D5/1 B4/3 | A4/1 C5/1 F#5/1.5 Eb5/.5 D5/4")
+    t.tune("theremin", 12, beam, 0.75)
+    t.arp("vibes", range(12, 20), 67, "..0123..", 0.5, 0.5, 2)
+    # And attack: the same circle, with the guns firing.
+    t.tune("theremin", 20, beam, 0.8)
+    t.tune("trombone", 20, beam, 0.85, shift=-12)
+    t.arp("strings", range(20, 28), 62, "0121012101210121", 0.25, 0.55, 0.7)
+    for bar in range(20, 28):
+        fifth = 72 + Chord(t.chords[bar]).pcs[2]
+        for i, up in enumerate((12, 8, 4, 0)):
+            t.note("gun", bar * 4 + 2 + i / 4, 0.2, fifth + up - 12, 0.7)
+    # Fighting back: the beach tune, on the menu's lead, with the saucers still overhead.
+    t.tune("lead", 28, sway, 0.85)
     t.tune("steel", 28, sway, 0.75)
-    t.arp("trombone", range(28, 36), 46, "...2..2.", 0.5, 0.6, 0.5)
+    t.tune("theremin", 28, "D5/4 | Bb4/4 | C5/2 Eb5/2 | C5/2 A4/2 | D5/4 | G5/4 | Eb5/2 C5/2 | D5/4", 0.5, shift=12)
+    t.tune("steel", 36, sway, 0.78)
+    t.arp("trombone", range(28, 36), 46, "...2..2.", 0.5, 0.4, 0.5)
 
-    t.arp("marimba", range(2, 20), 55, "0.21.21.", 0.5, 0.5)
-    t.arp("marimba", range(28, 38), 55, "0.21.21.", 0.5, 0.5)
-    t.pads("pads", range(0, 40), 55, 0.5)
+    t.arp("marimba", range(2, 12), 55, "0.21.21.", 0.5, 0.5)
+    t.arp("marimba", range(28, 44), 55, "0.21.21.", 0.5, 0.5)
+    t.pads("pads", range(0, 44), 55, 0.5)
+    t.pads("choir", range(12, 28), 55, 0.6)
     tresillo = [(0, 1.2, 0), (1.5, 1.2, 0), (3, 0.8, 7)]
     t.bassline("bass", range(0, 4), 31, [(0, 3, 0)], 0.5)
-    t.bassline("bass", range(4, 20), 31, tresillo, 0.75)
-    t.bassline("bass", range(20, 28), 31, [(0, 1.2, 0), (1.5, 1.8, 0)], 0.65)
-    t.bassline("bass", range(28, 36), 31, tresillo, 0.8)
-    t.bassline("bass", range(36, 40), 31, [(0, 3, 0)], 0.5)
-    for groove in (range(4, 20), range(28, 36)):
+    t.bassline("bass", range(4, 12), 31, tresillo, 0.75)
+    t.bassline("bass", range(12, 20), 31, [(0, 1.2, 0), (1.5, 1.8, 0)], 0.65)
+    t.bassline("bass", range(20, 28), 31, [(i * 0.5, 0.4, 12 if i in (3, 6) else 0) for i in range(8)], 0.78)
+    t.bassline("bass", range(28, 44), 31, tresillo, 0.8)
+    for groove in (range(4, 12), range(28, 44)):
         t.drum("kick", groove, KICK, "x..xx..x", 0.5, 0.7)
         t.drum("perc", groove, CONGA_MUTE, "..x...x...x.....", 0.25, 0.55)
         t.drum("perc", groove, CONGA_HI, "......x.....x...", 0.25, 0.65)
         t.drum("perc", groove, CONGA_LO, "..............xx", 0.25, 0.65)
         t.drum("perc", groove, CLAVES, "x..x..x.", 0.5, 0.35)
-    t.drum("shaker", range(2, 38), SHAKER, "xoXoxoXoxoXoxoXo", 0.25, 0.5)
-    t.drum("perc", range(20, 28), BONGO_LO, "x..x..x.", 0.5, 0.5)
-    t.drum("perc", range(20, 28), BONGO_HI, ".....x.x", 0.5, 0.4)
-    t.drum("kick", range(20, 28), KICK, "x..x....", 0.5, 0.55)
-    for bar in (12, 28):
+    t.drum("shaker", range(2, 44), SHAKER, "xoXoxoXoxoXoxoXo", 0.25, 0.5)
+    t.drum("perc", range(12, 20), BONGO_LO, "x..x..x.", 0.5, 0.5)
+    t.drum("perc", range(12, 20), BONGO_HI, ".....x.x", 0.5, 0.4)
+    t.drum("kick", range(12, 20), KICK, "x..x....", 0.5, 0.55)
+    t.drum("kick", range(20, 28), KICK, "x.x.x.x.", 0.5, 0.78)
+    t.drum("snare", range(20, 28), SNARE, "..X...X.", 0.5, 0.6)
+    for bar in (20, 24, 28, 36):
         t.note("perc", bar * 4, 2, CRASH, 0.5)
-    for bar in (11, 19, 27, 35):
+    for bar in (11, 27, 35, 43):
         t.roll("perc", bar, 1, CONGA_HI, 0.35, 0.75)
+    t.roll("snare", 19, 2, SNARE, 0.2, 0.8)
+    return t
+
+
+def monsters():
+    """Bermuda, day 3: fire-breathing Bodzillas. An old monster film: footsteps, low brass, and a surf guitar."""
+    t = Track(120, 44, 4, {
+        "steps": ("kick", -3, 0.0, 0.35, 0.0),
+        "taiko": (116, -7, 0.0, 0.4, 0.0),
+        "trombone": (57, 1, 0.2, 0.3, 0.0),
+        "tuba": (58, -2, -0.2, 0.25, 0.0),
+        "low": (43, -8, 0.1, 0.25, 0.0),
+        "trumpet": (56, -3, -0.1, 0.35, 0.0),
+        "guitar": (27, 1, -0.1, 0.45, 0.2),
+        "lead": ("lead", -1, 0.05, 0.2, 0.2),
+        "strings": (48, -2, -0.15, 0.4, 0.0),
+        "steel": (114, -4, 0.3, 0.35, 0.15),
+        "tremolo": (44, -8, 0.2, 0.35, 0.0),
+        "bass": ("bass", -6, 0.0, 0.0, 0.0),
+        "kick": ("kick", -6, 0.0, 0.0, 0.0),
+        "snare": ("snare", -4, 0.0, 0.25, 0.0),
+        "perc": ("kit", -11, 0.15, 0.2, 0.0),
+    }, reverb_sec=1.7)
+    monster = ["Cm", "Cm", "Db", "Db", "Cm", "Cm", "Ab", "G"]
+    surf = ["Cm", "Cm", "Fm", "Fm", "Ab", "G7", "Cm", "Cm"]
+    t.chords = ["Cm"] * 4 + monster + surf + monster + ["Ab", "Bb", "Cm", "Eb", "Fm", "Db", "G7", "G7"] + surf
+    stomp = ("C3/1 Eb3/1 G3/1.5 F3/.5 | Eb3/1 C3/1 Bb2/1 C3/1 | Db3/1 F3/1 Ab3/1.5 G3/.5 | F3/1 Db3/1 C3/1 Db3/1 | "
+             "C3/1 Eb3/1 G3/1.5 F3/.5 | Eb3/1 G3/1 C4/2 | Ab3/1 C4/1 Eb4/1.5 C4/.5 | B3/2 G3/2")
+    ride = ("C4/.5 Eb4/.5 G4/.75 F4/.25 Eb4/.5 C4/.5 Bb3/.5 C4/.5 | Eb4/.5 G4/.5 C5/.75 Bb4/.25 G4/2 | "
+            "F4/.5 Ab4/.5 C5/.75 Bb4/.25 Ab4/.5 F4/.5 Eb4/.5 F4/.5 | Ab4/.5 C5/.5 F5/.75 Eb5/.25 C5/2 | "
+            "Eb5/1 C5/.5 Ab4/.5 Eb5/1 C5/1 | D5/.5 B4/.5 G4/.5 B4/.5 D5/2 | "
+            "G5/1 Eb5/.5 D5/.5 C5/2 | C4/.5 Eb4/.5 G4/1 C5/2")
+    crews = ("Eb5/1 C5/1 Ab4/1 C5/1 | D5/1.5 Eb5/.5 F5/2 | Eb5/1 D5/1 C5/1 G4/1 | Bb4/4 | "
+             "Ab4/1 C5/1 F5/1.5 Eb5/.5 | Db5/1 Ab4/3 | B4/1 D5/1 G5/2 | F5/1 D5/1 B4/2")
+    t.tune("tuba", 0, "C2/3 r/1 | C2/2 B1/1 C2/1 | C2/3 r/1 | Eb2/1 D2/1 Db2/1 B1/1", 0.85)
+    t.tune("trombone", 4, stomp, 0.88)
+    t.tune("tuba", 4, stomp, 0.8, shift=-12)
+    t.tune("guitar", 12, ride, 0.85)
+    t.tune("trombone tuba", 20, stomp, 0.88)
+    t.tune("trumpet", 20, stomp, 0.75, shift=12)
+    t.tune("strings", 28, crews, 0.75)
+    t.tune("steel", 28, crews, 0.65)
+    t.tune("guitar", 36, ride, 0.8)
+    t.tune("lead", 36, ride, 0.85, shift=12)
+    t.tune("trumpet", 42, "r/2 G4/.5 G4/.5 C5/1 | r/2 G4/.5 G4/.5 C5/1", 0.7)
+
+    for bars in (range(0, 12), range(20, 28)):  # something heavy is walking
+        t.drum("steps", bars, KICK, "X...x...", 0.5, 0.8)
+        t.drum("taiko", bars, 41, "X...x...", 0.5, 0.75)
+    t.drum("taiko", range(20, 28), 48, "..xx..x.", 0.5, 0.5)
+    t.drum("taiko", range(28, 44), 45, "x.......", 0.5, 0.55)
+    t.bassline("low", range(0, 44), 28, [(0, 3.8, 0)], 0.6)
+    t.pads("tremolo", range(2, 12), 60, 0.5)
+    t.pads("tremolo", range(20, 28), 60, 0.65)
+    t.pads("strings", range(36, 44), 55, 0.45)
+    twang = [(0, 0.45, 0), (0.5, 0.4, 0), (1, 0.45, 7), (1.5, 0.4, 0), (2, 0.45, 0), (2.5, 0.4, 0), (3, 0.45, 7), (3.5, 0.4, 12)]
+    for bars in (range(12, 20), range(36, 44)):
+        t.bassline("bass", bars, 36, twang, 0.75)
+        t.drum("kick", bars, KICK, "x..xx...", 0.5, 0.78)
+        t.drum("snare", bars, SNARE, "..x..xx.", 0.5, 0.65)
+        t.drum("perc", bars, RIDE, "x.xxx.xx", 0.5, 0.5)
+    t.bassline("bass", range(4, 12), 36, [(0, 0.9, 0), (2, 0.9, 0)], 0.65)
+    t.bassline("bass", range(20, 28), 36, [(i * 0.5, 0.4, 0) for i in range(8)], 0.72)
+    t.bassline("bass", range(28, 36), 36, [(0, 1.4, 0), (1.5, 0.4, 0), (2, 1.4, 7)], 0.65)
+    t.drum("snare", range(20, 28), SNARE, "..X...X.", 0.5, 0.6)
+    t.drum("kick", range(28, 36), KICK, "x..xx...", 0.5, 0.65)
+    t.drum("perc", range(28, 36), HAT, "x.x.x.x.", 0.5, 0.5)
+    for bar in (0, 4, 8, 12, 20, 24, 28, 36):
+        t.note("perc", bar * 4, 3, CRASH, 0.75)
+    for bar in (11, 35):
+        t.roll("snare", bar, 2, SNARE, 0.25, 0.85)
+    return t
+
+
+def sunken_treasure():
+    """Bermuda, day 4: diving for treasure among the lost planes of Flight 19. A lazy swing under water, and a
+    slow, ghostly middle for the wrecks."""
+    t = Track(92, 36, 4, {
+        "vibes": (11, 0, 0.2, 0.45, 0.25),
+        "steel": (114, 0, -0.15, 0.4, 0.2),
+        "clarinet": (71, -3, 0.25, 0.4, 0.05),
+        "lead": ("lead", -2, 0.05, 0.3, 0.25),
+        "harp": (46, -6, -0.3, 0.5, 0.2),
+        "glock": (9, -10, 0.45, 0.5, 0.3),
+        "sonar": ("sonar", -7, -0.35, 0.7, 0.5),
+        "horn": (60, -1, -0.1, 0.55, 0.1),
+        "choir": (52, -5, 0.0, 0.6, 0.0),
+        "glass": ("glass", -10, 0.0, 0.5, 0.2),
+        "pads": (48, -12, 0.0, 0.5, 0.0),
+        "acoustic": (32, -4, 0.0, 0.1, 0.0),
+        "kick": ("kick", -8, 0.0, 0.0, 0.0),
+        "perc": ("kit", -10, 0.15, 0.25, 0.05),
+    }, reverb_sec=2.4, swing=0.62)
+    song = ["Am7", "D", "Am7", "D", "F", "G", "Em7", "E"]
+    t.chords = ["Am7", "D", "Am7", "E"] + song * 2 + ["F", "Fm", "C", "C", "Dm", "Dm", "E", "E"] + song
+    tune = ("A4/.5 C5/.5 E5/.75 D5/.25 C5/1 A4/1 | F#4/.5 A4/.5 D5/3 | "
+            "A4/.5 C5/.5 E5/.75 D5/.25 C5/.5 E5/.5 G5/1 | F#5/1.5 D5/.5 A4/2 | "
+            "A4/.5 C5/.5 F5/1.5 E5/.5 C5/1 | B4/.5 D5/.5 G5/1.5 F5/.5 D5/1 | E5/1 D5/.5 B4/.5 G4/2 | G#4/1 B4/1 E5/2")
+    lost = ("C5/2 A4/1 F4/1 | Ab4/1 C5/3 | E5/2 D5/1 C5/1 | G4/4 | "
+            "A4/1 D5/1 F5/1.5 E5/.5 | D5/1 A4/3 | G#4/1 B4/1 E5/2 | D5/1 B4/1 G#4/2")
+    t.tune("clarinet", 0, "r/2 A3/.5 C4/.5 E4/1 | r/4 | r/2 A3/.5 C4/.5 E4/.75 D4/.25 | B3/3 r/1", 0.65)
+    t.tune("vibes", 4, tune, 0.75)
+    t.tune("steel", 12, tune, 0.75)
+    t.tune("clarinet", 12, tune, 0.6, shift=-12)
+    t.tune("horn", 20, lost, 0.7, shift=-12)
+    t.tune("vibes", 20, "r/2 F5/.5 C6/1.5 | r/4 | r/2 G5/.5 C6/1.5 | r/4 | r/2 A5/.5 D6/1.5 | r/4 | r/2 G#5/.5 B5/1.5 | r/4", 0.5)
+    t.tune("lead", 28, tune, 0.8)
+    t.tune("vibes steel", 28, tune, 0.6)
+    # A coin winks here and there.
+    for bar in (5, 7, 9, 13, 15, 17, 29, 31, 33):
+        ladder = Chord(t.chords[bar]).ladder(84, 4)
+        for i in range(4):
+            t.note("glock", bar * 4 + 3 + i / 4, 0.25, ladder[i], 0.45 + 0.08 * i)
+
+    t.arp("harp", range(0, 20), 45, "01234565", 0.5, 0.5, 1.5)
+    t.arp("harp", range(20, 28), 41, "0.2.4.5.", 0.5, 0.45, 2)
+    t.arp("harp", range(28, 36), 45, "01234565", 0.5, 0.5, 1.5)
+    for bar in list(range(0, 4, 2)) + list(range(20, 28, 2)):
+        t.note("sonar", bar * 4, 0.5, 60 + Chord(t.chords[bar]).pcs[2] + 12, 0.7)
+    t.pads("glass", range(0, 36), 57, 0.55)
+    t.pads("choir", range(20, 28), 57, 0.65)
+    t.pads("pads", range(4, 20), 57, 0.5)
+    t.pads("pads", range(28, 36), 57, 0.5)
+    walk = [(0, 0.9, 0), (1, 0.9, 7), (2, 0.9, 12), (3, 0.9, 7)]
+    t.bassline("acoustic", range(0, 4), 33, [(0, 2.8, 0)], 0.65)
+    t.bassline("acoustic", range(4, 20), 33, walk, 0.7)
+    t.bassline("acoustic", range(20, 28), 33, [(0, 3.6, 0)], 0.65)
+    t.bassline("acoustic", range(28, 36), 33, walk, 0.75)
+    for bars in (range(4, 20), range(28, 36)):
+        t.drum("perc", bars, RIDE, "x.xxx.xx", 0.5, 0.45)
+        t.drum("perc", bars, STICK, "..x...x.", 0.5, 0.5)
+        t.drum("kick", bars, KICK, "x...x...", 0.5, 0.55)
+    t.drum("perc", range(12, 20), SHAKER, "xoxoxoxo", 0.5, 0.5)
+    t.drum("perc", range(28, 36), CONGA_HI, "...x..xx", 0.5, 0.5)
+    t.drum("kick", range(20, 28), KICK, "x.......", 0.5, 0.5)
+    for bar in (20, 28):
+        t.note("perc", bar * 4, 4, CRASH, 0.4)
     return t
 
 
@@ -748,5 +978,8 @@ TRACKS = {
     "ice-station": ice_station,
     "sub-zero": sub_zero,
     "volcano": volcano,
-    "bermuda": bermuda,
+    "tornado": tornado,
+    "aliens": aliens,
+    "monsters": monsters,
+    "sunken-treasure": sunken_treasure,
 }

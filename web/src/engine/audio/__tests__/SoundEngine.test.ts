@@ -267,10 +267,12 @@ describe('music', () => {
 
 describe('levelMusic', () => {
   it('gives each mission its own track, long enough for its loop', () => {
-    const tracks = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => levelMusic('rescueblade', `Level${n}`)!);
-    expect(new Set(tracks.map((t) => t.url)).size).toBe(9);
-    const bermuda = [1, 2, 3, 4].map((n) => levelMusic('bermuda', `Level${n}`)!);
-    for (const t of [...tracks, ...bermuda]) {
+    const tracks = [
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => levelMusic('rescueblade', `Level${n}`)!),
+      ...[1, 2, 3, 4].map((n) => levelMusic('bermuda', `Level${n}`)!),
+    ];
+    expect(new Set(tracks.map((t) => t.url)).size).toBe(13);
+    for (const t of tracks) {
       // 160 kbit/s: the size of the file tells how long it plays.
       const seconds = fs.statSync(`public${t.url}`).size / 20000;
       expect(seconds - t.loopSec, t.url).toBeGreaterThan(0.2);

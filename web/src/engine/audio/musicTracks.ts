@@ -27,8 +27,6 @@ export const MENU_MUSIC = track('menu-theme', 60, MENU_GAIN);
 const level = (name: string, bars: number, beats: number, bpm: number): MusicTrack =>
   track(name, (bars * beats * 60) / bpm, LEVEL_GAIN);
 
-const BERMUDA = level('bermuda', 40, 4, 104);
-
 /** One track per mission, after what happens in it. */
 const LEVEL_MUSIC: Record<GameId, readonly MusicTrack[]> = {
   rescueblade: [
@@ -42,7 +40,12 @@ const LEVEL_MUSIC: Record<GameId, readonly MusicTrack[]> = {
     level('sub-zero', 36, 4, 96),
     level('volcano', 56, 4, 152),
   ],
-  bermuda: [BERMUDA, BERMUDA, BERMUDA, BERMUDA],
+  bermuda: [
+    level('tornado', 80, 3, 176),
+    level('aliens', 44, 4, 112),
+    level('monsters', 44, 4, 120),
+    level('sunken-treasure', 36, 4, 92),
+  ],
 };
 
 /** The music of a score section ("Level3"), or null if it is not a level. */

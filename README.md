@@ -163,7 +163,10 @@ The link opens the split start screen: click (or tap) a half to choose the game.
   | 7 Ice Station | lonely | glassy celesta and wind, with an SOS in Morse code |
   | 8 Sub Zero Sub | dark | sonar, a heartbeat, a cello lament and the terrorists' attack |
   | 9 Manic Volcanic | frantic | a chase, with Cable Guy's tune from level 2 in the minor |
-  | Bermuda Triangle | uneasy | steel drums, and a theremin that bends the motif through three keys |
+  | Bermuda 1 Tornado of Terror | dizzy | a waltz that spins too fast, with a calm eye |
+  | Bermuda 2 Evil Alien Abductathon | eerie | a steel drum beach tune, then a theremin and a laser attack |
+  | Bermuda 3 Monster Movie Mayhem | huge | monster footsteps, low brass and a surf guitar |
+  | Bermuda 4 Submarine Cash Dash | dreamy | a lazy underwater swing, ghostly around the lost planes |
 
 - 🔈 **Your choice in levels**: the music plays during missions too, at 60% volume. Turn off **Music in levels** in the pause menu for silent missions like the original. **Music volume** is set there too, and both choices are remembered.
 

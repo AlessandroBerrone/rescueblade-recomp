@@ -1,6 +1,6 @@
-"""Composes and renders the music of the levels: one looping track per level, and one for Bermuda.
+"""Composes and renders the music of the levels: one looping track per level of both games.
 
-Usage: python scripts/make_level_music.py [helipads cable-guy ... bermuda] [--out DIR] [--stems DIR]
+Usage: python scripts/make_level_music.py [helipads cable-guy ...] [--out DIR] [--stems DIR]
 Default output: web/public/audio/<name>.mp3. Needs numpy, scipy, ffmpeg (libmp3lame), fluidsynth and the
 Fluid R3 GM sound font (MIT licence; Debian/Ubuntu: apt install fluidsynth fluid-soundfont-gm).
 
