@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cleanSounds from '../cleanSounds.json';
-import { levelMusic } from '../musicTracks.ts';
+import { levelMusic, MENU_MUSIC } from '../musicTracks.ts';
 import { leadingSilenceSec, SoundEngine, type AudioContextLike } from '../SoundEngine.ts';
 
 function makeMockAudioContext() {
@@ -276,6 +276,8 @@ describe('levelMusic', () => {
     expect(levelMusic('rescueblade', 'Level7')?.startSec).toBeUndefined();
     expect(levelMusic('rescueblade', 'Level9')?.startSec).toBeCloseTo(38.095, 3);
     expect(levelMusic('rescueblade', 'MissionDebriefScreen')).toBeNull();
+    // Louder than the menu theme, to be heard over the engine.
+    expect(levelMusic('bermuda', 'Level1')!.gain).toBeGreaterThan(MENU_MUSIC.gain!);
   });
 });
 

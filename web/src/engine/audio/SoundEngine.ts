@@ -1,6 +1,6 @@
 import type { GameId, GameManifest } from '../assets/AssetLoader.ts';
 import cleanSounds from './cleanSounds.json';
-import type { MusicTrack } from './musicTracks.ts';
+import { MENU_GAIN, type MusicTrack } from './musicTracks.ts';
 
 export interface SoundAsset {
   readonly member: number;
@@ -354,7 +354,7 @@ export class SoundEngine {
   public setMusicVolume(vol: number): void {
     this.musicVolume = Math.max(0, Math.min(1, vol));
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setValueAtTime(MUSIC_GAIN * this.musicVolume, this.ctx.currentTime);
+      this.musicGain.gain.setValueAtTime((this.music?.gain ?? MENU_GAIN) * this.musicVolume, this.ctx.currentTime);
     }
   }
 
@@ -370,7 +370,7 @@ export class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.musicSource) return;
     const gain = ctx.createGain();
-    gain.gain.value = MUSIC_GAIN * this.musicVolume;
+    gain.gain.value = (track.gain ?? MENU_GAIN) * this.musicVolume;
     gain.connect(this.masterGain);
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -556,8 +556,6 @@ export class SoundEngine {
   }
 }
 
-/** Music sits under the game's own sounds. */
-const MUSIC_GAIN = 0.55;
 const MUSIC_FADE_SEC = 0.4;
 
 /** Seconds of near-silence at the start of a buffer (the padding MP3 decoders may leave). */
