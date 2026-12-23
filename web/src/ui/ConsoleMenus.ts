@@ -3,9 +3,9 @@ import type { InputState } from '../engine/input/types.ts';
 import { DIRECTOR_INK, type RenderSprite, type TextureEntry } from '../engine/render/types.ts';
 import type { WebGL2StageRenderer } from '../engine/render/WebGL2StageRenderer.ts';
 import type { MovieRuntime } from '../engine/runtime/MovieRuntime.ts';
-import { isLevelOpen, tryStartLevel } from '../games/shared/coreBehaviors.ts';
+import { isLevelOpen, levelInNextGroup, tryStartLevel } from '../games/shared/coreBehaviors.ts';
 import {
-  backPill, bottomBar, CanvasLayer, chip, fitSize, glass, inside, ORANGE, PALE, pill, pxScale, ring, roundRect, text,
+  backPill, bottomBar, CanvasLayer, chip, fitSize, glass, inside, keyGlyph, ORANGE, PALE, pill, pxScale, ring, roundRect, text,
   textWidth, topBar, wrap, type Rect,
 } from './canvasKit.ts';
 import { SETTINGS_PILL } from './SettingsButton.ts';
@@ -19,7 +19,8 @@ import { isMenuCopter } from './MenuRemaster.ts';
  * their text and buttons are hidden and this draws the screens on one canvas: game cards on
  * the title, level cards with a picture of each level on the menu, and a briefing panel
  * with the mission's text, its pieces, the level's record and a big TAKE OFF. Every item is
- * reachable by pointer, touch, arrows / WASD and gamepad (A confirms, B goes back).
+ * reachable by pointer, touch, arrows / WASD and gamepad (A confirms, B goes back,
+ * L1 / R1 change scenario on the level menu).
  *
  * Pictures: web/public/remaster (scripts/capture_menu_art.cjs).
  */
@@ -250,7 +251,12 @@ export class ConsoleMenus {
       rt.puppetSound(2, 12);
     };
     const f = this.menuFocus;
-    if (f.kind === 'level') {
+    const groupStep = (a.nextGroup.justPressed ? 1 : 0) - (a.prevGroup.justPressed ? 1 : 0);
+    if (groupStep !== 0 && scen.length > 1) {
+      // L1 / R1 from anywhere: a level of the previous / next scenario, in the same place.
+      const from = f.kind === 'level' ? f.n : levels[0];
+      step({ kind: 'level', n: levelInNextGroup(from, groupStep, LEVEL_COUNT[game]) });
+    } else if (f.kind === 'level') {
       const at = levels.indexOf(f.n);
       if (a.right.justPressed) {
         const nextN = f.n + 1;
@@ -358,6 +364,11 @@ export class ConsoleMenus {
         if (focused) ring(c, { ...r, x: r.x + e }, r.h / 2);
         text(c, scen[i].name, r.x + e + r.w / 2, r.y + 14.5, 12, on ? '#08142c' : PALE, 700, 'center');
       });
+      if (device === 'gamepad' && tabRects.length > 0) {
+        const y = tabsY + 10;
+        keyGlyph(c, 'L1', gridX + e - 6, y, null);
+        keyGlyph(c, 'R1', tx + e + 2 + textWidth('R1', 8.5, 700) + 8, y, null);
+      }
       for (const { n, r } of cardRects) {
         const lv = levels[n - 1];
         const focused = this.menuFocus.kind === 'level' && this.menuFocus.n === n;

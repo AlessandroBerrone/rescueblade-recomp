@@ -177,6 +177,8 @@ export class GamepadProvider implements InputProvider {
       down: dpadDown || stick.y >= this.digitalThreshold,
       left: dpadLeft || stick.x <= -this.digitalThreshold,
       right: dpadRight || stick.x >= this.digitalThreshold,
+      prevGroup: btnLB,
+      nextGroup: btnRB,
       cheatUnlock: btnLB && btnRB && btnSelect,
     };
 

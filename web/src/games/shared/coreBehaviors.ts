@@ -37,6 +37,14 @@ function menuLevelCount(ctx: MovieRuntimeContext): number {
   return ctx.bundle.gameId === 'bermuda' ? 4 : 9;
 }
 
+/** RescueBlade's levels come in scenarios of three; Bermuda's four days are one group. */
+const LEVELS_PER_GROUP = 3;
+
+/** The level in the same place of the next (`dir` 1) or previous (-1) scenario, wrapping around. */
+export function levelInNextGroup(lv: number, dir: number, levelCount: number): number {
+  return ((lv - 1 + dir * LEVELS_PER_GROUP + levelCount) % levelCount) + 1;
+}
+
 /** Whether the menu lets the player start level `lv` (1-based) at lock tier `gLockOut`. */
 export function isLevelOpen(gLockOut: string, lv: number): boolean {
   const lock = effectiveLockOut(gLockOut);
@@ -111,7 +119,14 @@ export function registerSharedCoreBehaviors(map: Map<string, BehaviorFactory>): 
       const arrow =
         inp.actions.up.justPressed || inp.actions.down.justPressed ||
         inp.actions.left.justPressed || inp.actions.right.justPressed;
-      if (g.gMenuFocus === 0 && (arrow || inp.lastActiveDevice === 'gamepad')) {
+      const groupStep = (inp.actions.nextGroup.justPressed ? 1 : 0) - (inp.actions.prevGroup.justPressed ? 1 : 0);
+      if (groupStep !== 0 && ctx.bundle.gameId === 'rescueblade') {
+        // L1 / R1: same place in the previous / next scenario; from a button, the first / last one.
+        const from = g.gMenuFocus || Math.max(1, Math.min(maxLv, g.gLevel || 1));
+        g.gMenuFocus =
+          from > 0 ? levelInNextGroup(from, groupStep, maxLv) : groupStep > 0 ? 1 : maxLv - LEVELS_PER_GROUP + 1;
+        ctx.puppetSound(2, 12);
+      } else if (g.gMenuFocus === 0 && (arrow || inp.lastActiveDevice === 'gamepad')) {
         // The first arrow press (or arriving with the gamepad) only shows where the cursor is.
         g.gMenuFocus = Math.max(1, Math.min(maxLv, g.gLevel || 1));
       } else if (g.gMenuFocus !== 0 && step !== 0) {
