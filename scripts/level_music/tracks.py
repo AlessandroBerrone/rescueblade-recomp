@@ -13,7 +13,7 @@ and the menu's synth lead plays it in all of them, so they sound like one family
   5 storm-force   E minor, 6/8     stormy      breakers, and a sea tune over them
   6 meltdown      C# minor, 138    very tense  a ticking clock, alarms, harmony that creeps up
   7 ice-station   B minor, 126     racing      an SOS in Morse code, then glass and celesta
-  8 sub-zero      F minor, 104     dark        the terrorists' attack, sonar, heartbeat, a lament
+  8 sub-zero      F minor, 112     menacing    a missile alarm, the terrorists' attack, a lament
   9 volcano       B minor, 152     frantic     a chase; Cable Guy's tune in the minor
 
 Bermuda Triangle, where the steel drums always come back:
@@ -557,79 +557,99 @@ def ice_station():
 def sub_zero():
     """Mission 8: terrorists after the warheads of a stricken submarine.
 
-    The black helicopters are there from the first bar, over sonar and a racing heartbeat. Then a lament for the
-    sailors, the enemy on the watch, and the lament again with the whole orchestra and the drums still running."""
-    t = Track(104, 36, 4, {
+    Under attack from the first beat: a missile alarm, shrieking strings, a heartbeat that races. The black
+    helicopters strike; a lament for the sailors, with the clock still running under it; the enemy on the watch;
+    and the lament again with the whole orchestra and all the drums."""
+    t = Track(112, 40, 4, {
+        "alarm": ("siren", -6, 0.3, 0.4, 0.15),
+        "shriek": (48, -3, -0.25, 0.3, 0.0),
         "sonar": ("sonar", -4, -0.3, 0.7, 0.5),
         "heart": ("kick", -2, 0.0, 0.1, 0.0),
-        "piano": (0, -4, -0.2, 0.4, 0.15),
-        "tremolo": (44, -7, 0.2, 0.4, 0.0),
+        "piano": (0, -2, -0.2, 0.35, 0.1),
+        "tremolo": (44, -5, 0.2, 0.4, 0.0),
         "bassoon": (70, -2, 0.25, 0.35, 0.05),
         "spy": (45, -3, -0.25, 0.3, 0.0),
         "cello": (42, 1, -0.1, 0.5, 0.0),
         "choir": (52, -4, 0.0, 0.55, 0.0),
         "strings": (48, -2, -0.15, 0.45, 0.0),
         "low": (43, -9, 0.1, 0.3, 0.0),
-        "trombone": (57, 0, 0.2, 0.35, 0.0),
-        "horn": (60, -3, -0.2, 0.4, 0.0),
+        "trombone": (57, 1, 0.2, 0.35, 0.0),
+        "horn": (60, -2, -0.2, 0.4, 0.0),
         "lead": ("lead", -3, 0.05, 0.3, 0.2),
-        "bass": ("bass", -6, 0.0, 0.0, 0.0),
+        "bass": ("bass", -5, 0.0, 0.0, 0.0),
         "march": ("kit", -7, 0.1, 0.3, 0.0),
-        "taiko": (116, -9, 0.0, 0.35, 0.0),
-        "cymbal": ("kit", -19, -0.2, 0.35, 0.0),
-    }, reverb_sec=2.3)
+        "taiko": (116, -7, 0.0, 0.35, 0.0),
+        "ticking": ("kit", -14, 0.35, 0.2, 0.0),
+        "cymbal": ("kit", -17, -0.2, 0.35, 0.0),
+    }, reverb_sec=2.0)
     grief = ["Fm", "Db", "Ab", "Eb", "Fm", "Bbm", "C", "C"]
-    t.chords = (["Fm", "Fm", "Gb", "C"] + ["Fm", "Fm", "Gb", "Gb", "Fm", "Fm", "Gb", "C"] + grief
+    # The harmony of the attack leans a semitone up, again and again, and never settles.
+    t.chords = (["Fm", "Gb", "Fm", "Gb", "Fm", "Gb", "G", "C"] + ["Fm", "Fm", "Gb", "Gb", "Fm", "Fm", "Gb", "C"] + grief
                 + ["Fm", "Fm", "Db", "Db", "Bbm", "Bbm", "C", "C"] + grief)
     lament = ("C4/2 F4/1 Ab4/1 | F4/1 Db4/3 | Eb4/1 Ab4/1 C5/1.5 Bb4/.5 | G4/1 Eb4/3 | "
               "Ab4/1 C5/1 F5/1.5 Eb5/.5 | Db5/1 Bb4/3 | C5/2 G4/2 | E4/4")
-    # No warning: the motif hammered out low, with brass stabs between.
-    t.tune("piano", 0, "F2/.5 Ab2/.5 C3/.75 Bb2/.25 Ab2/.5 F2/1.5 | F2/.5 Ab2/.5 C3/.75 B2/.25 Bb2/.5 F2/1.5 | "
-                       "Gb2/.5 Bb2/.5 Db3/.75 C3/.25 Bb2/.5 Gb2/1.5 | C3/1 E3/1 G3/2", 0.9)
-    t.tune("trombone horn", 0, "r/3 F3/.5 F3/.5 | C4/1 r/2 F3/.5 F3/.5 | Db4/1 r/2 Gb3/.5 Gb3/.5 | E4/1 C4/1 G3/2", 0.88)
-    # They are watching: the motif on tiptoe, its top note slipping down in semitones.
-    t.tune("bassoon", 20, "r/1 F3/.5 Ab3/.5 C4/1 B3/1 | Bb3/.5 Ab3/.5 F3/3 | r/1 F3/.5 Ab3/.5 Db4/1 C4/1 | B3/.5 Bb3/.5 Ab3/3 | "
-                         "r/1 Bb3/.5 Db4/.5 F4/1 E4/1 | Eb4/.5 Db4/.5 Bb3/3 | r/1 C4/.5 E4/.5 G4/1 Gb4/1 | F4/.5 E4/.5 C4/3", 0.8)
-    t.tune("cello", 12, lament, 0.8, shift=-12)
+    # No warning: the motif hammered out low, its fifth bent flat, with brass stabs that climb.
+    t.tune("piano trombone", 0, "F2/.5 Ab2/.5 C3/.75 B2/.25 Ab2/.5 F2/1.5 | Gb2/.5 Bb2/.5 Db3/.75 C3/.25 Bb2/.5 Gb2/1.5 | "
+                                "F2/.5 Ab2/.5 C3/.75 B2/.25 Ab2/.5 F2/1.5 | Gb2/.5 Bb2/.5 Db3/.75 C3/.25 Bb2/.5 Gb2/1.5 | "
+                                "F3/.5 Ab3/.5 C4/.75 B3/.25 Ab3/.5 F3/1.5 | Gb3/.5 Bb3/.5 Db4/.75 C4/.25 Bb3/.5 Gb3/1.5 | "
+                                "G3/.5 B3/.5 D4/.75 C4/.25 B3/.5 G3/1.5 | C4/.5 C4/.5 E4/1 G4/2", 0.92)
+    t.tune("horn", 0, "r/3 C4/.5 C4/.5 | Db4/1 r/2 C4/.5 C4/.5 | C4/1 r/2 C4/.5 C4/.5 | Db4/1 r/2 Db4/.5 Db4/.5 | "
+                      "F4/1 r/2 F4/.5 F4/.5 | Gb4/1 r/2 Gb4/.5 Gb4/.5 | G4/1 r/2 G4/.5 G4/.5 | G4/.5 G4/.5 G4/3", 0.88)
+    # Shrieks: two notes a semitone apart, short, high, off the beat.
+    for bar in range(0, 8):
+        top = 72 + Chord(t.chords[bar]).pcs[-1]
+        for beat in ((1.5, 2, 3.5) if bar < 4 else (0.5, 1.5, 2, 3, 3.5)):
+            t.note("shriek", bar * 4 + beat, 0.22, top, 0.85)
+            t.note("shriek", bar * 4 + beat, 0.22, top + 11, 0.75)
+    # A missile locks on: the beeps come closer together.
+    for bar, step in ((0, 1), (1, 1), (2, 1), (3, 0.5), (4, 0.5), (5, 0.5), (6, 0.25), (7, 0.25), (15, 0.25)):
+        for i in range(int(4 / step)):
+            t.note("alarm", bar * 4 + i * step, step * 0.45, 72 + Chord(t.chords[bar]).pcs[-1], 0.7)
     # The black helicopters.
     strike = "F3/.5 Ab3/.5 C4/.75 Bb3/.25 Ab3/.5 F3/.5 Eb3/.5 F3/.5 | Ab3/.5 C4/.5 F4/3"
     shift = "Gb3/.5 Bb3/.5 Db4/.75 C4/.25 Bb3/.5 Gb3/.5 F3/.5 Gb3/.5 | Bb3/.5 Db4/.5 Gb4/3"
-    t.tune("trombone", 4, f"{strike} | {shift} | {strike} | Bb3/1 Db4/1 Gb4/1.5 F4/.5 | E4/1.5 C4/.5 G3/2", 0.9)
-    t.tune("horn", 8, f"{strike} | Bb3/1 Db4/1 Gb4/1.5 F4/.5 | E4/1.5 C4/.5 G3/2", 0.8)
-    t.arp("strings", range(0, 12), 65, "0121012101210121", 0.25, 0.55, 0.7)
-    t.tune("strings", 28, lament, 0.85, shift=12)
-    t.tune("cello", 28, lament, 0.75)
-    t.tune("lead", 28, lament, 0.65, shift=12)
+    t.tune("trombone horn", 8, f"{strike} | {shift} | {strike} | Bb3/1 Db4/1 Gb4/1.5 F4/.5 | E4/1.5 C4/.5 G3/2", 0.92)
+    t.arp("strings", range(0, 16), 65, "0121012101210121", 0.25, 0.58, 0.7)
+    t.tune("cello", 16, lament, 0.8, shift=-12)
+    # They are watching: the motif on tiptoe, its top note slipping down in semitones.
+    t.tune("bassoon", 24, "r/1 F3/.5 Ab3/.5 C4/1 B3/1 | Bb3/.5 Ab3/.5 F3/3 | r/1 F3/.5 Ab3/.5 Db4/1 C4/1 | B3/.5 Bb3/.5 Ab3/3 | "
+                          "r/1 Bb3/.5 Db4/.5 F4/1 E4/1 | Eb4/.5 Db4/.5 Bb3/3 | r/1 C4/.5 E4/.5 G4/1 Gb4/1 | F4/.5 E4/.5 C4/3", 0.8)
+    t.tune("strings", 32, lament, 0.85, shift=12)
+    t.tune("cello", 32, lament, 0.75)
+    t.tune("lead", 32, lament, 0.65, shift=12)
 
-    for bar in [0, 2, 4, 8, 12, 16, 20, 22, 24, 26, 28, 32]:
-        t.note("sonar", bar * 4 + (2 if 12 <= bar < 20 or bar >= 28 else 0), 0.5, 84 if t.chords[bar] in ("Fm", "Db", "C") else 82, 0.7)
-    t.drum("heart", range(0, 12), KICK, "x..x..x.x..x..x.", 0.25, 0.8)
-    t.drum("heart", range(12, 28), KICK, "xo......xo......", 0.25, 0.75)
-    t.drum("heart", range(28, 36), KICK, "x..x..x.x..x..x.", 0.25, 0.75)
-    t.arp("spy", range(20, 28), 41, "0.03.0.2", 0.5, 0.65, 0.6)
-    t.pads("tremolo", range(20, 28), 60, 0.5)
-    t.pads("tremolo", range(0, 12), 53, 0.68)
-    t.pads("choir", range(12, 20), 53, 0.6)
-    t.pads("choir", range(28, 36), 57, 0.75)
-    t.bassline("low", range(0, 36), 29, [(0, 3.8, 0)], 0.6)
-    t.bassline("bass", range(20, 28), 29, [(0, 0.4, 0), (0.5, 0.4, 0), (1.5, 0.4, 0), (2.5, 0.4, 0), (3.5, 0.4, 7)], 0.6)
-    t.bassline("bass", range(12, 20), 29, [(0, 3.6, 0)], 0.5)
-    for bars in (range(0, 12), range(28, 36)):
-        t.bassline("bass", bars, 29, [(i * 0.5, 0.4, 12 if i in (3, 6) else 0) for i in range(8)], 0.78)
-    t.drum("march", range(20, 28), SNARE, "x..ox.oox..oxxoo", 0.25, 0.35)
-    t.drum("march", range(0, 12), SNARE, "x..oX.oox..oX.xx", 0.25, 0.6)
-    t.drum("march", range(28, 36), SNARE, "x..oX.oox..oX.oo", 0.25, 0.5)
-    t.drum("taiko", range(12, 20), 45, "x.......", 0.5, 0.45)
-    t.drum("taiko", range(0, 12), 45, "X..x..x.X.x...xx", 0.25, 0.7)
-    t.drum("taiko", range(28, 36), 45, "X.....x.x.......", 0.25, 0.65)
-    t.drum("cymbal", range(20, 28), HAT, "..x...x.", 0.5, 0.4)
-    for bars in (range(0, 12), range(28, 36)):
+    for bar in (0, 2, 4, 8, 12, 16, 20, 24, 26, 28, 30, 32, 36):
+        t.note("sonar", bar * 4 + (2 if 16 <= bar < 24 or bar >= 32 else 0), 0.5, 84 if t.chords[bar] in ("Fm", "Db", "C") else 82, 0.7)
+    t.drum("heart", range(0, 16), KICK, "x.xxx.x.x.xxx.x.", 0.25, 0.8)
+    t.drum("heart", range(16, 32), KICK, "xo..xo..xo..xo..", 0.25, 0.72)
+    t.drum("heart", range(32, 40), KICK, "x..x..x.x..x..x.", 0.25, 0.75)
+    t.drum("ticking", range(0, 40), BLOCK_HI, "x.o.x.o.x.o.x.o.", 0.25, 0.6)
+    t.arp("spy", range(16, 32), 41, "0.03.0.2", 0.5, 0.65, 0.6)
+    t.pads("tremolo", range(0, 16), 53, 0.72)
+    t.pads("tremolo", range(24, 32), 60, 0.55)
+    t.pads("choir", range(0, 8), 53, 0.6)
+    t.pads("choir", range(16, 24), 53, 0.6)
+    t.pads("choir", range(32, 40), 57, 0.75)
+    t.bassline("low", range(0, 40), 29, [(0, 3.8, 0)], 0.6)
+    gallop = [(b + d, 0.2, 0) for b in range(4) for d in (0, 0.5, 0.75)]
+    t.bassline("bass", range(0, 16), 29, gallop, 0.8)
+    t.bassline("bass", range(16, 24), 29, [(0, 1.4, 0), (1.5, 0.4, 0), (2, 1.4, 0), (3.5, 0.4, 0)], 0.6)
+    t.bassline("bass", range(24, 32), 29, [(0, 0.4, 0), (0.5, 0.4, 0), (1.5, 0.4, 0), (2.5, 0.4, 0), (3.5, 0.4, 7)], 0.6)
+    t.bassline("bass", range(32, 40), 29, [(i * 0.5, 0.4, 12 if i in (3, 6) else 0) for i in range(8)], 0.78)
+    t.drum("march", range(0, 16), SNARE, "x..oX.oox.ooX.xx", 0.25, 0.62)
+    t.drum("march", range(24, 32), SNARE, "x..ox.oox..oxxoo", 0.25, 0.38)
+    t.drum("march", range(32, 40), SNARE, "x..oX.oox..oX.oo", 0.25, 0.5)
+    t.drum("taiko", range(0, 16), 45, "X..x..x.X.xx..xx", 0.25, 0.72)
+    t.drum("taiko", range(16, 24), 45, "x.......", 0.5, 0.45)
+    t.drum("taiko", range(32, 40), 45, "X.....x.x.......", 0.25, 0.65)
+    for bars in (range(0, 16), range(32, 40)):
         t.drum("cymbal", bars, HAT, "x.x.x.x.", 0.5, 0.5)
-    for bar in (0, 4, 8, 28, 32):
-        t.note("cymbal", bar * 4, 3, CRASH, 0.8)
-    t.roll("taiko", 27, 3, 45, 0.15, 0.9)
-    for bar in (3, 27, 35):
-        t.roll("march", bar, 1, SNARE, 0.3, 0.8)
+    t.drum("cymbal", range(24, 32), HAT, "..x...x.", 0.5, 0.4)
+    for bar in (0, 4, 8, 12, 32, 36):
+        t.note("cymbal", bar * 4, 3, CRASH, 0.85)
+    t.roll("taiko", 31, 3, 45, 0.15, 0.9)
+    for bar in (7, 31, 39):
+        t.roll("march", bar, 1.5, SNARE, 0.3, 0.9)
     return t
 
 

@@ -43,7 +43,7 @@ export function registerHazardBehaviors(map: Map<string, BehaviorFactory>): void
         hitCount = 0;
         ouchCount = 3;
         onScreen = false;
-        ctx.puppetSound(2, 14);
+        // The movie started the sound here, so it roared from the start of the level with no fire in view.
       },
       exitFrame(ctx, sp) {
         const g = ctx.globals;

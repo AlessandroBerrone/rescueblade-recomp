@@ -37,7 +37,7 @@ const LEVEL_MUSIC: Record<GameId, readonly MusicTrack[]> = {
     level('storm-force', 80, 3, 156),
     level('meltdown', 48, 4, 138),
     level('ice-station', 48, 4, 126),
-    level('sub-zero', 36, 4, 104),
+    level('sub-zero', 40, 4, 112),
     level('volcano', 56, 4, 152),
   ],
   bermuda: [

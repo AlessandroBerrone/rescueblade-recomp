@@ -198,6 +198,25 @@ describe('ambient voices (the yellow helicopters)', () => {
   });
 });
 
+describe('sound levels', () => {
+  it('plays the flames lower, and the next sound on that channel at full level', () => {
+    const mock = makeMockAudioContext();
+    const gains: { gain: { value: number } }[] = [];
+    mock.ctx.createGain = () => {
+      const node = { gain: { value: 1 }, connect: () => {} };
+      gains.push(node);
+      return node as unknown as GainNode;
+    };
+    const snd = new SoundEngine(() => mock.ctx);
+    snd.registerBuffer(14, 'flames', { duration: 2 } as AudioBuffer, true);
+    snd.registerBuffer(12, 'copter', { duration: 1 } as AudioBuffer, false);
+    snd.puppetSound(2, 14);
+    expect(gains.at(-1)!.gain.value).toBeCloseTo(0.35);
+    snd.puppetSound(2, 12);
+    expect(gains.at(-1)!.gain.value).toBe(1);
+  });
+});
+
 describe('music', () => {
   it('skips leading decoder silence', () => {
     expect(leadingSilenceSec(fakeBuffer([0, 0, 0.0001, 0.5, 0.2], 100))).toBeCloseTo(0.03);
