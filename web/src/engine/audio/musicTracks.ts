@@ -32,12 +32,12 @@ const LEVEL_MUSIC: Record<GameId, readonly MusicTrack[]> = {
   rescueblade: [
     level('helipads', 40, 4, 100),
     level('cable-guy', 40, 4, 116),
-    level('palm-fires', 40, 4, 118),
+    level('palm-fires', 40, 4, 126),
     level('oil-rig', 44, 4, 126),
     level('storm-force', 80, 3, 156),
     level('meltdown', 48, 4, 138),
     level('ice-station', 48, 4, 126),
-    level('sub-zero', 36, 4, 96),
+    level('sub-zero', 36, 4, 104),
     level('volcano', 56, 4, 152),
   ],
   bermuda: [
