@@ -156,12 +156,12 @@ The link opens the split start screen: click (or tap) a half to choose the game.
   | --- | --- | --- |
   | 1 Helipads & Bell Buoys | calm | bright, in the major, with buoy bells; the motif learned a few notes at a time |
   | 2 Introducing Cable Guy | playful | a swinging tune that slides down and climbs up like the winch |
-  | 3 Flaming Palm Trees | warm | Spanish guitar and hand drums, cooled by a harp and a flute |
+  | 3 Flaming Palm Trees | hot | Spanish guitar, brass and hand drums, cooled by a harp and a flute |
   | 4 Oil Rig Rescue | urgent | heroic brass over metal percussion |
   | 5 Storm Force | stormy | breakers and low brass in 6/8, then a sea tune over them |
   | 6 Nuclear Combustion | very tense | a ticking clock, alarms and harmony that creeps upwards |
-  | 7 Ice Station | lonely | glassy celesta and wind, with an SOS in Morse code |
-  | 8 Sub Zero Sub | dark | sonar, a heartbeat, a cello lament and the terrorists' attack |
+  | 7 Ice Station | racing | driving strings and horns under an SOS in Morse code, then a lonely, glassy celesta |
+  | 8 Sub Zero Sub | dark | the terrorists' attack over sonar and a racing heartbeat, then a cello lament |
   | 9 Manic Volcanic | frantic | a chase, with Cable Guy's tune from level 2 in the minor |
   | Bermuda 1 Tornado of Terror | dizzy | a waltz that spins too fast, with a calm eye |
   | Bermuda 2 Evil Alien Abductathon | eerie | a steel drum beach tune, then a theremin and a laser attack |
