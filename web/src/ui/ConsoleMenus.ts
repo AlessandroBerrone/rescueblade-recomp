@@ -9,6 +9,7 @@ import {
   textWidth, topBar, wrap, type Rect,
 } from './canvasKit.ts';
 import { SETTINGS_PILL } from './SettingsButton.ts';
+import { drawMedal, medalTally } from './medal.ts';
 import { isMenuCopter } from './MenuRemaster.ts';
 
 /**
@@ -47,7 +48,7 @@ interface SpecialPiece {
   h: number;
 }
 
-const LEVEL_COUNT: Record<GameId, number> = { rescueblade: 9, bermuda: 4 };
+export const LEVEL_COUNT: Record<GameId, number> = { rescueblade: 9, bermuda: 4 };
 /** What a locked level asks for (lock tier 1 opens 4-6, tier 2 opens 7-9). */
 const UNLOCK_HINT = (lv: number) => (lv <= 6 ? 'Complete Training' : 'Complete Coastal');
 
@@ -120,10 +121,24 @@ export class ConsoleMenus {
     this.layer = new CanvasLayer(renderer, 500);
     for (const g of ['rescueblade', 'bermuda'] as const) {
       this.load(`card-${g}`, `remaster/card-${g}.webp`);
-      for (let n = 1; n <= LEVEL_COUNT[g]; n++) this.load(`${g}-${n}`, `remaster/levels/${g}-${n}.webp`);
     }
+  }
+
+  private readonly picturesAsked = new Set<GameId>();
+
+  /** Loads the pictures of a game's levels, once: only the title cards are needed before a game is picked. */
+  public loadLevelPictures(game: GameId): void {
+    if (this.picturesAsked.has(game)) return;
+    this.picturesAsked.add(game);
+    for (let n = 1; n <= LEVEL_COUNT[game]; n++) this.load(`${game}-${n}`, `remaster/levels/${game}-${n}.webp`);
+    if (game !== 'rescueblade') return;
     this.load('pad-far', 'assets/rescueblade/bitmaps_hd/2_065__HELIPA_1.webp');
     this.load('pad-near', 'assets/rescueblade/bitmaps_hd/2_064__HELIPA_1.webp');
+  }
+
+  /** The picture of a level, if it has loaded. */
+  public levelPicture(game: GameId, n: number): HTMLImageElement | undefined {
+    return this.images.get(`${game}-${n}`);
   }
 
   private helipadTex: TextureEntry | null = null;
@@ -309,6 +324,8 @@ export class ConsoleMenus {
 
   public menuSprites(rt: MovieRuntime, runtimeSprites: RenderSprite[], state: InputState): RenderSprite[] {
     const game = rt.bundle.gameId;
+    this.loadLevelPictures(game);
+    const medals = rt.globals.gLevelMedals.slice(0, LEVEL_COUNT[game]);
     const { W, e } = this.layer.view();
     const scen = SCENARIOS[game];
     const g = rt.globals;
@@ -319,7 +336,7 @@ export class ConsoleMenus {
     const flash = this.lockedFlash && this.lockedFlash.until > performance.now() ? this.lockedFlash.n : 0;
     const device = state.lastActiveDevice;
     const focusKey = JSON.stringify(this.menuFocus);
-    const key = `menu|${game}|${W}|${this.tab}|${focusKey}|${scores.join(',')}|${[1, 4, 7].map(open).join('')}|${flash}|${device}|${this.imagesVersion}|${levels.map((l) => l.name).join('/')}`;
+    const key = `menu|${game}|${W}|${this.tab}|${focusKey}|${scores.join(',')}|${medals.join('')}|${[1, 4, 7].map(open).join('')}|${flash}|${device}|${this.imagesVersion}|${levels.map((l) => l.name).join('/')}`;
 
     const hits: { r: Rect; f: Focus }[] = [];
     const tabsY = 38;
@@ -372,16 +389,17 @@ export class ConsoleMenus {
       for (const { n, r } of cardRects) {
         const lv = levels[n - 1];
         const focused = this.menuFocus.kind === 'level' && this.menuFocus.n === n;
-        this.levelCard(c, { ...r, x: r.x + e, y: r.y - (focused ? 2 : 0) }, game, lv, scores[n - 1], open(n), focused, flash === n);
+        this.levelCard(c, { ...r, x: r.x + e, y: r.y - (focused ? 2 : 0) }, game, lv, scores[n - 1], medals[n - 1], open(n), focused, flash === n);
       }
       const rows = Math.ceil(shown.length / cols);
       const totalY = Math.max(283, gridY + rows * (cardH + gap) + 12);
-      const tw = textWidth('GAME TOTAL', 10.5, 700) + textWidth(pad7(total), 13, 700) + 28;
+      const tw = textWidth('GAME TOTAL', 10.5, 700) + textWidth(pad7(total), 13, 700) + 28 + 88;
       c.fillStyle = 'rgba(3, 14, 34, 0.6)';
       roundRect(c, gridX + e, totalY - 13, tw, 18, 9);
       c.fill();
       text(c, 'GAME TOTAL', gridX + e + 10, totalY, 10.5, PALE, 700);
       text(c, pad7(total), gridX + e + 18 + textWidth('GAME TOTAL', 10.5, 700), totalY + 0.5, 13, '#fff', 700);
+      medalTally(c, gridX + e + tw - 82, totalY, medals);
       backPill(c, { ...backR, x: backR.x + e }, '‹ CHANGE GAME', this.menuFocus.kind === 'back');
       bottomBar(c, W, e, device, [['A', 'Briefing'], ['B', 'Change game']], backR);
     });
@@ -441,6 +459,7 @@ export class ConsoleMenus {
   public briefingSprites(rt: MovieRuntime, runtimeSprites: RenderSprite[], state: InputState, copterName: string): RenderSprite[] {
     const game = rt.bundle.gameId;
     const { W, e } = this.layer.view();
+    this.loadLevelPictures(game);
     const lv = Math.max(1, Math.min(LEVEL_COUNT[game], levelOfFrame(rt) || rt.globals.gLevel || 1));
     const active = rt.getActiveSprites();
     // The briefing text: the longest text sprite that is not a button (sprite 2 or 3).
@@ -625,7 +644,7 @@ export class ConsoleMenus {
     }
   }
 
-  private levelCard(g: CanvasRenderingContext2D, r: Rect, game: GameId, lv: Level, score: number, open: boolean, focused: boolean, shake: boolean): void {
+  private levelCard(g: CanvasRenderingContext2D, r: Rect, game: GameId, lv: Level, score: number, medal: number, open: boolean, focused: boolean, shake: boolean): void {
     const R = shake ? { ...r, x: r.x + Math.sin(performance.now() / 25) * 2 } : r;
     g.save();
     g.shadowColor = 'rgba(0, 0, 0, 0.4)';
@@ -651,6 +670,7 @@ export class ConsoleMenus {
     const lines = wrap(lv.name, R.w - 12, 11, 700).slice(0, 2);
     lines.forEach((l, i) => text(g, l, R.x + 6, R.y + picH + 13 + i * 11.5, 11, nameCol, 700));
     text(g, open ? pad7(score) : UNLOCK_HINT(lv.n), R.x + 6, R.y + R.h - 6, 9.5, open ? PALE : '#6f86a6', 400);
+    if (open && medal) drawMedal(g, R.x + R.w - 12, R.y + R.h - 10, 6, medal);
     roundRect(g, R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1, 6);
     g.strokeStyle = 'rgba(160, 210, 255, 0.3)';
     g.lineWidth = 1;
@@ -702,6 +722,17 @@ function settingsPill(g: CanvasRenderingContext2D, e: number, focused: boolean):
 export function buttonWord(raw: string): string {
   const w = raw.replace(/[<>]/g, '').trim().toUpperCase();
   return w === 'TAKEOFF' || w === '' ? 'TAKE OFF' : w;
+}
+
+/** Code and name of level `n`, from the text of its briefing ("MISSION 001", "Helipads & Bell Buoys"). */
+export function missionTitle(rt: MovieRuntime, n: number): { code: string; title: string } {
+  const frame = rt.bundle.manifest.frameLabels.find((l) => l.label === `Level${n}`)?.frame;
+  const texts = (rt.bundle.score[(frame ?? 0) - 1]?.sprites ?? [])
+    .filter((s) => rt.bundle.membersByKey.get(`${s.castLib}:${s.member}`)?.type === 15)
+    .map((s) => rt.getMemberText(s.castLib, s.member))
+    .sort((a, b) => b.length - a.length);
+  const { code, title } = splitBriefing(texts[0] ?? '');
+  return { code: code || `LEVEL ${n}`, title };
 }
 
 function takeOffLabel(rt: MovieRuntime): string {

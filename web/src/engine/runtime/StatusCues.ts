@@ -28,13 +28,26 @@ export interface TickSnapshot {
   damage: number;
   fuel: number;
   result: string | null;
+  timeBonus: number;
+  cableItem: number;
+  rescued: number;
+  wrecked: boolean;
 }
 
 /** At this sharkCounter the cable guy is lost (CableGuy / SubmarineCableGuy). */
 export const SHARK_LIMIT = 150;
 
 export function snapshot(g: MovieGlobals): TickSnapshot {
-  return { score: g.gScore, damage: g.gDamagePercent, fuel: g.gfuelPercent, result: g.gLevelResult };
+  return {
+    score: g.gScore,
+    damage: g.gDamagePercent,
+    fuel: g.gfuelPercent,
+    result: g.gLevelResult,
+    timeBonus: g.gTimeBonus,
+    cableItem: g.gCableItem,
+    rescued: g.gRescueCount,
+    wrecked: g.gCopterWrecked,
+  };
 }
 
 const EDGE = 44;

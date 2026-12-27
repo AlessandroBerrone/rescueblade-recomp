@@ -164,9 +164,19 @@ im.crop((w // 2, 0, w, h)).save(sys.argv[3], quality=84, method=6)
       window.__hold();
       await new Promise((done) => setTimeout(done, 300));
     });
+    // Only the menus' art is there at first; and slow drawing must not switch to the lighter look.
+    await page.evaluate(async () => {
+      const shell = window.__shell;
+      await shell.prepareLevels(shell.runtime.bundle);
+      shell.levelsReady = shell.runtime.bundle.gameId;
+      shell.pace.frame = () => {};
+    });
     for (let n = 1; n <= scenes.length; n++) {
       if (only.length && !only.includes(`${game}-${n}`)) continue;
       await page.evaluate(flyTo, [n, scenes[n - 1]]);
+      // The first drawing asks for the level's sky and scenery; the second one shows them.
+      await page.evaluate(() => window.__draw());
+      await page.waitForFunction(() => window.__shell.levelSky.complete, null, { polling: 100, timeout: 60000 });
       await page.evaluate(() => window.__draw());
       const png = path.join(TMP, `${game}-${n}.png`);
       await canvasPng(page, png);

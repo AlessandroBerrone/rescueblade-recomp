@@ -13,6 +13,7 @@ export function createInitialGlobals(gameName: string): MovieGlobals {
     gLevel: 1,
     gLevelResult: null,
     gLevelScoreList: new Array(15).fill(0),
+    gLevelMedals: new Array(15).fill(0),
     gScore: 0,
     gScoreTotal: 0,
     gTimeBonus: 0,

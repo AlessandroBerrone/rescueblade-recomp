@@ -4,7 +4,7 @@ import type { MovieGlobals } from './DirectorTypes.ts';
  * Player progress kept in the browser, next to the original game's own prefs:
  *   rc_pref_<gameName>          lock-out tier (levels 4-6 / 7-9 unlocked), written by the Lingo port
  *   rc_pref_<gameName>_hi       best total score, written by the Lingo port
- *   rc_pref_<gameName>_progress next level, best score per level and control mode (this file)
+ *   rc_pref_<gameName>_progress next level, best score and medal per level and control mode (this file)
  * gameName is the Director global gGameName: RBlade or RBlade2 (Bermuda).
  */
 export const PREF_PREFIX = 'rc_pref_';
@@ -13,6 +13,8 @@ export const SAVE_FILE_FORMAT = 'rescueblade-recomp-save';
 export interface GameProgress {
   level: number;
   levelScores: number[];
+  /** Best medal per level, 0 none .. 3 gold. */
+  medals: number[];
   proControls: number;
 }
 
@@ -29,6 +31,7 @@ export function snapshotProgress(g: MovieGlobals, numLevels: number): GameProgre
   return {
     level: g.gLevel,
     levelScores: g.gLevelScoreList.slice(0, numLevels).map((s) => Math.max(0, Math.trunc(s || 0))),
+    medals: g.gLevelMedals.slice(0, numLevels),
     proControls: g.gProControls === 1 ? 1 : 0,
   };
 }
@@ -48,14 +51,18 @@ export function parseProgress(raw: string | null, numLevels: number): GameProgre
   const level = toInt(d.level, 1, numLevels + 1) ?? 1;
   const scores = Array.isArray(d.levelScores) ? d.levelScores : [];
   const levelScores = Array.from({ length: numLevels }, (_, i) => toInt(scores[i], 0, 99_999_999) ?? 0);
+  // Levels completed before there were medals count as bronze.
+  const saved = Array.isArray(d.medals) ? d.medals : [];
+  const medals = levelScores.map((score, i) => Math.max(toInt(saved[i], 0, 3) ?? 0, score > 0 ? 1 : 0));
   const proControls = d.proControls === 1 ? 1 : 0;
-  return { level, levelScores, proControls };
+  return { level, levelScores, medals, proControls };
 }
 
 export function applyProgress(g: MovieGlobals, p: GameProgress): void {
   g.gLevel = p.level;
   g.gCurrentLevel = p.level;
   p.levelScores.forEach((s, i) => { g.gLevelScoreList[i] = s; });
+  p.medals.forEach((m, i) => { g.gLevelMedals[i] = m; });
   g.gProControls = p.proControls;
 }
 

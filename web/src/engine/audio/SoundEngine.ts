@@ -65,6 +65,7 @@ export class SoundEngine {
   private ctx: AudioContextLike | null = null;
   private masterGain: GainNode | null = null;
   private readonly channels = new Map<number, ChannelState>();
+  private soundsTurn = 0;
   private readonly buffers = new Map<number, SoundAsset>();
   /** Sounds that stand in for a cast member (e.g. the AW139's own engine loop); kept across games. */
   private readonly overrides = new Map<number, SoundAsset>();
@@ -272,6 +273,8 @@ export class SoundEngine {
   public async loadGameSounds(gameId: GameId, manifest: GameManifest): Promise<void> {
     this.stopAll();
     this.buffers.clear();
+    // Sounds load behind the menus: if the player changes game meanwhile, the late ones are dropped.
+    const turn = ++this.soundsTurn;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -283,7 +286,7 @@ export class SoundEngine {
         tasks.push(
           this.fetchGameSound(ctx, gameId, m.member, `${base}/${m.file}`)
             .then((buf) => {
-              this.registerBuffer(m.member, m.name, buf, loop);
+              if (turn === this.soundsTurn) this.registerBuffer(m.member, m.name, buf, loop);
             })
             .catch(() => {})
         );
@@ -544,6 +547,12 @@ export class SoundEngine {
       }
       st.source = null;
     }
+  }
+
+  /** Stops what would go on for ever (engine, flames, passing helicopters); a one-off sound finishes. */
+  public stopLoops(): void {
+    for (const [ch, st] of this.channels) if (st.loop && st.playing) this.stop(ch);
+    for (const [key, voice] of this.ambient) this.dropAmbient(key, voice, 0.3);
   }
 
   public stopAll(): void {

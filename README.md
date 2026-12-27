@@ -111,7 +111,7 @@ The result runs on desktop and phone, can be installed as an app, works offline 
 
 The link opens the split start screen: click (or tap) a half to choose the game. Add `?game=rescueblade` or `?game=bermuda` to the URL to jump straight into one.
 
-> 📱 **Install it like an app.** On Android open the link in Chrome and choose **Install app** (or **Add to Home screen**) from the ⋮ menu. On iPhone open it in Safari, tap **Share** and then **Add to Home Screen**. Once installed it opens full screen, and anything you have already played once also works offline.
+> 📱 **Install it like an app.** On Android open the link in Chrome and choose **Install app** (or **Add to Home screen**) from the ⋮ menu. On iPhone open it in Safari, tap **Share** and then **Add to Home Screen**. Once installed it opens full screen, and a game you have already opened a level of also works offline.
 
 ---
 
@@ -133,7 +133,9 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 ### 🕹️ 1. Two Complete, Playable Campaigns
 - ✅ **13 levels in total**: all 9 RescueBlade missions and all 4 Bermuda Triangle days, including bosses, submarines and triangle-specific hazards.
 - 🎯 **100% behavior coverage**: every `frameScript` and sprite behavior referenced in `score.json` for both games is implemented and verified by [`registry.test.ts`](web/src/games/__tests__/registry.test.ts).
-- 💾 **Save games**: progress and high scores are saved in the browser, with export and import of save files.
+- 🏅 **Medals and mission debrief** ([`DebriefScreen.ts`](web/src/ui/DebriefScreen.ts)): completing a mission earns bronze, and one step up each for being fast (a third of the time bonus left) and for taking at most 25% damage in all ([`MissionStats.ts`](web/src/engine/runtime/MissionStats.ts)). With HD graphics a panel shows the result and leads to the next mission, a retry or the level menu; with the original graphics the game's own lines stay.
+- 🌅 **A finale for each game** ([`Finale.ts`](web/src/ui/Finale.ts)): after the last mission the helicopter flies home while your missions, medals and the credits roll by (HD graphics; the originals went straight back to the menu).
+- 💾 **Save games**: progress, medals and high scores are saved in the browser, with export and import of save files.
 - 🔓 **Level unlock toggle**: **Settings → Gameplay → Levels: Progress / All unlocked** (or the classic `R` + `I` + `X` cheat) opens every level without touching your saves.
 
 ### 🖥️ 2. In-Player Game Switching
@@ -182,11 +184,13 @@ The link opens the split start screen: click (or tap) a half to choose the game.
 
 ### 🎛️ 5. Unified Multi-Device Input
 - ⌨️ **Keyboard, mouse, gamepad and touch** blended by [`InputManager`](web/src/engine/InputManager.ts), with a configurable radial gamepad deadzone.
+- 📳 **Vibration** ([`Rumble.ts`](web/src/engine/runtime/Rumble.ts)): the gamepad, or the phone, answers to hits, pickups, rescues and crashes. **Settings → Controls → Vibration** turns it off.
 - 📱 **Virtual touch controls** on phones: an analog stick, **A** and **B** buttons and pause.
 - 🚁 **Two flight models**: **Simplified** and **Pro** helicopter controls.
 
 ### 📦 6. Self-Contained Static Site and PWA
 - 🌐 **No server needed**: `npm run build` produces `web/dist`, a fully static site deployed to GitHub Pages by CI.
+- ⚡ **Quick start**: the start screen needs only the menus' pictures of both games; the levels of the game you pick download while you are on its menu.
 - 📲 **Installable PWA** with a network-first service worker ([`sw.js`](web/public/sw.js)) for offline play.
 - 🧰 **Pre-extracted assets included**: ready to run right after `npm install`, no extraction step required.
 
@@ -357,7 +361,7 @@ Run from the [`web/`](web) directory:
 | **Toggle HD graphics** | `G` | | |
 | **Unlock all levels** *(level menu)* | Hold `R` + `I` + `X` | Hold `LB` + `RB` + `Select` | |
 
-The in-game **SETTINGS** menu has tabs for **Gameplay** (helicopter, pickup, cable guy, levels), **Graphics** (HD / original art and HUD, motion, screen shape, full screen), **Audio** (sound, volumes, music in levels), **Controls** (Simplified / Pro flight, gamepad dead zone, position of the touch controls) and **Saves** (export, import, first setup). Add `?debug=1` to the address for a live input monitor.
+The in-game **SETTINGS** menu has tabs for **Gameplay** (helicopter, pickup, cable guy, levels), **Graphics** (HD / original art and HUD, motion, screen shape, full screen), **Audio** (sound, volumes, music in levels), **Controls** (Simplified / Pro flight, gamepad dead zone, vibration, position of the touch controls) and **Saves** (export, import, first setup). Add `?debug=1` to the address for a live input monitor.
 
 ---
 
@@ -426,6 +430,7 @@ rescueblade-recomp/
 - [x] Pause menu and a new looping menu theme.
 - [x] Installable PWA with offline play.
 - [x] Resizable desktop window and 16:9 widescreen view.
+- [x] Medals, mission debrief and a finale for each game.
 - [x] CI with automatic GitHub Pages deploy.
 - [ ] 3D remake: [RescueBlade 3D](https://github.com/lcp97/rescueblade-3d), in development.
 

@@ -20,6 +20,7 @@ describe('save data', () => {
     expect(parseProgress('{"level":99,"levelScores":[-5,"x",300],"proControls":7}', 4)).toEqual({
       level: 5,
       levelScores: [0, 0, 300, 0],
+      medals: [0, 0, 1, 0],
       proControls: 0,
     });
   });

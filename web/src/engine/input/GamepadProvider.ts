@@ -79,6 +79,12 @@ export class GamepadProvider implements InputProvider {
     return this.lastGamepadInfo;
   }
 
+  /** The controller being played with, as the browser sees it now (its vibration motors live there). */
+  public getActiveGamepad(): Gamepad | null {
+    const index = this.lastGamepadInfo?.index;
+    return index === undefined ? null : (this.readGamepads().find((p) => p?.index === index) ?? null);
+  }
+
   public getConnectedCount(): number {
     return this.lastConnectedCount;
   }

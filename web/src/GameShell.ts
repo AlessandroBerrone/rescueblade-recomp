@@ -2,9 +2,11 @@ import { loadTextFonts } from './engine/render/textFonts.ts';
 import { ALL_ACTIONS, type ActionId, type InputManager, type InputState } from './engine/InputManager.ts';
 import {
   applyTextureModes,
-  loadGameAssets,
   loadCopterSkin,
   loadCopterTurn,
+  bitmapsOfFrames,
+  loadBitmaps,
+  loadGameData,
   loadHdBitmaps,
   type GameId,
   type LoadedGameBundle,
@@ -22,14 +24,14 @@ import { MovieRuntime } from './engine/runtime/MovieRuntime.ts';
 import { setCopterShadowScale } from './games/shared/copterShadow.ts';
 import { createBehaviorRegistry } from './games/registry.ts';
 import { downloadSave, pickAndImportSave } from './engine/runtime/SaveData.ts';
-import { isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/LevelUnlock.ts';
+import { earnedLockOut, isUnlockAll, onUnlockAllChange, setUnlockAll } from './engine/runtime/LevelUnlock.ts';
 import { gameUrl } from './ui/GamePicker.ts';
 import { SplitTitle } from './ui/SplitTitle.ts';
 import { SOUND_CHANNELS } from './games/shared/coreBehaviors.ts';
 import { FxTextures } from './engine/render/FxTextures.ts';
 import { MenuBackButton, sectionLabel } from './ui/MenuBackButton.ts';
 import { MenuRemaster, remapRunColors } from './ui/MenuRemaster.ts';
-import { ConsoleMenus } from './ui/ConsoleMenus.ts';
+import { ConsoleMenus, LEVEL_COUNT, missionTitle } from './ui/ConsoleMenus.ts';
 import { MENU_FOCUS_BACK, MENU_FOCUS_SETTINGS } from './engine/runtime/MovieGlobals.ts';
 import { PauseMenu, isLevelSection, type PauseChoice, type PauseSettings } from './ui/PauseMenu.ts';
 import { readLevelMusic, readMusicVolume, saveMusicSettings } from './ui/MusicPrefs.ts';
@@ -65,6 +67,11 @@ import {
   writeSoundOn,
   writeVolume,
 } from './ui/ShellPrefs.ts';
+import { DebriefScreen, missionMessage, parseDebrief, type DebriefChoice } from './ui/DebriefScreen.ts';
+import { Finale } from './ui/Finale.ts';
+import { playRumble, rumbleOn, setRumbleOn } from './engine/runtime/Rumble.ts';
+import { settleCompletedMission } from './games/shared/copterBehaviors.ts';
+import { isLevelOpen } from './games/shared/coreBehaviors.ts';
 import { withoutInputEdges } from './engine/input/edges.ts';
 import type { UpdateMoment } from './ui/UpdateCheck.ts';
 import { StageResizer, STAGE_W } from './ui/StageResizer.ts';
@@ -501,6 +508,18 @@ export class GameShell {
         writeDeadzone(v);
       },
     };
+    const rumble = {
+      kind: 'choice' as const,
+      id: 'rumble',
+      label: 'VIBRATION',
+      help: 'The gamepad or the phone vibrates when you are hit, hook something or bring someone home.',
+      options: onOff,
+      get: () => (rumbleOn() ? 'on' : 'off'),
+      set: (v: string) => {
+        setRumbleOn(v === 'on');
+        playRumble({ strong: 0.5, weak: 0.7, ms: 200 }, this.input.getState().lastActiveDevice, this.input.gamepad.getActiveGamepad());
+      },
+    };
     const touchLayout = {
       kind: 'action' as const,
       id: 'touchLayout',
@@ -551,7 +570,7 @@ export class GameShell {
         { title: 'GAMEPLAY', items: [copter, pickup, guy, levels] },
         { title: 'GRAPHICS', items: [graphics, levelFx, hud, motion, screenMode, fullscreen] },
         { title: 'AUDIO', items: [sound, volume, musicVolume, levelMusic] },
-        { title: 'CONTROLS', items: [flight, deadzone, touchLayout], notes: keys },
+        { title: 'CONTROLS', items: [flight, deadzone, rumble, touchLayout], notes: keys },
         { title: 'SAVES', items: [exportSaves, importSaves, setupAgain] },
       ],
       setup: [
@@ -696,35 +715,112 @@ export class GameShell {
     this.sound.stopAll();
     this.statusEl.textContent = `Loading ${gameId}...`;
 
-    const bundle = await this.loadBundle(gameId);
-    await this.sound.loadGameSounds(gameId, bundle.manifest);
+    const bundle = await this.loadMenus(gameId);
     if (this.activeGame !== gameId) return;
 
     const registry = createBehaviorRegistry(gameId);
-    this.runtime = new MovieRuntime(bundle, this.input, this.sound, this.textCache, registry);
+    this.runtime = this.withRumble(new MovieRuntime(bundle, this.input, this.sound, this.textCache, registry));
     this.runtime.smoothMotion = this.smoothMotion;
     this.applyProControls();
     this.statusEl.textContent = `${gameId} (${bundle.texturesByKey.size} tex)`;
     this.loading = false;
+    this.prepareLevels(bundle);
   }
 
-  /** Loads a game's art once (HD too when it is on) and keeps it for later switches. */
-  private async loadBundle(gameId: GameId): Promise<LoadedGameBundle> {
+  private withRumble(rt: MovieRuntime): MovieRuntime {
+    rt.onRumble = (e) => playRumble(e, this.input.getState().lastActiveDevice, this.input.gamepad.getActiveGamepad());
+    return rt;
+  }
+
+  /**
+   * Loads what a game shows before its first mission: its start screen and level menu, a
+   * few pictures. Everything else waits until the game is picked (prepareLevels), so the
+   * start screen opens after a small part of the download.
+   */
+  private async loadMenus(gameId: GameId): Promise<LoadedGameBundle> {
     let bundle = this.bundles.get(gameId);
     if (!bundle) {
-      await loadTextFonts();
-      bundle = await loadGameAssets(gameId, this.renderer, this.hdHud);
+      const [data] = await Promise.all([loadGameData(gameId, this.renderer), loadTextFonts()]);
+      bundle = this.bundles.get(gameId) ?? data;
       this.bundles.set(gameId, bundle);
     }
-    if (this.hdGraphics && !bundle.hdBitmapTexturesByKey) {
-      this.statusEl.textContent = 'Loading HD graphics...';
-      await loadHdBitmaps(bundle, this.renderer);
-    }
-    setCopterShadowScale(copterDrawScale(this.copter));
-    if (this.copter !== 'hh65') await loadCopterSkin(bundle, this.renderer, this.copter, copterDrawScale(this.copter));
-    applyTextureModes(bundle, this.textureModes());
-    void this.loadTurn();
+    await this.loadArt(bundle);
     return bundle;
+  }
+
+  /** Loads a game's pictures for the current graphics: the menus' only, or all once its levels were asked for. */
+  private async loadArt(bundle: LoadedGameBundle): Promise<void> {
+    const keys = this.levelsWanted.has(bundle.gameId) ? undefined : bitmapsOfFrames(bundle, ['StartScreen', 'MenuScreen']);
+    await loadBitmaps(bundle, this.renderer, keys);
+    if (this.hdGraphics) await loadHdBitmaps(bundle, this.renderer, keys);
+    applyTextureModes(bundle, this.textureModes());
+  }
+
+  /** Games picked so far: their levels are loaded, or loading. */
+  private readonly levelsWanted = new Set<GameId>();
+  /** The game whose level art and sounds are all there. */
+  private levelsReady: GameId | null = null;
+  private levelsLoading: { game: GameId; done: Promise<void> } | null = null;
+
+  /** Loads the rest of the game just picked (its levels' art and all its sounds) behind its menus. */
+  private prepareLevels(bundle: LoadedGameBundle): Promise<void> {
+    const game = bundle.gameId;
+    if (this.levelsReady === game) return Promise.resolve();
+    if (this.levelsLoading?.game === game) return this.levelsLoading.done;
+    this.levelsWanted.add(game);
+    this.levelsReady = null;
+    const load = async () => {
+      const sounds = this.sound.loadGameSounds(game, bundle.manifest);
+      setCopterShadowScale(copterDrawScale(this.copter));
+      const skin = this.copter === 'hh65' ? null : loadCopterSkin(bundle, this.renderer, this.copter, copterDrawScale(this.copter));
+      await Promise.all([this.loadArt(bundle), sounds, skin]);
+      applyTextureModes(bundle, this.textureModes());
+      void this.loadTurn();
+    };
+    const entry = { game, done: load() };
+    this.levelsLoading = entry;
+    const settle = (ok: boolean) => {
+      if (this.levelsLoading !== entry) return;
+      this.levelsLoading = null;
+      if (ok) this.levelsReady = game;
+    };
+    entry.done.then(() => settle(true), () => settle(false));
+    return entry.done;
+  }
+
+  /** The menu picture stays under the veil meanwhile. */
+  private waitingForLevels = false;
+  /** The level's files did not come: on the way back to the menu, where it can be tried again. */
+  private levelFailed = false;
+
+  /** A level is opening and its art or sounds are not all there: the "Loading" veil until they are. */
+  private async waitForLevels(rt: MovieRuntime): Promise<void> {
+    this.loading = true;
+    this.waitingForLevels = true;
+    try {
+      await this.prepareLevels(rt.bundle);
+      // Another game may have been asked for in between; its own loading then goes on.
+      if (this.runtime === rt) this.levelsReady = rt.bundle.gameId;
+    } catch (err) {
+      console.warn('Level not loaded', err);
+      if (this.runtime === rt) {
+        this.levelFailed = true;
+        rt.go('MenuScreen');
+        this.showLoadError();
+      }
+    } finally {
+      this.waitingForLevels = false;
+      if (this.runtime === rt) this.loading = false;
+    }
+  }
+
+  private showLoadError(): void {
+    const note = document.createElement('div');
+    note.className = 'load-error';
+    note.setAttribute('role', 'alert');
+    note.textContent = 'This mission could not be downloaded. Check your connection and try again.';
+    this.stageBox.append(note);
+    window.setTimeout(() => note.remove(), 6000);
   }
 
   /**
@@ -738,11 +834,11 @@ export class GameShell {
     this.sound.stopAll();
     history.replaceState(null, '', gameUrl(null, window.location));
     this.statusEl.textContent = 'Loading games...';
-    const [rescue, bermuda] = await Promise.all([this.loadBundle('rescueblade'), this.loadBundle('bermuda')]);
+    const [rescue, bermuda] = await Promise.all([this.loadMenus('rescueblade'), this.loadMenus('bermuda')]);
     this.title = new SplitTitle(
       {
-        rescueblade: new MovieRuntime(rescue, this.input, this.sound, this.textCache, createBehaviorRegistry('rescueblade')),
-        bermuda: new MovieRuntime(bermuda, this.input, this.sound, this.textCache, createBehaviorRegistry('bermuda')),
+        rescueblade: this.withRumble(new MovieRuntime(rescue, this.input, this.sound, this.textCache, createBehaviorRegistry('rescueblade'))),
+        bermuda: this.withRumble(new MovieRuntime(bermuda, this.input, this.sound, this.textCache, createBehaviorRegistry('bermuda'))),
       },
       this.titleTextures(),
       this.textCache,
@@ -826,22 +922,18 @@ export class GameShell {
   }
 
   /** The player picked a half: that game leaves its start screen for its menu, as a click there does. */
-  private async startFromTitle(gameId: GameId): Promise<void> {
+  private startFromTitle(gameId: GameId): void {
     const title = this.title;
     if (!title) return;
     this.title = null;
-    this.loading = true;
     this.activeGame = gameId;
-    this.statusEl.textContent = `Loading ${gameId}...`;
     const runtime = title.runtimeOf(gameId);
-    await this.sound.loadGameSounds(gameId, runtime.bundle.manifest);
-    if (this.activeGame !== gameId || this.title) return;
     runtime.go('MenuScreen');
     this.runtime = runtime;
     runtime.smoothMotion = this.smoothMotion;
     this.applyProControls();
     this.statusEl.textContent = `${gameId} (${runtime.bundle.texturesByKey.size} tex)`;
-    this.loading = false;
+    this.prepareLevels(runtime.bundle).catch(() => undefined); // asked for again when a level opens
   }
 
   private getTargetHdScale(): number {
@@ -904,7 +996,9 @@ export class GameShell {
     this.applyCopterSound(id);
     if (id !== 'hh65') {
       const drawScale = copterDrawScale(id);
-      await Promise.all([...this.bundles.values()].map((b) => loadCopterSkin(b, this.renderer, id, drawScale)));
+      // Only where levels were asked for: the menus never show it.
+      const flown = [...this.bundles.values()].filter((b) => this.levelsWanted.has(b.gameId));
+      await Promise.all(flown.map((b) => loadCopterSkin(b, this.renderer, id, drawScale)));
     }
     if (this.copter !== id) return;
     for (const bundle of this.bundles.values()) applyTextureModes(bundle, this.textureModes());
@@ -927,23 +1021,17 @@ export class GameShell {
   /** Switches every loaded game between original and upscaled bitmaps (loading them once). */
   private async applyGraphicsMode(): Promise<void> {
     const want = this.hdGraphics;
-    if (want) {
-      const bundle = this.bundles.get(this.activeGame);
-      if (bundle && !bundle.hdBitmapTexturesByKey) {
-        this.graphicsLoading = true;
-        try {
-          await loadHdBitmaps(bundle, this.renderer);
-        } finally {
-          this.graphicsLoading = false;
-        }
-      }
+    this.graphicsLoading = want;
+    try {
+      const active = this.bundles.get(this.activeGame);
+      if (active) await this.loadArt(active);
+      for (const bundle of this.bundles.values()) if (bundle !== active) await this.loadArt(bundle);
+    } catch (err) {
+      console.warn('HD graphics not loaded', err);
+    } finally {
+      this.graphicsLoading = false;
     }
-    if (this.hdGraphics !== want) return;
-    for (const bundle of this.bundles.values()) {
-      if (want && !bundle.hdBitmapTexturesByKey) await loadHdBitmaps(bundle, this.renderer);
-      applyTextureModes(bundle, this.textureModes());
-    }
-    void this.loadTurn();
+    if (this.levelsWanted.size > 0) void this.loadTurn();
   }
 
   /**
@@ -951,7 +1039,7 @@ export class GameShell {
    * each level plays its own track when "MUSIC IN LEVELS" is on in the pause menu.
    */
   private musicWanted(): MusicTrack | null {
-    if (this.title) return MENU_MUSIC;
+    if (this.title || this.finale?.isOpen) return MENU_MUSIC;
     if (!this.runtime) return null;
     const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
     if (section === 'StartScreen' || section === 'MenuScreen') return MENU_MUSIC;
@@ -988,6 +1076,81 @@ export class GameShell {
     return true;
   }
 
+  /** The end of a mission, and of a game, with HD graphics (see DebriefScreen.ts and Finale.ts). */
+  private debrief: DebriefScreen | null = null;
+  private finale: Finale | null = null;
+  /** Seconds since the mission ended. */
+  private overSec = 0;
+
+  /** Whether the debrief covers the level now; opens it a moment after the mission ends. */
+  private missionOver(dtSec: number, section: string | null, paused: boolean): boolean {
+    const rt = this.runtime!;
+    const message = isLevelSection(section) && this.consoleOn() ? missionMessage(rt) : null;
+    if (!message) {
+      this.overSec = 0;
+      this.debrief?.close();
+      return false;
+    }
+    if (this.debrief?.isOpen) return true;
+    if (!paused) this.overSec += dtSec;
+    const text = parseDebrief(message);
+    // Time to see the last rescue, or the helicopter blow up.
+    const wait = text.complete ? 1 : rt.globals.gCopterWrecked ? 2.2 : 1.4;
+    if (this.overSec < wait) return false;
+    const g = rt.globals;
+    const game = rt.bundle.gameId;
+    const last = g.gLevel >= LEVEL_COUNT[game];
+    const scores = g.gLevelScoreList;
+    const tier = Math.max(Number(earnedLockOut(scores)), Number(g.gLockOut) || 0);
+    this.debrief ??= new DebriefScreen(this.renderer);
+    this.debrief.open({
+      ...text,
+      code: missionTitle(rt, g.gLevel).code,
+      score: g.gScore,
+      result: rt.mission.result(),
+      next: last ? 'finale' : isLevelOpen(String(tier), g.gLevel + 1) ? 'next' : null,
+    });
+    this.sound.stopLoops();
+    if (last && text.complete) this.consoleMenus().loadLevelPictures(game);
+    return true;
+  }
+
+  private leaveMission(choice: DebriefChoice): void {
+    const rt = this.runtime!;
+    const g = rt.globals;
+    const level = g.gLevel;
+    const complete = g.gLevelResult === 'COMPLETE';
+    this.debrief!.close();
+    this.overSec = 0;
+    this.sound.stopAll();
+    if (complete) settleCompletedMission(rt);
+    if (choice === 'retry') {
+      g.gLevel = level;
+      rt.go(rt.currentFrame - 1); // its briefing, as the game does after a failure
+    } else if (choice === 'next') rt.go(`Level${level + 1}`);
+    else if (choice === 'finale') this.openFinale(rt);
+    else rt.go('MenuScreen');
+    rt.puppetSound(2, 12);
+  }
+
+  private openFinale(rt: MovieRuntime): void {
+    const game = rt.bundle.gameId;
+    this.finale ??= new Finale(this.renderer, this.menuRemaster());
+    this.finale.open({
+      game,
+      levels: Array.from({ length: LEVEL_COUNT[game] }, (_, i) => {
+        const { code, title } = missionTitle(rt, i + 1);
+        return {
+          code,
+          name: title,
+          score: Math.max(0, rt.globals.gLevelScoreList[i] || 0),
+          medal: rt.globals.gLevelMedals[i] ?? 0,
+          picture: this.consoleMenus().levelPicture(game, i + 1),
+        };
+      }),
+    });
+  }
+
   /** Whether the page may reload now to update the game (see ui/UpdateCheck.ts). */
   public updateMoment(): UpdateMoment {
     if (this.loading || this.touchControls?.isEditing || this.settingsMenu?.isOpen) return 'menu';
@@ -1018,7 +1181,18 @@ export class GameShell {
       // The screen underneath goes on (a paused level stays paused) but gets none of this input.
       state = withoutInput(state);
     }
-    if (this.title && !this.loading) {
+    if (this.finale?.isOpen && !this.loading) {
+      if (this.finale.update(dtSec, state)) {
+        this.finale.close();
+        this.runtime?.go('MenuScreen');
+        state = withoutInput(state);
+      } else {
+        this.renderer.renderFrame([0, 0, 0], [...this.finale.sprites(state), ...this.settingsSprites(shown)]);
+      }
+    }
+    if (this.finale?.isOpen) {
+      // Drawn above.
+    } else if (this.title && !this.loading) {
       this.settingsButton ??= new SettingsButton(this.textCache);
       const { pressed, rest } = this.settingsButton.updateOnTitle(state, this.consoleOn());
       if (pressed) this.openSettings('settings');
@@ -1032,10 +1206,15 @@ export class GameShell {
       sprites.push(...this.settingsSprites(shown));
       this.renderer.renderFrame(this.title.bgColor, sprites);
       this.frameEl.textContent = `Title: ${this.title.selection}`;
-      if (picked) void this.startFromTitle(picked);
+      if (picked) this.startFromTitle(picked);
     } else if (this.runtime && !this.loading) {
       const section = sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame);
       const onMenu = section === 'MenuScreen';
+      if (!isLevelSection(section)) this.levelFailed = false;
+      else if (!this.levelFailed && this.levelsReady !== this.runtime.bundle.gameId) {
+        void this.waitForLevels(this.runtime);
+        return;
+      }
       this.menuBack ??= new MenuBackButton(this.textCache);
       const backFocused = onMenu && this.runtime.globals.gMenuFocus === MENU_FOCUS_BACK;
       this.settingsButton ??= new SettingsButton(this.textCache);
@@ -1072,7 +1251,14 @@ export class GameShell {
       }
       // The console screens take the player's input; the game's frame only keeps R+I+X.
       if (consoleScreen) gameInput = keepOnlyCheat(state);
-      this.runtime.updateFixedTimestep(dtSec, gameInput);
+      const over = this.missionOver(dtSec, section, paused);
+      if (over) {
+        const choice = this.debrief!.update(dtSec, state, () => this.runtime!.puppetSound(2, 12));
+        if (choice) {
+          this.leaveMission(choice);
+          return;
+        }
+      } else this.runtime.updateFixedTimestep(dtSec, gameInput); // the level stands still behind the debrief
       const remaster = this.hdGraphics && this.menuRemaster().applies(this.runtime) ? this.menuRemaster() : null;
       this.runtime.textRunRecolor = remaster ? remapRunColors : null;
       let sprites = this.runtime.toRenderSprites();
@@ -1099,6 +1285,10 @@ export class GameShell {
         if (remaster) sprites.push(remaster.backButtonPill(back.some((b) => b.blend >= 100)));
         sprites.push(...back, this.settingsButton.labelSprite(state, settingsFocused));
       }
+      if (over) {
+        const message = this.runtime.getActiveSprites().find((s) => s.behaviors.some((b) => b.name === 'Mission'))?.spriteNum;
+        sprites = [...sprites.filter((s) => s.spriteNum !== message), ...this.debrief!.sprites(shown)];
+      }
       const nowPaused =
         isLevelSection(sectionLabel(this.runtime.bundle.manifest.frameLabels, this.runtime.currentFrame)) &&
         this.runtime.globals.gPaused !== 0;
@@ -1114,7 +1304,7 @@ export class GameShell {
       this.renderer.renderFrame(this.runtime.bundle.manifest.stage.bgColor, sprites, looked.look);
       const lbl = this.runtime.bundle.manifest.frameLabels.find((l) => l.frame === this.runtime!.currentFrame)?.label;
       this.frameEl.textContent = lbl ? `F${this.runtime.currentFrame} (${lbl})` : `F${this.runtime.currentFrame}`;
-    } else {
+    } else if (!this.waitingForLevels) {
       this.renderer.renderFrame([119, 187, 255], []);
     }
 

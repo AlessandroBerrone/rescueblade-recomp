@@ -101,7 +101,10 @@ export interface LoadedGameBundle {
   hdTexturesByKey?: Map<string, TextureEntry>;
   /** Upscaled bitmaps for the HD graphics mode, loaded on first use. */
   hdBitmapTexturesByKey?: Map<string, TextureEntry>;
-  hdBitmapsLoading?: Promise<void>;
+  /** Downloads started so far, by member key: the menus' art comes first, the levels' later. */
+  bitmapLoads?: Map<string, Promise<void>>;
+  hdBitmapLoads?: Map<string, Promise<void>>;
+  hdIndex?: Promise<Record<string, HdIndexEntry>>;
   /** Alternative player helicopters (skins.json): skin id -> its frames, loaded on first use. */
   skinTexturesByKey?: Map<string, Map<string, TextureEntry>>;
   skinsLoading?: Map<string, Promise<void>>;
@@ -145,7 +148,7 @@ export function applyHudTextures(bundle: LoadedGameBundle, hd: boolean): void {
   applyTextureModes(bundle, { hdHud: hd, hdGraphics: false });
 }
 
-interface HdIndexEntry {
+export interface HdIndexEntry {
   file: string;
   scale: number;
   /** Redrawn art with its own transparency (not keyed against white, outline not from the original). */
@@ -153,43 +156,98 @@ interface HdIndexEntry {
 }
 
 /**
- * Loads the upscaled bitmap set (see scripts/upscale_hd_assets.py). Resolves once every
- * HD texture is ready; a missing index or file leaves that member on its original bitmap.
+ * Bitmaps shown by the frames labelled `labels` ("StartScreen", "MenuScreen"...), with the
+ * mask that follows each in the cast: what the menus need before the rest of the game.
  */
-export function loadHdBitmaps(bundle: LoadedGameBundle, renderer: WebGL2StageRenderer): Promise<void> {
-  if (bundle.hdBitmapsLoading) return bundle.hdBitmapsLoading;
-  const base = `${import.meta.env.BASE_URL}assets/${bundle.gameId}`;
-  const out = new Map<string, TextureEntry>();
-  bundle.hdBitmapsLoading = (async () => {
-    const res = await fetch(`${base}/hd.json`);
-    if (!res.ok) return;
-    const index = (await res.json()) as Record<string, HdIndexEntry>;
-    const tasks: Promise<void>[] = [];
-    for (const m of bundle.manifest.members) {
-      const hd = m.type === 1 && m.file && m.bitmap ? index[m.file] : undefined;
-      if (!hd || !m.bitmap) continue;
-      const bmp = m.bitmap;
-      const key = memberKey(m.castLib, m.member);
-      tasks.push(
-        loadImage(`${base}/${hd.file}`)
-          .then((img) => {
-            out.set(
-              key,
-              renderer.createImageTexture(img, bmp.regPoint[0], bmp.regPoint[1], bmp.hasAlpha, {
-                logicalWidth: bmp.width,
-                logicalHeight: bmp.height,
-                lowRes: hd.alpha ? undefined : bundle.originalTexturesByKey?.get(key),
-                ownAlpha: hd.alpha,
-              })
-            );
-          })
-          .catch(() => undefined)
-      );
+export function bitmapsOfFrames(bundle: Pick<LoadedGameBundle, 'manifest' | 'score' | 'membersByKey'>, labels: readonly string[]): Set<string> {
+  const marks = [...bundle.manifest.frameLabels].sort((a, b) => a.frame - b.frame);
+  const out = new Set<string>();
+  marks.forEach((mark, i) => {
+    if (!labels.includes(mark.label)) return;
+    const end = marks[i + 1]?.frame ?? bundle.score.length + 1;
+    for (const frame of bundle.score.slice(mark.frame - 1, end - 1)) {
+      for (const sp of frame.sprites) {
+        for (const key of [memberKey(sp.castLib, sp.member), memberKey(sp.castLib, sp.member + 1)]) {
+          if (bundle.membersByKey.get(key)?.type === 1) out.add(key);
+        }
+      }
     }
-    await Promise.all(tasks);
-    bundle.hdBitmapTexturesByKey = out;
-  })();
-  return bundle.hdBitmapsLoading;
+  });
+  return out;
+}
+
+/** Runs `load` once per key; a failed one is forgotten, so asking again retries it. */
+function once(loads: Map<string, Promise<void>>, key: string, load: () => Promise<void>): Promise<void> {
+  let p = loads.get(key);
+  if (!p) {
+    p = load().catch((err) => {
+      loads.delete(key);
+      throw err;
+    });
+    loads.set(key, p);
+  }
+  return p;
+}
+
+/** Loads the original bitmaps in `keys` (all of them when left out) that are not loaded yet. */
+export async function loadBitmaps(bundle: LoadedGameBundle, renderer: WebGL2StageRenderer, keys?: ReadonlySet<string>): Promise<void> {
+  const base = `${import.meta.env.BASE_URL}assets/${bundle.gameId}`;
+  const originals = (bundle.originalTexturesByKey ??= new Map());
+  const loads = (bundle.bitmapLoads ??= new Map());
+  const tasks: Promise<void>[] = [];
+  for (const m of bundle.manifest.members) {
+    const key = memberKey(m.castLib, m.member);
+    if (m.type !== 1 || !m.file || !m.bitmap || (keys && !keys.has(key))) continue;
+    const bmp = m.bitmap;
+    tasks.push(
+      once(loads, key, async () => {
+        const img = await loadImage(`${base}/${m.file}`);
+        originals.set(key, renderer.createImageTexture(img, bmp.regPoint[0], bmp.regPoint[1], bmp.hasAlpha));
+      })
+    );
+  }
+  await Promise.all(tasks);
+}
+
+/**
+ * Loads the HD bitmaps (see scripts/upscale_hd_assets.py) of `keys`, or all of them.
+ * Resolves once they are ready; a missing index or file leaves that member on its original
+ * bitmap. The originals of the same keys must be loaded first (loadBitmaps).
+ */
+export async function loadHdBitmaps(bundle: LoadedGameBundle, renderer: WebGL2StageRenderer, keys?: ReadonlySet<string>): Promise<void> {
+  const base = `${import.meta.env.BASE_URL}assets/${bundle.gameId}`;
+  bundle.hdIndex ??= fetch(`${base}/hd.json`).then((res) => (res.ok ? (res.json() as Promise<Record<string, HdIndexEntry>>) : {}));
+  let index: Record<string, HdIndexEntry>;
+  try {
+    index = await bundle.hdIndex;
+  } catch (err) {
+    bundle.hdIndex = undefined;
+    throw err;
+  }
+  const out = (bundle.hdBitmapTexturesByKey ??= new Map());
+  const loads = (bundle.hdBitmapLoads ??= new Map());
+  const tasks: Promise<void>[] = [];
+  for (const m of bundle.manifest.members) {
+    const hd = m.type === 1 && m.file && m.bitmap ? index[m.file] : undefined;
+    const key = memberKey(m.castLib, m.member);
+    if (!hd || !m.bitmap || (keys && !keys.has(key))) continue;
+    const bmp = m.bitmap;
+    tasks.push(
+      once(loads, key, async () => {
+        const img = await loadImage(`${base}/${hd.file}`);
+        out.set(
+          key,
+          renderer.createImageTexture(img, bmp.regPoint[0], bmp.regPoint[1], bmp.hasAlpha, {
+            logicalWidth: bmp.width,
+            logicalHeight: bmp.height,
+            lowRes: hd.alpha ? undefined : bundle.originalTexturesByKey?.get(key),
+            ownAlpha: hd.alpha,
+          })
+        );
+      }).catch(() => undefined)
+    );
+  }
+  await Promise.all(tasks);
 }
 
 /**
@@ -296,11 +354,8 @@ function parseMapText(text: string): { tileIds: number[]; tileHeights: number[];
   };
 }
 
-export async function loadGameAssets(
-  gameId: GameId,
-  renderer: WebGL2StageRenderer,
-  hdHud = true
-): Promise<LoadedGameBundle> {
+/** Loads a game's cast list, score and maps, with no pictures yet (see loadBitmaps). */
+export async function loadGameData(gameId: GameId, renderer: WebGL2StageRenderer): Promise<LoadedGameBundle> {
   const base = `${import.meta.env.BASE_URL}assets/${gameId}`;
   const [manifestRes, scoreRes] = await Promise.all([
     fetch(`${base}/manifest.json`),
@@ -313,51 +368,32 @@ export async function loadGameAssets(
   const score = (await scoreRes.json()) as ScoreFrameEntry[];
 
   const membersByKey = new Map<string, CastMemberEntry>();
-  const texturesByKey = new Map<string, TextureEntry>();
   const mapsByLevel = new Map<number, { tileIds: number[]; tileHeights: number[]; sceneryIds: number[] }>();
-
-  const imageTasks: Promise<void>[] = [];
-
   for (const m of manifest.members) {
-    const key = memberKey(m.castLib, m.member);
-    membersByKey.set(key, m);
-
-    if (m.type === 1 && m.file && m.bitmap) {
-      const url = `${base}/${m.file}`;
-      const bmp = m.bitmap;
-      imageTasks.push(
-        loadImage(url).then((img) => {
-          const tex = renderer.createImageTexture(
-            img,
-            bmp.regPoint[0],
-            bmp.regPoint[1],
-            bmp.hasAlpha
-          );
-          texturesByKey.set(key, tex);
-        })
-      );
-    } else if (m.type === 15 && m.castLib === 6 && m.xtra?.text) {
-      mapsByLevel.set(m.member, parseMapText(m.xtra.text));
-    }
+    membersByKey.set(memberKey(m.castLib, m.member), m);
+    if (m.type === 15 && m.castLib === 6 && m.xtra?.text) mapsByLevel.set(m.member, parseMapText(m.xtra.text));
   }
 
-  await Promise.all(imageTasks);
-
-  const originalTexturesByKey = new Map(texturesByKey);
-  const hdTexturesByKey =
-    typeof document !== 'undefined' ? buildHdHudTextures(renderer, gameId) : undefined;
-
-  const bundle: LoadedGameBundle = {
+  return {
     gameId,
     manifest,
     score,
     membersByKey,
-    texturesByKey,
-    originalTexturesByKey,
-    hdTexturesByKey,
+    texturesByKey: new Map(),
+    originalTexturesByKey: new Map(),
+    hdTexturesByKey: typeof document !== 'undefined' ? buildHdHudTextures(renderer, gameId) : undefined,
     mapsByLevel,
   };
+}
 
+/** A whole game with its original bitmaps. */
+export async function loadGameAssets(
+  gameId: GameId,
+  renderer: WebGL2StageRenderer,
+  hdHud = true
+): Promise<LoadedGameBundle> {
+  const bundle = await loadGameData(gameId, renderer);
+  await loadBitmaps(bundle, renderer);
   applyTextureModes(bundle, { hdHud, hdGraphics: false });
   return bundle;
 }
