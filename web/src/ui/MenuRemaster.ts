@@ -207,6 +207,16 @@ export class MenuRemaster {
     return tex ? { ...sp, texture: tex, ink: DIRECTOR_INK.COPY } : sp;
   }
 
+  /** The helicopter of the start screen for the finale, drawn in the box of `sp`; null until loaded. */
+  public finaleCopter(sp: RenderSprite): RenderSprite | null {
+    const img = this.cutoutImages.get('3:87');
+    if (!img) return null;
+    this.finaleTex ??= this.renderer.createImageTexture(img, 0, 0, true, { logicalWidth: STAGE_W, logicalHeight: STAGE_H, ownAlpha: true });
+    return { ...sp, texture: this.finaleTex };
+  }
+
+  private finaleTex: TextureEntry | null = null;
+
   private panel(r: Rect, z: number, num: number): RenderSprite {
     const m = 8; // room for the soft shadow
     const tex = this.draw(`panel:${r.w}x${r.h}`, r.w + 2 * m, r.h + 2 * m, (g) => {

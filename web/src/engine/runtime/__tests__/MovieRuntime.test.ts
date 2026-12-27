@@ -177,6 +177,7 @@ describe('MovieRuntime', () => {
     expect(JSON.parse(data.get('rc_pref_RBlade_progress')!)).toEqual({
       level: 4,
       levelScores: [1200, 0, 850, 0, 0, 0, 0, 0, 0],
+      medals: [0, 0, 0, 0, 0, 0, 0, 0, 0],
       proControls: 1,
     });
 

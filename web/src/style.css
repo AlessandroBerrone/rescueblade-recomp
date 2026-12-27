@@ -644,6 +644,21 @@ body.touch-mode.settings-open .touch-ui:not(.tc-editing) .tc-movable {
   animation: loading-spin 0.8s linear infinite;
 }
 
+.load-error {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: rgba(120, 24, 16, 0.94);
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+
 @keyframes loading-veil-in {
   from { opacity: 0; }
   to { opacity: 1; }

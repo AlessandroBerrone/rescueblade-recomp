@@ -9,6 +9,20 @@ import { placeCopterShadow } from './copterShadow.ts';
 /** Copter frame shown at the start of a level: fully side-on, nose to the right. */
 export const COPTER_START_MEMBER = 21;
 
+/** What a completed mission leaves behind: the levels it unlocks, and the next one as the current one. */
+export function settleCompletedMission(ctx: MovieRuntimeContext): void {
+  const g = ctx.globals;
+  if (g.gLevelScoreList[0] && g.gLevelScoreList[1] && g.gLevelScoreList[2] && g.gLockOut === '0') {
+    g.gLockOut = '1';
+    ctx.setPref(g.gGameName, g.gLockOut);
+  }
+  if (g.gLevelScoreList[3] && g.gLevelScoreList[4] && g.gLevelScoreList[5] && g.gLockOut === '1') {
+    g.gLockOut = '2';
+    ctx.setPref(g.gGameName, g.gLockOut);
+  }
+  g.gLevel += 1;
+}
+
 export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>): void {
   map.set('Copter', () => {
     let gameState = 'FLY';
@@ -1118,15 +1132,7 @@ export function registerSharedCopterBehaviors(map: Map<string, BehaviorFactory>)
           if (sp.blend < 100) sp.blend += 5;
           missionCounter++;
           if (missionCounter >= 180) {
-            if (g.gLevelScoreList[0] && g.gLevelScoreList[1] && g.gLevelScoreList[2] && g.gLockOut === '0') {
-              g.gLockOut = '1';
-              ctx.setPref(g.gGameName, g.gLockOut);
-            }
-            if (g.gLevelScoreList[3] && g.gLevelScoreList[4] && g.gLevelScoreList[5] && g.gLockOut === '1') {
-              g.gLockOut = '2';
-              ctx.setPref(g.gGameName, g.gLockOut);
-            }
-            g.gLevel += 1;
+            settleCompletedMission(ctx);
             for (let ch = 1; ch <= SOUND_CHANNELS; ch++) ctx.puppetSound(ch, 0);
             ctx.go('MenuScreen');
           }

@@ -63,6 +63,8 @@ export interface MovieGlobals {
   gLevel: number;
   gLevelResult: string | null;
   gLevelScoreList: number[];
+  /** Not in the original: best medal of each level, 0 none .. 3 gold (MissionStats.ts). */
+  gLevelMedals: number[];
   gScore: number;
   gScoreTotal: number;
   gTimeBonus: number;

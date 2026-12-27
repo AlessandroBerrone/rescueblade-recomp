@@ -1,3 +1,4 @@
+import { rumbleOn } from '../engine/runtime/Rumble.ts';
 import type { ActionId, VirtualTouchProvider } from '../engine/InputManager.ts';
 import { canvasContentRect, onPicture } from './ScreenFit.ts';
 import {
@@ -173,7 +174,7 @@ export class TouchControls {
         this.buttonPointers.set(e.pointerId, def.actions);
         btn.classList.add('active');
         for (const a of def.actions) this.opts.touch.setAction(a, true);
-        navigator.vibrate?.(8);
+        if (rumbleOn()) navigator.vibrate?.(8);
       });
       const end = (e: PointerEvent) => {
         if (!this.buttonPointers.has(e.pointerId)) return;

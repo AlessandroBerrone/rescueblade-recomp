@@ -18,6 +18,8 @@ import { angleGrind, createInitialGlobals, directorRandom } from './MovieGlobals
 import { earnedLockOut } from './LevelUnlock.ts';
 import { FeedbackFx, type FeedbackKind, type FxTextureSource } from './FeedbackFx.ts';
 import { snapshot, StatusCues, type StatusTextureSource } from './StatusCues.ts';
+import { MissionStats } from './MissionStats.ts';
+import { rumbleFor, type RumbleEffect } from './Rumble.ts';
 import { turnFrame } from './CopterTurn.ts';
 import { blendPose, capturePose, headingOf, type SpritePose } from './MotionSmoothing.ts';
 import { tilesNeeded, wideMargin } from './WideView.ts';
@@ -110,6 +112,10 @@ export class MovieRuntime implements MovieRuntimeContext {
   /** Cues read from the game state: points, damage, the cable guy's air, refuelling. */
   public readonly status = new StatusCues();
   private cueTick = 0;
+  /** Time and damage of the mission in flight, for its medal. */
+  public readonly mission = new MissionStats();
+  /** Called when the player should feel something (the shell vibrates the pad or phone). */
+  public onRumble: ((e: RumbleEffect) => void) | null = null;
 
   constructor(
     public readonly bundle: LoadedGameBundle,
@@ -414,6 +420,7 @@ export class MovieRuntime implements MovieRuntimeContext {
     this.sprites.clear();
     this.fx.clear();
     this.status.reset();
+    this.mission.reset();
     this.frameEpoch++;
     this.frameScript = null;
     this.lastRolloverSprite = 0;
@@ -631,6 +638,13 @@ export class MovieRuntime implements MovieRuntimeContext {
     if (copter) {
       this.status.observe(before, this.globals, this.fx, copter, this.sprites.get(6));
       this.cueTick++;
+      this.mission.observe(before, this.globals);
+      if (before.result !== 'COMPLETE' && this.globals.gLevelResult === 'COMPLETE') {
+        const at = this.globals.gLevel - 1;
+        this.globals.gLevelMedals[at] = Math.max(this.globals.gLevelMedals[at] ?? 0, this.mission.result().medal);
+      }
+      const rumble = rumbleFor(before, this.globals);
+      if (rumble) this.onRumble?.(rumble);
     }
 
     const nextFrame =
