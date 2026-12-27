@@ -18,6 +18,7 @@
     <img src="https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 6" />
     <img src="https://img.shields.io/badge/WebGL2-WebAudio-990000?style=for-the-badge&logo=webgl&logoColor=white" alt="WebGL2 + WebAudio" />
     <img src="https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white" alt="Installable PWA" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-2EA44F?style=for-the-badge" alt="Code under the MIT licence" /></a>
     <a href="#-licensing"><img src="https://img.shields.io/badge/project-Unofficial%20Fan%20Recomp-DB2777?style=for-the-badge" alt="Unofficial fan recompilation" /></a>
   </p>
 
@@ -476,7 +477,9 @@ Bug reports, fidelity fixes and code contributions are welcome! To propose a cha
 
 ## 📄 Licensing
 
-No `LICENSE` file is currently included at the repository root. **RescueBlade Recomp** is an **unofficial** fan project. The original Shockwave game binaries and assets under [`dcr/`](dcr), [`dir/`](dir) and [`extracted/`](extracted) remain the intellectual property of their respective copyright holders. The bundled Saira Extra Condensed font is licensed under the [SIL OFL 1.1](web/src/assets/fonts/OFL-SairaExtraCondensed.txt).
+The code of **RescueBlade Recomp** is released under the [MIT licence](LICENSE). The licence covers the code only, not the images, the audio or the original games: see [NOTICE.md](NOTICE.md).
+
+This is an **unofficial** fan project. The original Shockwave game binaries and assets under [`dcr/`](dcr), [`dir/`](dir) and [`extracted/`](extracted) remain the intellectual property of their respective copyright holders. The bundled Saira Extra Condensed font is licensed under the [SIL OFL 1.1](web/src/assets/fonts/OFL-SairaExtraCondensed.txt).
 
 ---
 
